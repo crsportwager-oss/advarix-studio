@@ -80,12 +80,12 @@ function ProjectsPage() {
             </table>
           </div>
         ))}
-      {canEdit && <NewProjectDialog open={open} onOpenChange={setOpen} tenantId={tenantId} brands={data?.brands ?? []} defaults={ws.data?.workspace.onboarding ?? {}} />}
+      {canEdit && <NewProjectDialog open={open} onOpenChange={setOpen} tenantId={tenantId} brands={data?.brands ?? []} defaults={ws.data?.workspace.onboarding ?? {}} canSetCap={["owner", "admin"].includes(ws.data?.role)} />}
     </>
   );
 }
 
-function NewProjectDialog({ open, onOpenChange, tenantId, brands, defaults }) {
+function NewProjectDialog({ open, onOpenChange, tenantId, brands, defaults, canSetCap }) {
   const [project, setProject] = useState(() => emptyProject(defaults));
   const queryClient = useQueryClient();
   const navigate = useNavigate();
@@ -107,7 +107,7 @@ function NewProjectDialog({ open, onOpenChange, tenantId, brands, defaults }) {
             <DialogTitle>New project</DialogTitle>
             <DialogDescription>Creating a project is free. Credits are only used when you approve a paid job.</DialogDescription>
           </DialogHeader>
-          <div className="mt-6"><ProjectFields value={project} onChange={setProject} brands={brands} /></div>
+          <div className="mt-6"><ProjectFields value={project} onChange={setProject} brands={brands} canSetCap={canSetCap} /></div>
           <DialogFooter className="mt-6">
             <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>Cancel</Button>
             <Button type="submit" disabled={!project.name.trim() || create.isPending}>{create.isPending ? "Creating…" : "Create project"}</Button>

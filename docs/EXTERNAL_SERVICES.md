@@ -4,7 +4,8 @@
 |---|---|---|---|
 | Ledger service | `services/ledger` | Not chosen (needs a US-region container host) | Built and tested locally; **not deployed** |
 | PostgreSQL | `services/ledger/migrations` | Not chosen (managed PostgreSQL 16, US region, backups on) | Schema done; **not provisioned** |
-| Queue + workers | — | — | Wave 3 |
+| Base44 image generation (Core.GenerateImage) | `src/lib/providers/base44-image.server.js` | Base44 | Built; **cost and commercial-use terms unconfirmed, no price set** |
+| Queue + workers | — | — | Wave 3 (images run inside the approve request for now) |
 | Object storage + CDN | — | — | Blocked (Appendix E #4) |
 
 ## Running the ledger service

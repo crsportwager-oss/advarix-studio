@@ -6,7 +6,7 @@ import { MODE_LABELS, TIER_LABELS } from "@/components/studio/parts";
 const NO_BRAND = "__none__";
 
 /** Shared fields for creating and editing a project. `value` is { name, brand_id, mode, tier, max_approved_spend }. */
-export function ProjectFields({ value, onChange, brands, disabled }) {
+export function ProjectFields({ value, onChange, brands, disabled, canSetCap = true }) {
   const set = (k) => (v) => onChange({ ...value, [k]: v });
   return (
     <div className="space-y-5">
@@ -51,7 +51,8 @@ export function ProjectFields({ value, onChange, brands, disabled }) {
             min={0}
             step={1}
             inputMode="numeric"
-            disabled={disabled}
+            disabled={disabled || !canSetCap}
+            title={canSetCap ? undefined : "Only owners and admins can change the spending cap"}
             placeholder="No cap"
             value={value.max_approved_spend ?? ""}
             onChange={(e) => set("max_approved_spend")(e.target.value === "" ? null : Math.max(0, Math.floor(Number(e.target.value))))}

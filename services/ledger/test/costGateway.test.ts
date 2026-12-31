@@ -322,6 +322,24 @@ describe('Section 11 and 34 extras', () => {
     await expectCode(gw.complete(job.id, { unitsUsed: 1 }), 'INVALID_STATE_TRANSITION');
   });
 
+  it('the deadline starts when the job is approved, and an approved job that never starts is refunded', async () => {
+    let now = new Date();
+    const clockGw = new CostGateway(db, () => now);
+    const t = 't-late';
+    await seedTenant(db, t, 100);
+    const job = await clockGw.estimate({
+      tenantId: t, projectId: `${t}-p1`, userId: `${t}-editor`, providerModelId: MODEL, unitsWorstCase: 1, unitsExpected: 1,
+      idempotencyKey: key(), deadlineSeconds: 60,
+    });
+    now = new Date(now.getTime() + 10 * 60_000); // approved ten minutes after the estimate
+    await clockGw.reserve(job.id, `${t}-editor`);
+    now = new Date(now.getTime() + 30_000);
+    expect(await clockGw.reconcileStuckJobs()).not.toContain(job.id);
+    now = new Date(now.getTime() + 60_000); // never queued: the worker died before starting
+    expect(await clockGw.reconcileStuckJobs()).toContain(job.id);
+    expect((await clockGw.getBalance(t, `${t}-owner`)).available).toBe(100);
+  });
+
   it('fails stuck jobs past their deadline without charging (reconciliation)', async () => {
     let now = new Date();
     const clockGw = new CostGateway(db, () => now);

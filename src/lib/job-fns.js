@@ -1,0 +1,238 @@
+// Server functions for the paid job flow (Sections 11–16, Appendix B):
+//   estimate → the member approves the price → credits reserved → generate → charge for what succeeded.
+// Every check runs on the server. The credit ledger holds the money and the job state; the Generation
+// entity holds the inputs and outputs. Technical failures and provider refusals are never charged.
+import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+import { requireUser } from "@/lib/auth-middleware";
+import { checkGenerationRequest } from "@/lib/job-rules";
+import { runAndSettle } from "@/lib/job-runner";
+import { LedgerError, isLedgerOffline, ledger } from "@/lib/ledger.server";
+import { FINAL_STATES, MODELS, getModel } from "@/lib/models";
+import { ProviderError, generateImage } from "@/lib/providers/base44-image.server";
+import { consentStatus, licenceStatus } from "@/lib/rights";
+import { isEvidence, signedUrl, storeUpload } from "@/lib/uploads.server";
+import { AccessError, CAN, getOwned, normalizeEmail, requireWorkspaceRole } from "@/lib/workspace.server";
+
+const id = z.string().min(1).max(100);
+const VIEW_ROLES = ["owner", "admin", "editor", "reviewer", "viewer"];
+const JOB_DEADLINE_SECONDS = 900;
+
+/** The request can't go ahead: every problem in one plain message, with the first problem's code. */
+function requestBlocked(problems) {
+  return Object.assign(new AccessError(problems.map((p) => p.message).join(" "), 422), { code: problems[0]?.code });
+}
+
+/** Everything the rules need, loaded from the workspace's own records. */
+async function loadRequestContext(entities, workspace, project, { referenceAssetIds = [], consentId = null }) {
+  const brand = project.brand_id ? await entities.Brand.get(project.brand_id).catch(() => null) : null;
+  const references = [];
+  for (const assetId of referenceAssetIds) {
+    const asset = await getOwned(entities, "Asset", assetId, workspace.id);
+    if (isEvidence(asset) || asset.status === "deleted") throw new AccessError("Not found.", 404);
+    const licence = asset.licence_id ? await entities.Licence.get(asset.licence_id).catch(() => null) : null;
+    references.push({ asset, licence: licence?.tenant_id === workspace.id ? licence : null });
+  }
+  const consent = consentId ? await getOwned(entities, "ConsentRecord", consentId, workspace.id) : null;
+  return { brand: brand?.tenant_id === workspace.id ? brand : null, references, person: consentId ? { consent } : null };
+}
+
+const view = (g) => ({
+  id: g.id, project_id: g.project_id, model_id: g.model_id, prompt: g.prompt, count: g.count, state: g.state,
+  reference_asset_ids: g.reference_asset_ids ?? [], consent_id: g.consent_id ?? null, output_asset_ids: g.output_asset_ids ?? [],
+  estimated_credits: g.estimated_credits ?? null, charged_credits: g.charged_credits ?? null,
+  error_message: g.error_message ?? null, requested_by: g.requested_by, approved_by: g.approved_by ?? null,
+  created_date: g.created_date, finished_at: g.finished_at ?? null,
+});
+
+/** What can be made in this project, at what price, and with which references and consents. */
+export const getCreateOptions = createServerFn({ method: "GET" })
+  .middleware([requireUser])
+  .validator(z.object({ tenantId: id, projectId: id }))
+  .handler(async ({ data, context }) => {
+    const { entities, workspace, membership } = await requireWorkspaceRole(context, data.tenantId, VIEW_ROLES);
+    const project = await getOwned(entities, "Project", data.projectId, workspace.id);
+    const email = normalizeEmail(context.user.email);
+    const now = Date.now();
+
+    let prices = [];
+    let balance = null;
+    let billing = "connected";
+    try {
+      [prices, balance] = await Promise.all([ledger.prices(MODELS.map((m) => m.id)), ledger.balance(workspace.id, email)]);
+    } catch (error) {
+      if (!isLedgerOffline(error)) throw error;
+      billing = "offline";
+    }
+
+    const [assets, licences, consents] = await Promise.all([
+      entities.Asset.filter({ tenant_id: workspace.id, project_id: project.id, type: "image", status: "ready" }, "-created_date", 200),
+      entities.Licence.filter({ tenant_id: workspace.id }, "-created_date", 500),
+      entities.ConsentRecord.filter({ tenant_id: workspace.id }, "-created_date", 500),
+    ]);
+    const licenceById = new Map(licences.map((l) => [l.id, l]));
+    const references = await Promise.all(assets.filter((a) => !isEvidence(a)).slice(0, 60).map(async (a) => {
+      const l = a.licence_id ? licenceById.get(a.licence_id) : null;
+      const usable = Boolean(l && l.commercial_use && licenceStatus(l, now) !== "expired");
+      return { id: a.id, name: a.name, preview_url: await signedUrl(context, a, 3600), usable };
+    }));
+
+    return {
+      project: { id: project.id, name: project.name },
+      models: MODELS.map((m) => ({ ...m, credits_per_unit: prices.find((p) => p.provider_model_id === m.id)?.credits_per_unit ?? null })),
+      balance,
+      billing,
+      references,
+      consents: consents
+        .filter((c) => consentStatus(c, now) === "active" && c.scope !== "voice" && (c.permitted_uses ?? []).includes("ai_likeness"))
+        .map((c) => ({ id: c.id, subject_name: c.subject_name, expires_at: c.expires_at ?? null })),
+      canRun: CAN.edit.includes(membership.role),
+    };
+  });
+
+/** Check the request and get a price. Nothing is charged until the member approves. */
+export const estimateGeneration = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .validator(z.object({
+    tenantId: id,
+    projectId: id,
+    modelId: z.string().max(100),
+    prompt: z.string().max(4000),
+    count: z.number().int(),
+    referenceAssetIds: z.array(id).max(10).default([]),
+    consentId: id.nullable().default(null),
+    idempotencyKey: z.string().uuid(),
+  }))
+  .handler(async ({ data, context }) => {
+    const { entities, workspace } = await requireWorkspaceRole(context, data.tenantId, CAN.edit);
+    const project = await getOwned(entities, "Project", data.projectId, workspace.id);
+    const existing = await entities.Generation.filter({ tenant_id: workspace.id, idempotency_key: data.idempotencyKey }, "-created_date", 1);
+    if (existing[0]) return { generation: view(existing[0]) };
+
+    const model = getModel(data.modelId);
+    const refs = [...new Set(data.referenceAssetIds)];
+    const ctx = await loadRequestContext(entities, workspace, project, { referenceAssetIds: refs, consentId: data.consentId });
+    const problems = checkGenerationRequest({ model, prompt: data.prompt, count: data.count, ...ctx });
+    if (problems.length) throw requestBlocked(problems);
+
+    const email = normalizeEmail(context.user.email);
+    const job = await ledger.estimate({
+      tenantId: workspace.id, projectId: project.id, userId: email, channel: "ui", providerModelId: model.id,
+      unitsWorstCase: data.count, unitsExpected: data.count, idempotencyKey: data.idempotencyKey, deadlineSeconds: JOB_DEADLINE_SECONDS,
+    });
+    const generation = await entities.Generation.create({
+      tenant_id: workspace.id, project_id: project.id, ledger_job_id: job.id, idempotency_key: data.idempotencyKey,
+      model_id: model.id, prompt: data.prompt.trim(), count: data.count, reference_asset_ids: refs, consent_id: data.consentId,
+      state: job.state, estimated_credits: job.worst_case_credits, output_asset_ids: [], requested_by: email,
+    });
+    return { generation: view(generation), pricePerUnit: job.approved_credits_per_unit };
+  });
+
+/**
+ * Approve the price and run. The checks run again first, in case consent was withdrawn or a licence
+ * expired since the estimate. Credits are reserved before the provider is called; afterwards only
+ * the images that were actually delivered are charged, and the rest is released.
+ */
+export const approveGeneration = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .validator(z.object({ tenantId: id, generationId: id }))
+  .handler(async ({ data, context }) => {
+    const { entities, workspace } = await requireWorkspaceRole(context, data.tenantId, CAN.edit);
+    const gen = await getOwned(entities, "Generation", data.generationId, workspace.id);
+    if (gen.state !== "estimated") return { generation: view(gen) };
+    const email = normalizeEmail(context.user.email);
+    const model = getModel(gen.model_id);
+    const project = await getOwned(entities, "Project", gen.project_id, workspace.id);
+    const ctx = await loadRequestContext(entities, workspace, project, { referenceAssetIds: gen.reference_asset_ids ?? [], consentId: gen.consent_id ?? null });
+
+    const problems = checkGenerationRequest({ model, prompt: gen.prompt, count: gen.count, ...ctx });
+    if (problems.length) {
+      const job = await ledger.cancel(gen.ledger_job_id, email).catch(() => null);
+      await entities.Generation.update(gen.id, { state: job?.state ?? "cancelled", error_code: problems[0].code, error_message: problems.map((p) => p.message).join(" "), finished_at: new Date().toISOString() });
+      throw requestBlocked(problems);
+    }
+
+    // Make sure the ledger enforces the project's current spending cap, then reserve and claim the job
+    // so a second click can't start it twice.
+    await ledger.setProjectCap(workspace.id, project.id, project.max_approved_spend ?? null);
+    let job = await ledger.reserve(gen.ledger_job_id, email);
+    try {
+      job = await ledger.claimQueued(job.id);
+    } catch (error) {
+      if (error instanceof LedgerError && error.code === "INVALID_STATE_TRANSITION") {
+        return { generation: view(await entities.Generation.get(gen.id)) };
+      }
+      throw error;
+    }
+    await entities.Generation.update(gen.id, { state: "queued", approved_by: email });
+    job = await ledger.running(job.id);
+    await entities.Generation.update(gen.id, { state: "running" });
+
+    const referenceUrls = (await Promise.all(ctx.references.map((r) => signedUrl(context, r.asset, 3600)))).filter(Boolean);
+    const produce = async (i) => {
+      const image = await generateImage(context, job, { prompt: gen.prompt, referenceUrls });
+      const name = `${gen.prompt.slice(0, 40).replace(/[^\p{L}\p{N} -]/gu, "").trim() || "Generated image"} ${i + 1}.${image.ext}`;
+      const { asset } = await storeUpload(context, entities, workspace, new File([image.bytes], name, { type: image.mime }), {
+        projectId: project.id,
+        source: "generated",
+        tags: ["generated"],
+        provenance: {
+          job_id: job.id, generation_id: gen.id, provider: model.provider, model: model.id,
+          prompt: gen.prompt, consent_ids: gen.consent_id ? [gen.consent_id] : [], reference_asset_ids: gen.reference_asset_ids ?? [],
+        },
+      });
+      return asset.id;
+    };
+    const run = await runAndSettle({ job, count: gen.count, produce, ledger, eventId: `generation:${gen.id}` });
+    for (const f of run.failures) if (!(f instanceof ProviderError)) console.error("generation output failed", f?.message);
+    job = run.job;
+    const { outputs, code, message } = run;
+
+    const updated = await entities.Generation.update(gen.id, {
+      state: job.state, output_asset_ids: outputs, charged_credits: job.consumed_credits,
+      error_code: code, error_message: message, finished_at: new Date().toISOString(),
+    });
+    return { generation: view(updated) };
+  });
+
+/** Decline an estimate. Nothing was reserved, so nothing changes in the balance. */
+export const cancelGeneration = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .validator(z.object({ tenantId: id, generationId: id }))
+  .handler(async ({ data, context }) => {
+    const { entities, workspace } = await requireWorkspaceRole(context, data.tenantId, CAN.edit);
+    const gen = await getOwned(entities, "Generation", data.generationId, workspace.id);
+    if (gen.state !== "estimated") throw new AccessError("Only a job that hasn't been approved yet can be cancelled here.", 409);
+    const job = await ledger.cancel(gen.ledger_job_id, normalizeEmail(context.user.email));
+    return { generation: view(await entities.Generation.update(gen.id, { state: job.state, finished_at: new Date().toISOString() })) };
+  });
+
+/** A project's generations, newest first, with state refreshed from the ledger for unfinished ones. */
+export const listGenerations = createServerFn({ method: "GET" })
+  .middleware([requireUser])
+  .validator(z.object({ tenantId: id, projectId: id }))
+  .handler(async ({ data, context }) => {
+    const { entities, workspace } = await requireWorkspaceRole(context, data.tenantId, VIEW_ROLES);
+    await getOwned(entities, "Project", data.projectId, workspace.id);
+    const email = normalizeEmail(context.user.email);
+    const rows = await entities.Generation.filter({ tenant_id: workspace.id, project_id: data.projectId }, "-created_date", 50);
+
+    const refreshed = await Promise.all(rows.map(async (g) => {
+      if (FINAL_STATES.has(g.state) || g.state === "estimated") return g;
+      try {
+        const job = await ledger.getJob(workspace.id, email, g.ledger_job_id);
+        if (job.state === g.state) return g;
+        return await entities.Generation.update(g.id, { state: job.state, charged_credits: job.consumed_credits, ...(FINAL_STATES.has(job.state) ? { finished_at: new Date().toISOString() } : {}) });
+      } catch {
+        return g;
+      }
+    }));
+
+    const outputIds = [...new Set(refreshed.flatMap((g) => g.output_asset_ids ?? []))].slice(0, 120);
+    const outputs = await Promise.all(outputIds.map(async (assetId) => {
+      const a = await entities.Asset.get(assetId).catch(() => null);
+      if (!a || a.tenant_id !== workspace.id || a.status === "deleted") return null;
+      return { id: a.id, name: a.name, preview_url: await signedUrl(context, a, 3600) };
+    }));
+    return { generations: refreshed.map(view), outputs: outputs.filter(Boolean) };
+  });

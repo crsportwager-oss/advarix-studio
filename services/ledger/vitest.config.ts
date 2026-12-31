@@ -6,7 +6,11 @@ export default defineConfig({
   css: { postcss: {} },
   resolve: {
     // The Base44 app's server code imports secrets from this virtual module; tests use a fake.
-    alias: { 'base44:runtime': fileURLToPath(new URL('./test/fakes/base44-runtime.ts', import.meta.url)) },
+    alias: {
+      'base44:runtime': fileURLToPath(new URL('./test/fakes/base44-runtime.ts', import.meta.url)),
+      // The app's own "@/..." imports, as in its vite config.
+      '@': fileURLToPath(new URL('../../src', import.meta.url)),
+    },
   },
   test: {
     // Database tests share one PostgreSQL database, so run files one at a time.

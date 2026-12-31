@@ -1,0 +1,34 @@
+// Runs the outputs of a job the ledger has already reserved and moved to running, then settles it:
+// every output delivered → charge them all; some → charge only those; none → fail with no charge
+// (a provider refusal is recorded as a policy failure, anything else as a technical failure).
+// No server-only imports, so it is tested directly against the real ledger.
+
+/**
+ * @param {object} p
+ * @param {object} p.job          the running ledger job
+ * @param {number} p.count        outputs requested
+ * @param {(i: number) => Promise<string>} p.produce  makes output i and returns its asset id; errors with kind "policy" are refusals
+ * @param {object} p.ledger       { complete, partial, failTechnical, failPolicy } taking (jobId, input)
+ * @param {string} p.eventId      unique per job, so a repeated settle is ignored by the ledger
+ */
+export async function runAndSettle({ job, count, produce, ledger, eventId }) {
+  const attempts = await Promise.allSettled(Array.from({ length: count }, (_, i) => produce(i)));
+  const outputs = attempts.filter((a) => a.status === "fulfilled").map((a) => a.value);
+  const failures = attempts.filter((a) => a.status === "rejected").map((a) => a.reason);
+  const event = { providerEventId: eventId };
+
+  if (outputs.length === count) {
+    return { job: await ledger.complete(job.id, { ...event, unitsUsed: outputs.length, actorId: "system:worker" }), outputs, failures, code: null, message: null };
+  }
+  if (outputs.length > 0) {
+    const settled = await ledger.partial(job.id, { ...event, unitsSucceeded: outputs.length, actorId: "system:worker" });
+    return { job: settled, outputs, failures, code: null, message: `${failures.length} of ${count} couldn't be made and weren't charged.` };
+  }
+  const policy = failures.length > 0 && failures.every((f) => f?.kind === "policy");
+  const code = policy ? "POLICY_BLOCKED" : "PROVIDER_UNAVAILABLE";
+  const reason = failures.find((f) => f?.kind)?.message ?? "Generation failed.";
+  const settled = policy
+    ? await ledger.failPolicy(job.id, { errorCode: code, detail: reason, actorId: "system:moderation" })
+    : await ledger.failTechnical(job.id, { errorCode: code, detail: reason, actorId: "system:worker" });
+  return { job: settled, outputs, failures, code, message: `${reason} You were not charged.` };
+}

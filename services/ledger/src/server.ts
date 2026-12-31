@@ -58,7 +58,7 @@ route('GET', '/health', async () => ({ ok: true }));
 route('POST', '/v1/balance', async (gw, _p, b) => gw.getBalance(b.tenantId, b.actorId));
 route('POST', '/v1/jobs/estimate', async (gw, _p, b) => gw.estimate(b));
 route('POST', '/v1/jobs/:id/reserve', async (gw, p, b) => gw.reserve(p.id!, b.actorId));
-route('POST', '/v1/jobs/:id/queued', async (gw, p) => gw.markQueued(p.id!));
+route('POST', '/v1/jobs/:id/queued', async (gw, p, b) => gw.markQueued(p.id!, 'system:queue', { exclusive: b.exclusive === true }));
 route('POST', '/v1/jobs/:id/running', async (gw, p) => gw.markRunning(p.id!));
 route('POST', '/v1/jobs/:id/complete', async (gw, p, b) => gw.complete(p.id!, b));
 route('POST', '/v1/jobs/:id/partial', async (gw, p, b) => gw.completePartial(p.id!, b));
@@ -71,6 +71,10 @@ route('POST', '/v1/payments/credit', async (gw, _p, b) => gw.creditFromPayment(b
 route('POST', '/v1/tenants', async (gw, _p, b) => gw.upsertTenant(b));
 route('POST', '/v1/memberships', async (gw, _p, b) => { await gw.upsertMembership(b); return { ok: true }; });
 route('POST', '/v1/ledger/entries', async (gw, _p, b) => gw.listEntries(b));
+route('POST', '/v1/prices', async (gw, _p, b) => gw.listPrices(b));
+route('POST', '/v1/budgets', async (gw, _p, b) => gw.upsertBudgetLimit(b));
+route('POST', '/v1/jobs/list', async (gw, _p, b) => gw.listJobs(b));
+route('POST', '/v1/jobs/get', async (gw, _p, b) => gw.getTenantJob(b));
 
 export function createApp(db: Db, secret: string) {
   if (!secret || secret.length < 32) throw new Error('LEDGER_SHARED_SECRET must be at least 32 characters');
@@ -109,7 +113,15 @@ export function createApp(db: Db, secret: string) {
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const port = Number(process.env.PORT ?? 8080);
-  createApp(createPool(), process.env.LEDGER_SHARED_SECRET ?? '').listen(port, () => {
+  const db = createPool();
+  createApp(db, process.env.LEDGER_SHARED_SECRET ?? '').listen(port, () => {
     console.log(JSON.stringify({ level: 'info', message: `ledger listening on ${port}` }));
   });
+  // Refund jobs that passed their deadline (a worker crashed or a request was cut off), once a minute.
+  const gw = new CostGateway(db);
+  setInterval(() => {
+    gw.reconcileStuckJobs()
+      .then((ids) => { if (ids.length) console.log(JSON.stringify({ level: 'warn', message: 'reconciled stuck jobs', ids })); })
+      .catch((err) => console.error(JSON.stringify({ level: 'error', message: `reconciliation failed: ${String(err)}` })));
+  }, 60_000).unref();
 }

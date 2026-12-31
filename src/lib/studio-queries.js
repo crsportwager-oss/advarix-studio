@@ -1,4 +1,5 @@
 import { queryOptions } from "@tanstack/react-query";
+import { getCreateOptions, listGenerations } from "@/lib/job-fns";
 import { getBriefs, listAssets } from "@/lib/library-fns";
 import { listConsents, listLicences } from "@/lib/rights-fns";
 import { getCredits, getMyWorkspaces, getProject, getWorkspace, listBrands, listMembers, listProjects } from "@/lib/server-fns";
@@ -27,3 +28,8 @@ export const consentsQuery = (tenantId) =>
   queryOptions({ queryKey: ["ws", tenantId, "consents"], queryFn: () => listConsents({ data: { tenantId } }) });
 export const licencesQuery = (tenantId) =>
   queryOptions({ queryKey: ["ws", tenantId, "licences"], queryFn: () => listLicences({ data: { tenantId } }) });
+// Generation previews are signed links too; refresh with the asset list's rhythm.
+export const createOptionsQuery = (tenantId, projectId) =>
+  queryOptions({ queryKey: ["ws", tenantId, "create", projectId], queryFn: () => getCreateOptions({ data: { tenantId, projectId } }), staleTime: 5 * 60_000, refetchInterval: 45 * 60_000 });
+export const generationsQuery = (tenantId, projectId) =>
+  queryOptions({ queryKey: ["ws", tenantId, "generations", projectId], queryFn: () => listGenerations({ data: { tenantId, projectId } }), staleTime: 5 * 60_000, refetchInterval: 45 * 60_000 });
