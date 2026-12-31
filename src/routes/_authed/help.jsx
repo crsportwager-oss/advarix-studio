@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { AccountMenu } from "@/components/studio/AccountMenu";
 import { AdvarixLogo } from "@/components/studio/Brand";
 import { ErrorState, Loading, PageHeader, friendlyError } from "@/components/studio/parts";
+import { HelpArticles } from "@/components/studio/HelpArticles";
 import { SupportThread } from "@/components/studio/SupportThread";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -35,7 +36,8 @@ function HelpPage() {
         </div>
       </header>
       <main id="main" tabIndex={-1} className="mx-auto max-w-3xl space-y-8 px-6 py-10">
-        <PageHeader title="Help and support" description="Ask about billing, report something that isn't working, or raise a safety concern. We reply by email and here." />
+        <PageHeader title="Help and support" description="Read a guide, or ask us about billing, something that isn't working, or a safety concern. We reply by email and here." />
+        <HelpArticles />
         {isPending ? <Loading /> : error ? <ErrorState error={error} onRetry={refetch} /> : (
           <>
             <NewRequest workspaces={data.workspaces} blocker={data.blocker} />

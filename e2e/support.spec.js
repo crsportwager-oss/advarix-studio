@@ -30,3 +30,16 @@ test("an admin answers from the support inbox", async ({ page }) => {
   await reply.click();
   await expect(page.getByText("Reply sent and emailed")).toBeVisible();
 });
+
+test("guides can be searched and read, with a way to ask for more help", async ({ page }) => {
+  await page.goto("/help");
+  await settle(page);
+  await page.getByRole("searchbox", { name: "Search the guides" }).fill("password client");
+  await expect(page.getByRole("status").filter({ hasText: "guide" })).toHaveText("1 guide found");
+  await page.getByRole("link", { name: /Sharing work with clients/ }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Sharing work with clients for review" })).toBeVisible();
+  await expect(page.getByText(/after 10 wrong passwords in a row the link locks for 15 minutes/)).toBeVisible();
+  await page.screenshot({ path: "test-results/help-article.png", fullPage: true });
+  await page.getByRole("link", { name: "Ask for help" }).click();
+  await expect(page).toHaveURL(/\/help$/);
+});
