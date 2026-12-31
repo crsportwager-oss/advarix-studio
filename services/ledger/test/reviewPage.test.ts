@@ -165,4 +165,34 @@ describe('review page', () => {
     await w.call({ method: 'POST', form: { action: 'comment', asset_id: 'a1', name: 'Maya', body: 'One more thing', decision: 'comment' } });
     expect(w.sent).toHaveLength(1);
   });
+
+  it("sends feedback to the owners and admins once the link's creator has left", async () => {
+    const w = await world({ created_by_email: 'amara@example.com' });
+    for (const m of [
+      { id: 'm1', user_email: 'amara@example.com', status: 'revoked', role: 'editor' },
+      { id: 'm2', user_email: 'owner@example.com', status: 'active', role: 'owner' },
+      { id: 'm3', user_email: 'admin@example.com', status: 'active', role: 'admin' },
+      { id: 'm4', user_email: 'viewer@example.com', status: 'active', role: 'viewer' },
+    ]) w.tables.Membership!.set(m.id, { tenant_id: 'ws1', ...m });
+    w.deps.sendEmail = async (m: Rec) => { w.sent.push(m); };
+    await w.call({ method: 'POST', form: { action: 'comment', asset_id: 'a1', name: 'Maya', body: 'Change the colour', decision: 'changes_requested' } });
+    expect(w.sent.map((m) => m.to).sort()).toEqual(['admin@example.com', 'owner@example.com']);
+  });
 });
+
+describe('feedbackRecipients', () => {
+  it('prefers the active creator, falls back to owners and admins, never to former members', async () => {
+    // @ts-expect-error plain JavaScript module from the Base44 app
+    const { feedbackRecipients } = await import('../../../src/lib/review-links.js');
+    const members = [
+      { user_email: 'Amara@Example.com', status: 'active', role: 'editor' },
+      { user_email: 'owner@example.com', status: 'active', role: 'owner' },
+      { user_email: 'gone@example.com', status: 'revoked', role: 'admin' },
+    ];
+    expect(feedbackRecipients(members, 'amara@example.com')).toEqual(['amara@example.com']);
+    expect(feedbackRecipients(members, 'left@example.com')).toEqual(['owner@example.com']);
+    expect(feedbackRecipients(members, null)).toEqual(['owner@example.com']);
+    expect(feedbackRecipients([], 'x@example.com')).toEqual([]);
+  });
+});
+
