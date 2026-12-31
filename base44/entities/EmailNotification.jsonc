@@ -21,7 +21,8 @@
         "reply",
         "review_feedback",
         "invitation",
-        "due_reminder"
+        "due_reminder",
+        "digest"
       ],
       "description": "Which email"
     },

@@ -2,7 +2,7 @@
 // failure is recorded and reported, and never stops the action that caused it. Email addresses and
 // message text are never logged.
 import { secrets } from "base44:runtime";
-import { LIMITS, TRANSACTIONAL, allowedByLimits, cleanAppUrl, renderEmail, renderPush, wants, wantsPush } from "@/lib/notify";
+import { LIMITS, TRANSACTIONAL, allowedByLimits, cleanAppUrl, heldForDigest, renderEmail, renderPush, wants, wantsPush } from "@/lib/notify";
 import { newToken } from "@/lib/review-crypto";
 import { addToInbox } from "@/lib/inbox.server";
 import { importVapidKey, sendWebPush } from "@/lib/webpush.server";
@@ -16,7 +16,19 @@ export const readAppUrl = () => cleanAppUrl(secrets.get("APP_URL"));
 /** Sends one email with the Base44 service role. Callers have already checked who may trigger it. */
 export const emailSender = (context) => (params) => context.getBase44().asServiceRole.integrations.Core.SendEmail(params);
 
-const reason = (error) => String(error?.message ?? error ?? "error").replace(/\S+@\S+/g, "[address]").slice(0, 200);
+export const reason = (error) => String(error?.message ?? error ?? "error").replace(/\S+@\S+/g, "[address]").slice(0, 200);
+
+/** The member's one-click unsubscribe link for `kind` (or "all"), making their token the first time. Null without APP_URL. */
+export async function unsubscribeLink(entities, membership, appUrl, kind) {
+  if (!appUrl || !membership) return null;
+  let token = membership.email_unsubscribe_token;
+  if (!token) {
+    token = newToken();
+    await entities.Membership.update(membership.id, { email_unsubscribe_token: token });
+    membership.email_unsubscribe_token = token;
+  }
+  return `${appUrl}${UNSUBSCRIBE_BASE}/${token}?kind=${kind}`;
+}
 
 /** VAPID keys from the VAPID_PUBLIC_KEY / VAPID_PRIVATE_KEY secrets, or null when push isn't set up. */
 let vapidCache = null;
@@ -59,7 +71,8 @@ async function pushToMember({ entities, vapid, pushFetch, tenantId, email, kind,
  */
 export async function sendNotifications({ entities, send, tenantId, kind, recipients, actorEmail = null, ref = null, data = {}, appUrl = readAppUrl(), now = Date.now(), vapid, pushFetch = fetch }) {
   // held: emails or pushes not sent because of the repeat or daily limits (tried again by reminders).
-  const result = { sent: 0, pushed: 0, inboxed: 0, skipped: 0, held: 0, failed: 0 };
+  // digested: emails left for the member's daily or weekly summary.
+  const result = { sent: 0, pushed: 0, inboxed: 0, digested: 0, skipped: 0, held: 0, failed: 0 };
   try {
     const actor = actorEmail ? normalizeEmail(actorEmail) : null;
     const wanted = [...new Set((recipients ?? []).filter(Boolean).map(normalizeEmail))].filter((e) => e && e !== actor);
@@ -96,15 +109,9 @@ export async function sendNotifications({ entities, send, tenantId, kind, recipi
 
       if (!byEmail) return;
       if (!allowedByLimits({ kind, ref, history, now, channel: "email" }).ok) { result.skipped += 1; result.held += 1; return; }
-      let unsubscribeUrl = null;
-      if (appUrl && !TRANSACTIONAL.has(kind)) {
-        let token = membership.email_unsubscribe_token;
-        if (!token) {
-          token = newToken();
-          await entities.Membership.update(membership.id, { email_unsubscribe_token: token });
-        }
-        unsubscribeUrl = `${appUrl}${UNSUBSCRIBE_BASE}/${token}?kind=${kind}`;
-      }
+      // Members on a daily or weekly summary get this in their next summary email instead.
+      if (heldForDigest(membership, kind)) { result.digested += 1; return; }
+      const unsubscribeUrl = TRANSACTIONAL.has(kind) ? null : await unsubscribeLink(entities, membership, appUrl, kind);
       const { subject, html, text } = renderEmail(kind, base, { appUrl, unsubscribeUrl });
       try {
         await send({ to: email, subject, html, text, from_name: "Advarix Studio" });

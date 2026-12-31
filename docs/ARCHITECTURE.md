@@ -47,6 +47,8 @@ Push notifications use standard Web Push straight to each browser's push service
 
 Every notification also goes to the recipient's in-app inbox (`InboxItem`, written by `src/lib/inbox.server.js` from `sendNotifications`), whatever their email and push choices. The bell asks for the unread count once a minute while the app is open; there's no live connection, because workspace data is reachable only through server functions. Old read items are cleared by the same 15-minute ledger wake-up that sends reminders; without the ledger they simply stay.
 
+The same wake-up then sends daily and weekly summary emails (`src/lib/digest.server.js`), after the reminders so a daily summary includes that morning's reminder. Members on a summary don't get emails one by one (`heldForDigest` in `src/lib/notify.js`); their summary lists the unread inbox items that arrived since the last one.
+
 A video job follows the same flow, with the worker polling the provider and assembly running on a render worker.
 
 ## Security boundaries

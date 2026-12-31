@@ -9,5 +9,7 @@ import { createECDH } from "node:crypto";
 const ecdh = createECDH("prime256v1");
 ecdh.generateKeys();
 console.log(`VAPID_PUBLIC_KEY=${ecdh.getPublicKey().toString("base64url")}`);
-console.log(`VAPID_PRIVATE_KEY=${ecdh.getPrivateKey().toString("base64url")}`);
+// Node drops leading zero bytes from the private key; push keys must be exactly 32 bytes.
+const privateKey = Buffer.concat([Buffer.alloc(32), ecdh.getPrivateKey()]).subarray(-32);
+console.log(`VAPID_PRIVATE_KEY=${privateKey.toString("base64url")}`);
 console.log("\nStore both with `base44 secrets set NAME`. Don't paste them anywhere else.");

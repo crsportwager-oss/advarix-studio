@@ -8,7 +8,7 @@ import { requireUser } from "@/lib/auth-middleware";
 import {
   COLLAB, COMMENT_ROLES, TASK_ROLES, checkCommentBody, checkTask, commentRights, extractMentions, sortTasks, taskRights, toThreads,
 } from "@/lib/collab";
-import { EMAIL_KINDS, REMINDER_HOUR, emailPrefs, oneLine, pushPrefs, validTimeZone } from "@/lib/notify";
+import { DELIVERY, EMAIL_KINDS, REMINDER_HOUR, deliveryOf, emailPrefs, oneLine, pushPrefs, validTimeZone } from "@/lib/notify";
 import { updateCommentText } from "@/lib/inbox.server";
 import { readVapid } from "@/lib/notify.server";
 import { checkSubscription, sendWebPush } from "@/lib/webpush.server";
@@ -329,7 +329,7 @@ export const getEmailSettings = createServerFn({ method: "GET" })
     const vapid = await readVapid().catch(() => null);
     const devices = await entities.PushSubscription.filter({ tenant_id: workspace.id, user_email: email }, "-created_date", 10);
     return {
-      prefs: emailPrefs(membership), pushPrefs: pushPrefs(membership), email, timeZone: membership.reminder_timezone ?? null, reminderHour: REMINDER_HOUR,
+      prefs: emailPrefs(membership), pushPrefs: pushPrefs(membership), delivery: deliveryOf(membership), email, timeZone: membership.reminder_timezone ?? null, reminderHour: REMINDER_HOUR,
       // The VAPID public key isn't secret: browsers need it to subscribe.
       push: { ready: Boolean(vapid), publicKey: vapid?.publicKey ?? null, devices: devices.map((d) => ({ id: d.id, label: d.label || "A browser", endpoint: d.endpoint, created_date: d.created_date, last_sent_at: d.last_sent_at ?? null })) },
     };
@@ -337,11 +337,19 @@ export const getEmailSettings = createServerFn({ method: "GET" })
 
 export const saveEmailSettings = createServerFn({ method: "POST" })
   .middleware([requireUser])
-  .validator(z.object({ tenantId: id, prefs: kindFlags, pushPrefs: kindFlags.optional(), timeZone: timeZoneInput }))
+  .validator(z.object({ tenantId: id, prefs: kindFlags, pushPrefs: kindFlags.optional(), delivery: z.enum(Object.keys(DELIVERY)).optional(), timeZone: timeZoneInput }))
   .handler(async ({ data, context }) => {
     const { entities, membership } = await requireWorkspaceRole(context, data.tenantId);
-    await entities.Membership.update(membership.id, { email_prefs: data.prefs, ...(data.pushPrefs ? { push_prefs: data.pushPrefs } : {}), ...zoneChange(membership, data.timeZone) });
-    return { prefs: data.prefs, pushPrefs: data.pushPrefs ?? pushPrefs(membership) };
+    const delivery = data.delivery ?? deliveryOf(membership);
+    const change = {
+      email_prefs: data.prefs,
+      ...(data.pushPrefs ? { push_prefs: data.pushPrefs } : {}),
+      ...zoneChange(membership, data.timeZone),
+      // Switching to a summary starts its window now, so the first one doesn't repeat emails already sent.
+      ...(delivery !== deliveryOf(membership) ? { email_delivery: delivery, digest_last_at: new Date().toISOString(), digest_last_date: null } : {}),
+    };
+    await entities.Membership.update(membership.id, change);
+    return { prefs: data.prefs, pushPrefs: data.pushPrefs ?? pushPrefs(membership), delivery };
   });
 
 // ---------- Push devices ----------

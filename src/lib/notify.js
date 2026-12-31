@@ -89,6 +89,33 @@ export function localClock(now, tz) {
   return { date: `${parts.year}-${parts.month}-${parts.day}`, hour: Number(parts.hour) };
 }
 
+/** How a member's notification emails arrive in a workspace. Invitations are always sent at once. */
+export const DELIVERY = {
+  instant: { label: "As they happen", help: "One email per notification." },
+  daily: { label: "Daily summary", help: `One email around ${REMINDER_HOUR}:00 your time with everything unread from the last day, due-date reminders included.` },
+  weekly: { label: "Weekly summary", help: `One email on Monday around ${REMINDER_HOUR}:00 your time with everything unread from the week. Due-date reminders still come on the day.` },
+};
+export const deliveryOf = (membership) => (DELIVERY[membership?.email_delivery] ? membership.email_delivery : "instant");
+
+/** Whether this email waits for the member's summary instead of going now. */
+export function heldForDigest(membership, kind) {
+  if (TRANSACTIONAL.has(kind) || !EMAIL_KINDS[kind]) return false;
+  const mode = deliveryOf(membership);
+  return mode === "daily" || (mode === "weekly" && kind !== "due_reminder");
+}
+
+/** The local date a summary is due for this member right now, or null. Weekly summaries go on Mondays. */
+export function digestDue(membership, now = Date.now()) {
+  const mode = deliveryOf(membership);
+  if (mode === "instant") return null;
+  const clock = localClock(now, membership.reminder_timezone);
+  if (clock.hour < REMINDER_HOUR) return null;
+  if (mode === "weekly" && new Date(`${clock.date}T00:00:00Z`).getUTCDay() !== 1) return null;
+  return membership.digest_last_date === clock.date ? null : clock.date;
+}
+
+export const DIGEST_MAX_ITEMS = 20;
+
 export const addDays = (day, n) => new Date(Date.parse(`${day}T00:00:00Z`) + n * 864e5).toISOString().slice(0, 10);
 
 /** Which reminder a task gets today, if any: the day before, the day of, and the day after its due date. */
@@ -153,7 +180,7 @@ export function renderEmail(kind, d, { appUrl = null, unsubscribeUrl = null } = 
   const project = oneLine(d.projectName || "a project");
   const at = (path) => (appUrl ? `${appUrl}${path}` : null);
   const projectPath = (tab) => `/w/${encodeURIComponent(d.tenantId)}/projects/${encodeURIComponent(d.projectId)}?tab=${tab}`;
-  let subject, lead, quote = null, action, link;
+  let subject, lead, quote = null, list = null, action, link;
   switch (kind) {
     case "mention":
       subject = `${actor} mentioned you in ${project}`;
@@ -196,6 +223,23 @@ export function renderEmail(kind, d, { appUrl = null, unsubscribeUrl = null } = 
       link = at(`/w/${encodeURIComponent(d.tenantId)}/work`);
       break;
     }
+    case "digest": {
+      const items = d.items ?? [];
+      const total = items.length + (d.more ?? 0);
+      const period = d.period === "weekly" ? "weekly" : "daily";
+      subject = `Your ${period} summary from ${ws}: ${total} ${total === 1 ? "update" : "updates"}`;
+      lead = `Here's what's new in ${ws} since your last summary that you haven't read yet.`;
+      // A one-task reminder's detail already starts with its title ("Due today: …"); don't say it twice.
+      list = items.map((i) => {
+        const title = oneLine(i.title, 80);
+        const body = oneLine(i.body, 160);
+        return body.startsWith(`${title}:`) ? { title, body: body.slice(title.length + 1).trim() } : { title, body };
+      });
+      if (d.more) list.push({ title: `…and ${d.more} more in your inbox`, body: "" });
+      action = "Open your inbox";
+      link = at(`/w/${encodeURIComponent(d.tenantId)}/inbox`);
+      break;
+    }
     case "invitation":
       subject = `${actor} invited you to ${ws} on Advarix Studio`;
       lead = `${actor} invited you to join ${ws} on Advarix Studio as ${d.roleLabel ? `${oneLine(d.roleLabel, 30)}` : "a member"}. Sign in with this email address to accept or decline. The invitation expires ${d.expires ?? "in 14 days"}.`;
@@ -208,12 +252,15 @@ export function renderEmail(kind, d, { appUrl = null, unsubscribeUrl = null } = 
   subject = oneLine(subject, LIMITS.subject);
   const why = TRANSACTIONAL.has(kind)
     ? "You're getting this because someone invited this address. If you weren't expecting it, you can ignore this email."
-    : `You're getting this because emails about ${EMAIL_KINDS[kind].label.toLowerCase()} are on for ${ws}.`;
+    : kind === "digest"
+      ? `You're getting this because you chose a ${d.period === "weekly" ? "weekly" : "daily"} summary of notification emails for ${ws}.`
+      : `You're getting this because emails about ${EMAIL_KINDS[kind].label.toLowerCase()} are on for ${ws}.`;
   const manage = TRANSACTIONAL.has(kind) ? null : unsubscribeUrl ? "unsubscribe" : "Change this in Advarix Studio under My work → Notification settings.";
 
   const text = [
     lead,
     quote ? `\n"${quote}"` : null,
+    list ? `\n${list.map((i) => `• ${i.title}${i.body ? `\n  ${i.body}` : ""}`).join("\n")}` : null,
     link ? `\n${action}: ${link}` : `\nOpen Advarix Studio to see it.`,
     `\n—\n${why}`,
     manage === "unsubscribe" ? `Stop these emails: ${unsubscribeUrl}` : manage,
@@ -226,6 +273,7 @@ export function renderEmail(kind, d, { appUrl = null, unsubscribeUrl = null } = 
 <tr><td style="padding:8px 28px">
 <p style="margin:0 0 12px">${esc(lead)}</p>
 ${quote ? `<p style="margin:0 0 16px;padding:12px 14px;background:#f4f5f8;border-left:3px solid #06b6d4;border-radius:6px;white-space:pre-wrap">${esc(quote)}</p>` : ""}
+${list ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 16px">${list.map((i) => `<tr><td style="padding:10px 0;border-bottom:1px solid #e3e5ec"><div style="font-weight:600">${esc(i.title)}</div>${i.body ? `<div style="color:#4b5063;font-size:14px">${esc(i.body)}</div>` : ""}</td></tr>`).join("")}</table>` : ""}
 ${link ? `<p style="margin:16px 0 24px"><a href="${esc(link)}" style="display:inline-block;background:#06b6d4;color:#04121a;text-decoration:none;font-weight:600;padding:10px 18px;border-radius:8px">${esc(action)}</a></p>` : `<p style="margin:16px 0 24px">Open Advarix Studio to see it.</p>`}
 </td></tr>
 <tr><td style="padding:16px 28px 24px;border-top:1px solid #e3e5ec;font-size:12px;color:#6b7083">

@@ -6,8 +6,10 @@ import { ErrorState, Loading, friendlyError } from "@/components/studio/parts";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Label } from "@/components/ui/label";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Switch } from "@/components/ui/switch";
-import { EMAIL_KINDS } from "@/lib/notify";
+import { DELIVERY, EMAIL_KINDS } from "@/lib/notify";
 import { addPushDevice, removePushDevice, saveEmailSettings, sendTestPush } from "@/lib/collab-fns";
 import { currentSubscription, deviceLabel, pushSupport, subscribeHere } from "@/lib/push-client";
 import { emailSettingsQuery } from "@/lib/studio-queries";
@@ -30,7 +32,7 @@ function SettingsDialog({ tenantId, onClose }) {
   const key = emailSettingsQuery(tenantId).queryKey;
   const { data, error, isPending, refetch } = useQuery(emailSettingsQuery(tenantId));
   const save = useMutation({
-    mutationFn: (next) => saveEmailSettings({ data: { tenantId, prefs: next.prefs, pushPrefs: next.pushPrefs, timeZone: browserZone() } }),
+    mutationFn: (next) => saveEmailSettings({ data: { tenantId, prefs: next.prefs, pushPrefs: next.pushPrefs, delivery: next.delivery, timeZone: browserZone() } }),
     onMutate: async (next) => {
       const before = queryClient.getQueryData(key);
       queryClient.setQueryData(key, (d) => ({ ...d, ...next }));
@@ -39,7 +41,8 @@ function SettingsDialog({ tenantId, onClose }) {
     onError: (e, _n, ctx) => { queryClient.setQueryData(key, ctx.before); toast.error(friendlyError(e)); },
     onSuccess: () => toast.success("Notification settings saved"),
   });
-  const set = (channel, kind, v) => save.mutate({ prefs: data.prefs, pushPrefs: data.pushPrefs, [channel]: { ...data[channel], [kind]: v } });
+  const set = (channel, kind, v) => save.mutate({ prefs: data.prefs, pushPrefs: data.pushPrefs, delivery: data.delivery, [channel]: { ...data[channel], [kind]: v } });
+  const setDelivery = (delivery) => save.mutate({ prefs: data.prefs, pushPrefs: data.pushPrefs, delivery });
 
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
@@ -50,6 +53,17 @@ function SettingsDialog({ tenantId, onClose }) {
         </DialogHeader>
         {isPending ? <Loading /> : error ? <ErrorState error={error} onRetry={refetch} /> : (
           <>
+            <fieldset className="space-y-2">
+              <legend className="mb-2 text-sm font-medium">How emails arrive</legend>
+              <RadioGroup value={data.delivery} onValueChange={setDelivery} disabled={save.isPending} className="grid gap-2 sm:grid-cols-3">
+                {Object.entries(DELIVERY).map(([value, { label }]) => (
+                  <Label key={value} htmlFor={`delivery-${value}`} className="flex cursor-pointer items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm font-normal has-[button[data-state=checked]]:border-primary has-[button[data-state=checked]]:bg-primary/5">
+                    <RadioGroupItem id={`delivery-${value}`} value={value} />{label}
+                  </Label>
+                ))}
+              </RadioGroup>
+              <p className="text-xs text-muted-foreground">{DELIVERY[data.delivery]?.help} Push and your inbox aren't affected.</p>
+            </fieldset>
             <table className="w-full text-sm">
               <thead>
                 <tr className="text-left text-xs uppercase tracking-wide text-muted-foreground">
