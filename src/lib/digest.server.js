@@ -46,7 +46,7 @@ export async function runDigestSweep({ entities, send, appUrl, now = Date.now() 
       const items = fresh.slice(0, DIGEST_MAX_ITEMS).map((i) => ({ title: i.title, body: i.body ?? "" }));
       const { subject, html, text } = renderEmail("digest", {
         tenantId: m.tenant_id, workspaceName: workspace.name, period, items, more: fresh.length - items.length,
-      }, { appUrl, unsubscribeUrl: await unsubscribeLink(entities, m, appUrl, "all") });
+      }, { appUrl, unsubscribeUrl: await unsubscribeLink(entities, m, appUrl, "all"), templates: workspace?.email_templates });
       const record = { tenant_id: m.tenant_id, recipient_email: m.user_email, kind: "digest", channel: "email", ref_id: date };
       try {
         await send({ to: m.user_email, subject, html, text, from_name: "Advarix Studio" });
@@ -95,7 +95,7 @@ export async function runQuietCatchUp({ entities, send, appUrl, now = Date.now()
       const items = fresh.slice(0, DIGEST_MAX_ITEMS).map((i) => ({ title: i.title, body: i.body ?? "" }));
       const { subject, html, text } = renderEmail("digest", {
         tenantId: m.tenant_id, workspaceName: workspace.name, period: "quiet", items, more: fresh.length - items.length,
-      }, { appUrl, unsubscribeUrl: await unsubscribeLink(entities, m, appUrl, "all") });
+      }, { appUrl, unsubscribeUrl: await unsubscribeLink(entities, m, appUrl, "all"), templates: workspace?.email_templates });
       const record = { tenant_id: m.tenant_id, recipient_email: m.user_email, kind: "digest", channel: "email", ref_id: `quiet:${since}` };
       try {
         await send({ to: m.user_email, subject, html, text, from_name: "Advarix Studio" });

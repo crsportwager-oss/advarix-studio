@@ -32,7 +32,7 @@ export async function buildDigestPreview({ entities, workspace, membership, peri
   const items = fresh.slice(0, DIGEST_MAX_ITEMS).map((i) => ({ title: i.title, body: i.body ?? "" }));
   const email = renderEmail("digest", { tenantId: workspace.id, workspaceName: workspace.name, period, items, more: fresh.length - items.length },
     // A stand-in unsubscribe link, so the footer looks as it will; preview links can't be followed.
-    { appUrl, unsubscribeUrl: appUrl ? `${appUrl}/unsubscribe-link-appears-here` : null });
+    { appUrl, unsubscribeUrl: appUrl ? `${appUrl}/unsubscribe-link-appears-here` : null, templates: workspace.email_templates });
   return { ...email, count: fresh.length, empty: fresh.length === 0, emailAllowed: normalizePolicy(workspace.notification_policy).email };
 }
 
