@@ -6,7 +6,7 @@ Items marked **Needed first** block the next wave. Never paste a secret into cha
 |---|---|---|---|
 | 1 | ~~GitHub write access for Claude~~ **Done:** code is at `crsportwager-oss/advarix-studio` | — | — |
 | 2 | **Base44 app** connected to `crsportwager-oss/advarix-studio` (and a staging app, if your plan allows) | **Needed first** | `LEDGER_URL`, `LEDGER_SHARED_SECRET` (set with `base44 secrets set`) |
-| 3 | **Ledger hosting**: a US-region container host and managed PostgreSQL 16. Follow `docs/DEPLOY.md`: deploy `services/ledger/Dockerfile`, then open **Setup status** in the app's account menu to confirm everything connects | **Needed first** | `DATABASE_URL`, `LEDGER_SHARED_SECRET`, `APP_URL` (the app's https address, so the ledger can wake the app for due-date reminders) |
+| 3 | **Ledger hosting**: a US-region container host and managed PostgreSQL 16. Follow `docs/DEPLOY.md`: deploy `services/ledger/Dockerfile`, then open **Setup status** in the app's account menu to confirm everything connects. Turn on daily backups, then run the restore drill once (`npm run restore-drill`, see DEPLOY.md "Backups and the restore drill") and monthly after that | **Needed first** | `DATABASE_URL`, `LEDGER_SHARED_SECRET`, `APP_URL` (the app's https address, so the ledger can wake the app for due-date reminders) |
 | 4 | Payment provider account (for example Stripe) with test keys, and Connect for the marketplace | Wave 2 | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` |
 | 5 | AI provider accounts and keys for your first image, video, voice and music providers, with confirmed commercial terms | Wave 3 | One per provider |
 | 6 | Object storage and CDN (if Base44 storage isn't enough) | Wave 1 | Bucket credentials |

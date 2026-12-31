@@ -100,5 +100,28 @@ migrations by hand.
 
 - **The app says billing isn't connected:** check Setup status.
 - **AI models or workspaces paused by themselves:** see **Safety** in the account menu (circuit breakers).
-- **Restore from backup:** restore into a new database from the provider's backups, point `DATABASE_URL` at
-  it and redeploy. Credits are an append-only ledger, so check the latest entries in **Credits** afterwards.
+- **Restore from backup:** restore into a new database from the provider's backups, then check it before
+  using it: `DATABASE_URL=<new database> npm run verify` (or `npm run verify:prod` inside the ledger
+  container). It must say `"ok": true`; it checks the newest migration is applied, the append-only guards
+  are on, and every workspace balance equals a replay of its ledger entries. Then point the ledger's
+  `DATABASE_URL` at it and redeploy.
+
+## Backups and the restore drill
+
+Turn on the database provider's daily backups (and point-in-time recovery if offered). A backup only counts
+once a restore of it has worked, so run the drill after setting up, then monthly and after any provider change.
+From any computer with PostgreSQL 16 client tools (or Docker), in `services/ledger`:
+
+```bash
+DATABASE_URL='<ledger database URL>' npm run restore-drill -- --keep-dump ./ledger-backup.dump
+```
+
+It backs up the live database with `pg_dump`, restores it into a new scratch database on the same server,
+checks every table has the same rows and checksums and that the copy passes `verify`, then drops the
+scratch copy. It changes nothing in the live database and prints counts only. The user in `DATABASE_URL`
+needs permission to create databases; otherwise set `DRILL_ADMIN_URL` to one that has it. Without local
+PostgreSQL 16 tools, add `PG_DOCKER_IMAGE=postgres:16`. Keep the `--keep-dump` file somewhere
+access-controlled and off the database provider (it contains workspace member emails), and record the date
+and `"ok": true` result. If the ledger was busy, a table can differ because it changed during the drill: run it
+again when quiet.
+

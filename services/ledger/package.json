@@ -15,7 +15,10 @@
     "start": "tsx src/server.ts",
     "start:prod": "node dist/migrate.js && node dist/server.js",
     "test": "vitest run",
-    "set-price": "tsx src/setPrice.ts"
+    "set-price": "tsx src/setPrice.ts",
+    "verify": "tsx src/verify.ts",
+    "restore-drill": "tsx src/restoreDrill.ts",
+    "verify:prod": "node dist/verify.js"
   },
   "dependencies": {
     "pg": "^8.23.1"
