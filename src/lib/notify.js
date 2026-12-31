@@ -1,5 +1,6 @@
 // Email notifications: which emails exist, members' choices, flood limits and the email text.
 // Pure, shared by the server (src/lib/notify.server.js) and the settings screen.
+import { cleanTemplates, fillTemplate } from "@/lib/email-templates";
 
 /** Emails a member can turn on or off, per workspace. All start on. */
 export const EMAIL_KINDS = {
@@ -243,7 +244,7 @@ const DECISION = { approved: "approved an asset on", changes_requested: "asked f
  * Subject, HTML and plain text for one email. Everything people typed is escaped; links are built
  * only from the configured app address and ids, never from anything in a request.
  */
-export function renderEmail(kind, d, { appUrl = null, unsubscribeUrl = null } = {}) {
+export function renderEmail(kind, d, { appUrl = null, unsubscribeUrl = null, templates = null } = {}) {
   const actor = oneLine(d.actorName || d.actorEmail || "Someone");
   const ws = oneLine(d.workspaceName || "your workspace");
   const project = oneLine(d.projectName || "a project");
@@ -322,6 +323,20 @@ export function renderEmail(kind, d, { appUrl = null, unsubscribeUrl = null } = 
     default:
       throw new Error(`Unknown email kind: ${kind}`);
   }
+  // The workspace's own wording, if its admins set any (never for the quiet-hours email).
+  const custom = cleanTemplates(templates);
+  const own = kind === "digest" && d.period === "quiet" ? null : custom.kinds[kind];
+  if (own) {
+    const vars = {
+      actor, project, workspace: ws, task: oneLine(d.taskTitle || "a task", 80), due: d.dueDate ? oneLine(d.dueDate, 30) : "no due date",
+      decision: DECISION[d.decision] ?? DECISION.comment, review: oneLine(d.linkTitle || "a review", 80), role: oneLine(d.roleLabel || "a member", 30),
+      count: String(kind === "digest" ? (d.items?.length ?? 0) + (d.more ?? 0) : d.items?.length ?? 1), period: d.period === "weekly" ? "weekly" : "daily",
+    };
+    if (own.subject) subject = fillTemplate(own.subject, vars) || subject;
+    // Invitations always keep how to accept and when it expires.
+    if (own.lead) lead = `${fillTemplate(own.lead, vars)}${kind === "invitation" ? ` Sign in with this email address to accept or decline. The invitation expires ${d.expires ?? "in 14 days"}.` : ""}`;
+  }
+  const signoff = custom.signoff ? fillTemplate(custom.signoff, { workspace: ws }) : null;
   subject = oneLine(subject, LIMITS.subject);
   const why = TRANSACTIONAL.has(kind)
     ? "You're getting this because someone invited this address. If you weren't expecting it, you can ignore this email."
@@ -337,6 +352,7 @@ export function renderEmail(kind, d, { appUrl = null, unsubscribeUrl = null } = 
     quote ? `\n"${quote}"` : null,
     list ? `\n${list.map((i) => `• ${i.title}${i.body ? `\n  ${i.body}` : ""}`).join("\n")}` : null,
     link ? `\n${action}: ${link}` : `\nOpen Advarix Studio to see it.`,
+    signoff ? `\n${signoff}` : null,
     `\n—\n${why}`,
     manage === "unsubscribe" ? `Stop these emails: ${unsubscribeUrl}` : manage,
   ].filter(Boolean).join("\n");
@@ -350,6 +366,7 @@ export function renderEmail(kind, d, { appUrl = null, unsubscribeUrl = null } = 
 ${quote ? `<p style="margin:0 0 16px;padding:12px 14px;background:#f4f5f8;border-left:3px solid #06b6d4;border-radius:6px;white-space:pre-wrap">${esc(quote)}</p>` : ""}
 ${list ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 16px">${list.map((i) => `<tr><td style="padding:10px 0;border-bottom:1px solid #e3e5ec"><div style="font-weight:600">${esc(i.title)}</div>${i.body ? `<div style="color:#4b5063;font-size:14px">${esc(i.body)}</div>` : ""}</td></tr>`).join("")}</table>` : ""}
 ${link ? `<p style="margin:16px 0 24px"><a href="${esc(link)}" style="display:inline-block;background:#06b6d4;color:#04121a;text-decoration:none;font-weight:600;padding:10px 18px;border-radius:8px">${esc(action)}</a></p>` : `<p style="margin:16px 0 24px">Open Advarix Studio to see it.</p>`}
+${signoff ? `<p style="margin:0 0 20px;color:#4b5063">${esc(signoff)}</p>` : ""}
 </td></tr>
 <tr><td style="padding:16px 28px 24px;border-top:1px solid #e3e5ec;font-size:12px;color:#6b7083">
 ${esc(why)}${manage === "unsubscribe" ? ` <a href="${esc(unsubscribeUrl)}" style="color:#6b7083">Stop these emails</a>.` : manage ? ` ${esc(manage)}` : ""}

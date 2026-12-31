@@ -42,6 +42,10 @@
       "type": "string",
       "description": "Current Plan id"
     },
+    "email_templates": {
+      "type": "object",
+      "description": "The workspace's own wording for notification emails: per kind a subject and opening line, and a sign-off. Set by owners and admins; plain text with fill-ins, no links"
+    },
     "onboarding": {
       "type": "object",
       "description": "Onboarding answers: goals, skill level, formats, budget tier, brand preferences (Section 5)"

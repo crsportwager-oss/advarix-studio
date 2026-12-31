@@ -134,7 +134,7 @@ export async function sendNotifications({ entities, send, tenantId, kind, recipi
         return;
       }
       const unsubscribeUrl = TRANSACTIONAL.has(kind) ? null : await unsubscribeLink(entities, membership, appUrl, kind);
-      const { subject, html, text } = renderEmail(kind, base, { appUrl, unsubscribeUrl });
+      const { subject, html, text } = renderEmail(kind, base, { appUrl, unsubscribeUrl, templates: workspace?.email_templates });
       try {
         await send({ to: email, subject, html, text, from_name: "Advarix Studio" });
         await entities.EmailNotification.create({ ...record, channel: "email", status: "sent" });

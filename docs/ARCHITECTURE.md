@@ -63,6 +63,8 @@ Notification analytics (`getNotificationAnalytics` in `src/lib/notify-analytics-
 
 The summary email preview (`src/lib/digest-preview.server.js`, functions in `src/lib/digest-preview-fns.js`) renders the same `renderEmail("digest")` the summary run sends, from fixed sample items or the admin's own unread inbox items; it never reads another member's inbox. The page shows it in an `<iframe sandbox>` with links made inert. Test sends go only to the admin, are recorded with `ref_id` "test:digest" (at most 5 a day), and that prefix keeps them out of analytics, the delivery summary and the daily email limit.
 
+Email wording (`src/lib/email-templates.js`, functions in `src/lib/email-template-fns.js`, preview in `src/lib/email-template-preview.server.js`) is stored on `Workspace.email_templates`. `renderEmail` takes it as `templates` and replaces only the subject and opening line, plus an optional sign-off; links, buttons, quoted text and the footer are fixed. Custom text is checked on save (no links, email addresses, angle brackets or unknown fill-ins) and cleaned again when rendering, and every value is escaped, so saved wording can't break or spoof an email.
+
 A video job follows the same flow, with the worker polling the provider and assembly running on a render worker.
 
 ## Security boundaries
