@@ -22,7 +22,8 @@
         "review_feedback",
         "invitation",
         "due_reminder",
-        "digest"
+        "digest",
+        "escalation"
       ],
       "description": "Which email"
     },

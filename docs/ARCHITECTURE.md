@@ -67,6 +67,8 @@ Email wording (`src/lib/email-templates.js`, functions in `src/lib/email-templat
 
 Escalation rules (`src/lib/escalation.js`, sweep in `src/lib/escalation.server.js`, functions in `src/lib/escalation-fns.js`) are stored on `Workspace.escalation_rules`, with `Workspace.escalations_on` so the 15-minute run (after reminders, before summaries) reads only workspaces that use them. A rule flags open tasks by days overdue or by an approaching due date with no assignee, and names who to tell (owners, admins, the task's creator, chosen active members, never the assignee). Each person gets one `escalation` notification per run through `sendNotifications`, so members' own email, push and quiet-hours choices apply; escalations skip daily and weekly summaries. Fired rules are recorded on `Task.escalations_sent` as rule id and due date, so each fires once per due date, and again only if it reached nobody. The rules page shows per-rule counts only.
 
+Each firing is recorded as an `EscalationEvent` (rule, task, project and due date as they were, and counts of how it reached the people named; no names or addresses), removed after a year by the same run. The history page (`src/lib/escalation-history.js`, functions in `src/lib/escalation-history-fns.js`) reads up to 2,000 events in the chosen range and compares each with the task as it is now, to show whether it was done or assigned afterwards and how long that took.
+
 A video job follows the same flow, with the worker polling the provider and assembly running on a render worker.
 
 ## Security boundaries
