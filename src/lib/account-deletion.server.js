@@ -16,12 +16,23 @@ async function each(handler, query, fn) {
   }
 }
 
+/** Every workspace holding the person's email in any field erasure touches, across all workspaces. */
+export async function findPersonTenants(entities, email) {
+  const found = new Set();
+  const fields = [["Comment", "author_email"], ...PERSON_CLEAR.map(([e, f]) => [e, f]), ...PERSON_DELETE];
+  for (const [entity, field] of fields) {
+    await each(entities[entity], { [field]: email }, async (r) => { if (typeof r.tenant_id === "string") found.add(r.tenant_id); });
+  }
+  return [...found];
+}
+
 /** Returns true once nothing of the person is left. */
 export async function eraseAccount({ entities, marker, ledgerApi = ledger, ledgerOn = ledgerConfigured(), now = new Date() }) {
   const email = String(marker.user_email ?? "").trim().toLowerCase();
   if (!email.includes("@")) return true;
   const name = marker.user_name?.trim() || null;
-  const tenants = [...new Set(marker.tenant_ids ?? [])].filter((t) => typeof t === "string" && t.length >= 6);
+  const known = await findPersonTenants(entities, email);
+  const tenants = [...new Set([...(marker.tenant_ids ?? []), ...known])].filter((t) => typeof t === "string" && t.length >= 6);
   const counts = { deleted: 0, cleared: 0, kept: 0 };
 
   if (ledgerOn) await ledgerApi.erasePerson(email); // throws if one of their jobs is still running: retried later
@@ -86,10 +97,17 @@ export async function eraseAccount({ entities, marker, ledgerApi = ledger, ledge
 
 /** From the 15-minute tick: finish any account erasure that stopped short. */
 export async function runAccountErasures({ entities, ledgerApi, ledgerOn, now = new Date() }) {
-  const summary = { done: 0, waiting: 0 };
+  const summary = { done: 0, waiting: 0, abandoned: 0 };
   const pending = await entities.AccountDeletion.filter({}, "requested_at", 10);
   for (const marker of pending) {
     try {
+      if (!marker.account_removed) {
+        // Still being deleted, or the request stopped between the record and the account removal.
+        if (now.getTime() - Date.parse(marker.requested_at) < 10 * 60_000) { summary.waiting += 1; continue; }
+        const stillThere = (await entities.User.filter({ email: marker.user_email }, "-created_date", 1)).length > 0;
+        if (stillThere) { await entities.AccountDeletion.delete(marker.id); summary.abandoned += 1; continue; }
+        await entities.AccountDeletion.update(marker.id, { account_removed: true });
+      }
       await eraseAccount({ entities, marker, ledgerApi, ledgerOn, now });
       await entities.AccountDeletion.delete(marker.id);
       summary.done += 1;

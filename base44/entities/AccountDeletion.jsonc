@@ -19,6 +19,10 @@
       "items": { "type": "string" },
       "description": "Workspaces the person belonged to when they deleted their account"
     },
+    "account_removed": {
+      "type": "boolean",
+      "description": "The Base44 sign-in has been removed; erasure runs only after this"
+    },
     "requested_at": {
       "type": "string",
       "format": "date-time",

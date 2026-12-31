@@ -58,7 +58,7 @@ function seed(): Record<string, Rec[]> {
     ConsentRecord: [{ id: 'cr1', tenant_id: A, recorded_by: ME, subject_name: 'Model' }],
   };
 }
-const marker = { id: 'd1', user_email: ME, user_name: 'Lee', tenant_ids: [A, B], requested_at: '2027-01-01T00:00:00Z' };
+const marker = { id: 'd1', user_email: ME, user_name: 'Lee', tenant_ids: [A, B], requested_at: '2027-01-01T00:00:00Z', account_removed: true };
 
 describe('account deletion rules', () => {
   it('needs the exact email, ignoring case and spaces', () => {
@@ -108,11 +108,11 @@ describe('erasing an account', () => {
     const { store, entities } = fakeEntities({ ...seed(), AccountDeletion: [{ ...marker }] });
     let busy = true;
     const ledgerApi = { erasePerson: async () => { if (busy) throw Object.assign(new Error(`job of ${ME} running`), { code: 'INVALID_STATE_TRANSITION' }); } };
-    expect(await runAccountErasures({ entities, ledgerApi, ledgerOn: true })).toEqual({ done: 0, waiting: 1 });
+    expect(await runAccountErasures({ entities, ledgerApi, ledgerOn: true })).toMatchObject({ done: 0, waiting: 1 });
     expect(store.AccountDeletion[0]).toMatchObject({ attempts: 1, last_error: 'INVALID_STATE_TRANSITION' });
     expect(JSON.stringify(store.Comment)).toContain('my thread');
     busy = false;
-    expect(await runAccountErasures({ entities, ledgerApi, ledgerOn: true })).toEqual({ done: 1, waiting: 0 });
+    expect(await runAccountErasures({ entities, ledgerApi, ledgerOn: true })).toMatchObject({ done: 1, waiting: 0 });
     expect(store.AccountDeletion).toEqual([]);
     expect(JSON.stringify(store)).not.toContain(ME);
   });
@@ -120,7 +120,40 @@ describe('erasing an account', () => {
   it('never runs a bulk delete without a real email or workspace id', async () => {
     const { store, entities } = fakeEntities(seed());
     expect(await eraseAccount({ entities, marker: { ...marker, user_email: '' }, ledgerOn: false })).toBe(true);
-    await eraseAccount({ entities, marker: { ...marker, tenant_ids: ['', 'x'] }, ledgerOn: false });
+    await eraseAccount({ entities, marker: { ...marker, user_email: 'nobody@golden.example', tenant_ids: ['', 'x'] }, ledgerOn: false });
     expect(store.Membership).toHaveLength(3);
+  });
+
+  it('finds workspaces the person left long ago from any field holding their email', async () => {
+    const OLD = 'ws_oldold';
+    const { store, entities } = fakeEntities({ ...seed(), Workspace: [...seed().Workspace!, { id: OLD, name: 'Old', status: 'active' }], Task: [...seed().Task!, { id: 't9', tenant_id: OLD, created_by_email: ME, title: 'Old task' }], ConsentRecord: [...seed().ConsentRecord!, { id: 'cr9', tenant_id: OLD, withdrawn_by: ME }] });
+    await eraseAccount({ entities, marker: { ...marker, tenant_ids: [] }, ledgerOn: false });
+    expect(JSON.stringify(store)).not.toContain(ME);
+    expect(store.Task.find((t: Rec) => t.id === 't9').created_by_email).toBeNull();
+  });
+});
+
+describe('the 15-minute run and half-finished deletions', () => {
+  const now = new Date('2027-01-01T01:00:00Z');
+  it('leaves a deletion that is still in progress alone', async () => {
+    const { store, entities } = fakeEntities({ ...seed(), AccountDeletion: [{ ...marker, account_removed: false, requested_at: '2027-01-01T00:55:00Z' }], User: [] });
+    expect(await runAccountErasures({ entities, ledgerOn: false, now })).toMatchObject({ waiting: 1, done: 0 });
+    expect(JSON.stringify(store.Comment)).toContain('my thread');
+  });
+  it('drops the record if the account was never removed, without erasing anything', async () => {
+    const { store, entities } = fakeEntities({ ...seed(), AccountDeletion: [{ ...marker, account_removed: false }], User: [{ id: 'u', email: ME }] });
+    expect(await runAccountErasures({ entities, ledgerOn: false, now })).toMatchObject({ abandoned: 1, done: 0 });
+    expect(store.AccountDeletion).toEqual([]);
+    expect(JSON.stringify(store.Comment)).toContain('my thread');
+  });
+  it('finishes the erasure once the account is confirmed gone', async () => {
+    const { store, entities } = fakeEntities({ ...seed(), AccountDeletion: [{ ...marker, account_removed: false }], User: [] });
+    expect(await runAccountErasures({ entities, ledgerOn: false, now })).toMatchObject({ done: 1 });
+    expect(JSON.stringify(store)).not.toContain(ME);
+  });
+  it('writes the erasure record before removing the account', () => {
+    const src = readFileSync('../../src/lib/account-deletion-fns.js', 'utf8');
+    expect(src.indexOf('AccountDeletion.create')).toBeGreaterThan(0);
+    expect(src.indexOf('AccountDeletion.create')).toBeLessThan(src.indexOf('User.delete'));
   });
 });
