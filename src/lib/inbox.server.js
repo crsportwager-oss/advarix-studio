@@ -3,9 +3,21 @@ import { INBOX, collapses, inboxFields } from "@/lib/inbox";
 import { oneLine } from "@/lib/notify";
 
 /** Add (or fold into an existing unread item) one inbox item for a member. Returns true when written. */
-export async function addToInbox({ entities, tenantId, email, kind, ref = null, data = {}, now = Date.now() }) {
+export async function addToInbox({ entities, tenantId, email, kind, ref = null, data = {}, now = Date.now(), quietly = false }) {
   try {
     let existing = null;
+    if (quietly && ref) {
+      // A snoozed thread: fold into its latest item, and only mark it unread if it already was.
+      const latest = await entities.InboxItem.filter({ tenant_id: tenantId, user_email: email, kind, ref_id: ref }, "-last_at", 1);
+      const prior = latest[0] ?? null;
+      const fields = inboxFields(kind, data, { existing: prior, now });
+      if (!fields) return false;
+      const read = prior ? prior.read !== false : true;
+      const quiet = read ? { ...fields, read: true, read_at: new Date(now).toISOString() } : fields;
+      if (prior) await entities.InboxItem.update(prior.id, quiet);
+      else await entities.InboxItem.create({ tenant_id: tenantId, user_email: email, ref_id: ref, ...quiet });
+      return true;
+    }
     if (ref && collapses(kind)) {
       const open = await entities.InboxItem.filter({ tenant_id: tenantId, user_email: email, kind, ref_id: ref, read: false }, "-last_at", 1);
       existing = open[0] ?? null;

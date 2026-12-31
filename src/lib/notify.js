@@ -375,3 +375,48 @@ export function policyOverview(members, devices, policy) {
 }
 
 const emailKey = (e) => String(e ?? "").trim().toLowerCase();
+
+// ---------- Thread snooze ----------
+
+/** How long a member can snooze one comment thread. Mentions of them still notify. */
+export const SNOOZE = {
+  hour: { label: "For 1 hour" },
+  tomorrow: { label: `Until tomorrow, ${REMINDER_HOUR}:00` },
+  week: { label: "For a week" },
+  forever: { label: "Until I unsnooze it" },
+};
+export const MAX_SNOOZES = 100;
+
+const dayNumber = (date) => Date.parse(`${date}T00:00:00Z`) / 864e5;
+
+/** When a snooze chosen at `now` ends: an ISO time, or "forever". "tomorrow" is the next day at REMINDER_HOUR in the member's time zone. */
+export function snoozeUntil(option, now = Date.now(), tz = null) {
+  if (option === "forever") return "forever";
+  if (option === "hour") return new Date(now + 36e5).toISOString();
+  if (option === "week") return new Date(now + 7 * 864e5).toISOString();
+  if (option !== "tomorrow") return null;
+  const target = dayNumber(localTime(now, tz).date) + 1;
+  let t = target * 864e5 + REMINDER_HOUR * 36e5;
+  for (let i = 0; i < 3; i += 1) { // correct for the time zone's offset (and a daylight-saving change)
+    const lt = localTime(t, tz);
+    const off = (dayNumber(lt.date) - target) * 1440 + lt.minutes - REMINDER_HOUR * 60;
+    if (!off) break;
+    t -= off * 6e4;
+  }
+  return new Date(t).toISOString();
+}
+
+/** Until when this member has snoozed a thread, or null if it isn't snoozed now. */
+export function threadSnoozedUntil(membership, threadId, now = Date.now()) {
+  const v = threadId ? membership?.thread_snoozes?.[threadId] : null;
+  if (v === "forever") return v;
+  return typeof v === "string" && Date.parse(v) > now ? v : null;
+}
+
+/** The member's snoozes with ended ones removed and `threadId` set (or cleared with null), newest kept within MAX_SNOOZES. */
+export function withSnooze(snoozes, threadId, until, now = Date.now()) {
+  const live = Object.entries(snoozes && typeof snoozes === "object" ? snoozes : {})
+    .filter(([k, v]) => k !== threadId && (v === "forever" || (typeof v === "string" && Date.parse(v) > now)));
+  if (until) live.push([threadId, until]);
+  return Object.fromEntries(live.slice(-MAX_SNOOZES));
+}
