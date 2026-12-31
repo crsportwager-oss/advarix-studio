@@ -1,5 +1,5 @@
 // The team page: an expired invitation is shown as expired and can be sent again.
-import { T, expect, settle, test } from "./fixtures.js";
+import { P, T, expect, settle, test } from "./fixtures.js";
 
 test("an expired invitation says so and can be sent again", async ({ page }) => {
   await page.goto(`/w/${T}/team`);
@@ -13,4 +13,17 @@ test("an expired invitation says so and can be sent again", async ({ page }) => 
   await row.getByRole("button", { name: "Invite again stylist@example.com" }).click();
   await sent;
   await expect(page.getByText(/stylist@example.com/).last()).toBeVisible();
+});
+
+test("removing someone with open tasks says so, and their tasks are marked", async ({ page }) => {
+  await page.goto(`/w/${T}/team`);
+  await settle(page);
+  page.once("dialog", (d) => d.accept());
+  await page.getByRole("row", { name: /designer@example.com/ }).getByRole("button", { name: "Remove" }).click();
+  await expect(page.getByText("Removed. They still have 2 open tasks")).toBeVisible();
+
+  await page.goto(`/w/${T}/projects/${P}?tab=tasks`);
+  await settle(page);
+  await expect(page.getByText("marco@example.com (left the workspace)")).toBeVisible();
+  await page.screenshot({ path: "test-results/task-assignee-left.png" });
 });

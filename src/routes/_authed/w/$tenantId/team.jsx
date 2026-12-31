@@ -30,7 +30,9 @@ function TeamPage() {
     mutationFn: (membershipId) => removeMember({ data: { tenantId, membershipId } }),
     onSuccess: async (res) => {
       if (res.leftWorkspace) { await queryClient.invalidateQueries(); navigate({ to: "/workspaces" }); return; }
-      refresh(); toast.success("Removed");
+      refresh();
+      if (res.openTasks) toast.warning(`Removed. They still have ${res.openTasks} open ${res.openTasks === 1 ? "task" : "tasks"}`, { description: "Those tasks stay assigned to them and are marked in each project's task list. Reassign them so nothing is missed." });
+      else toast.success("Removed");
     },
     onError,
   });

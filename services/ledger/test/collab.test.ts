@@ -30,7 +30,8 @@ describe('checks', () => {
   it('tasks', () => {
     expect(C.checkTask({ title: 'Retouch', assignee_email: 'kofi@example.com', due_date: '2027-01-15' }, members)).toEqual([]);
     expect(C.checkTask({ title: '' }, members)).toEqual(['Give the task a title.']);
-    expect(C.checkTask({ title: 'x', assignee_email: 'outsider@x.com' }, members)).toEqual(['Tasks can only be assigned to active members of this workspace.']);
+    expect(C.checkTask({ title: 'x', assignee_email: 'outsider@x.com' }, members)).toEqual(["outsider@x.com isn't in this workspace any more. Assign the task to someone else or leave it unassigned."]);
+    expect(C.openTasksFor([{ status: 'open', assignee_email: 'Lee@x.com' }, { status: 'in_progress', assignee_email: 'lee@x.com' }, { status: 'done', assignee_email: 'lee@x.com' }, { status: 'open', assignee_email: 'kim@x.com' }], 'lee@x.com')).toBe(2);
     expect(C.checkTask({ title: 'x', due_date: '2027-02-30' }, members)).toEqual(["The due date isn't a real date."]);
     expect(C.checkTask({ title: 'x'.repeat(201), notes: 'y'.repeat(4001) }, members)).toHaveLength(2);
   });

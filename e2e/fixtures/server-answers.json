@@ -2271,7 +2271,7 @@
     "asset_id": "a1",
     "title": "Rebalance the serum colour toward rose gold",
     "notes": "",
-    "assignee_email": "kofi@example.com",
+    "assignee_email": "marco@example.com",
     "due_date": "2026-12-31",
     "status": "in_progress",
     "created_by_email": "owner@example.com",
@@ -3108,5 +3108,10 @@
    "closed_at": null
   },
   "emailed": 1
+ },
+ "removeMember": {
+  "ok": true,
+  "leftWorkspace": false,
+  "openTasks": 2
  }
 }
