@@ -42,7 +42,8 @@
         "creation",
         "billing",
         "budgets",
-        "reviews"
+        "reviews",
+        "collaboration"
       ]
     },
     "target_type": {

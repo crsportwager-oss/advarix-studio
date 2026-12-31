@@ -5,6 +5,7 @@ import { getPlans, listPlansAdmin } from "@/lib/plan-fns";
 import { getBudgets } from "@/lib/budget-fns";
 import { getReview, listReviews } from "@/lib/review-fns";
 import { getActivity, getSpendingAudit } from "@/lib/activity-fns";
+import { getComments, getMyWork, getTasks } from "@/lib/collab-fns";
 import { getBriefs, listAssets } from "@/lib/library-fns";
 import { listConsents, listLicences } from "@/lib/rights-fns";
 import { getCredits, getMyWorkspaces, getProject, getWorkspace, listBrands, listMembers, listProjects } from "@/lib/server-fns";
@@ -66,3 +67,9 @@ export const spendingAuditQuery = (tenantId, enabled) =>
     getNextPageParam: (last) => last.nextBeforeId ?? undefined,
     enabled,
   });
+export const commentsQuery = (tenantId, projectId) =>
+  queryOptions({ queryKey: ["ws", tenantId, "project", projectId, "comments"], queryFn: () => getComments({ data: { tenantId, projectId } }) });
+export const tasksQuery = (tenantId, projectId) =>
+  queryOptions({ queryKey: ["ws", tenantId, "project", projectId, "tasks"], queryFn: () => getTasks({ data: { tenantId, projectId } }) });
+export const myWorkQuery = (tenantId) =>
+  queryOptions({ queryKey: ["ws", tenantId, "my-work"], queryFn: () => getMyWork({ data: { tenantId } }) });

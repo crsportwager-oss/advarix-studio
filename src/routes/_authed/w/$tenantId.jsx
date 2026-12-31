@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link, Outlet, createFileRoute } from "@tanstack/react-router";
-import { Activity, BadgeCheck, Coins, Gauge, FolderKanban, Images, LayoutDashboard, Menu, Palette, Settings, ShieldCheck, Users } from "lucide-react";
+import { Activity, BadgeCheck, ListChecks, Coins, Gauge, FolderKanban, Images, LayoutDashboard, Menu, Palette, Settings, ShieldCheck, Users } from "lucide-react";
 import { useState } from "react";
 import { AccountMenu } from "@/components/studio/AccountMenu";
 import { AdvarixLogo } from "@/components/studio/Brand";
@@ -13,6 +13,7 @@ export const Route = createFileRoute("/_authed/w/$tenantId")({ component: Worksp
 
 const NAV = [
   { to: "/w/$tenantId", label: "Overview", icon: LayoutDashboard, exact: true },
+  { to: "/w/$tenantId/work", label: "My work", icon: ListChecks },
   { to: "/w/$tenantId/projects", label: "Projects", icon: FolderKanban },
   { to: "/w/$tenantId/assets", label: "Assets", icon: Images },
   { to: "/w/$tenantId/brands", label: "Brand kits", icon: Palette },

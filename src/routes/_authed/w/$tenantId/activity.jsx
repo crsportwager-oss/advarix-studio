@@ -1,6 +1,6 @@
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
-import { Building2, Coins, Download, FileImage, FolderKanban, Gauge, Link2, Loader2, PlugZap, ShieldCheck, Sparkles, Users } from "lucide-react";
+import { Building2, Coins, MessagesSquare, Download, FileImage, FolderKanban, Gauge, Link2, Loader2, PlugZap, ShieldCheck, Sparkles, Users } from "lucide-react";
 import { useMemo, useState } from "react";
 import { ErrorState, Loading, PageHeader, formatCredits } from "@/components/studio/parts";
 import { Badge } from "@/components/ui/badge";
@@ -19,7 +19,7 @@ export const Route = createFileRoute("/_authed/w/$tenantId/activity")({
   component: ActivityPage,
 });
 
-const ICONS = { workspace: Building2, members: Users, projects: FolderKanban, assets: FileImage, rights: ShieldCheck, creation: Sparkles, billing: Coins, budgets: Gauge, reviews: Link2 };
+const ICONS = { workspace: Building2, members: Users, projects: FolderKanban, assets: FileImage, rights: ShieldCheck, creation: Sparkles, billing: Coins, budgets: Gauge, reviews: Link2, collaboration: MessagesSquare };
 const ALL = "__all";
 const time = (iso) => new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit" }).format(new Date(iso));
 const dayLabel = (iso) => new Intl.DateTimeFormat("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric" }).format(new Date(iso));

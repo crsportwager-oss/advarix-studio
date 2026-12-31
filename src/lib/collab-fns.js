@@ -1,0 +1,283 @@
+// Server functions for in-app comments and assignments (Section 39). Every member can read a
+// project's comments and tasks; commenting, task management and moderation follow src/lib/collab.js.
+import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+import { logActivity } from "@/lib/activity.server";
+import { requireUser } from "@/lib/auth-middleware";
+import {
+  COLLAB, COMMENT_ROLES, TASK_ROLES, checkCommentBody, checkTask, commentRights, extractMentions, sortTasks, taskRights, toThreads,
+} from "@/lib/collab";
+import { isEvidence } from "@/lib/uploads.server";
+import { AccessError, getOwned, normalizeEmail, requireWorkspaceRole } from "@/lib/workspace.server";
+
+const id = z.string().min(1).max(100);
+const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+const nowIso = () => new Date().toISOString();
+
+const activeMembers = async (entities, tenantId) =>
+  [...new Set((await entities.Membership.filter({ tenant_id: tenantId, status: "active" }, "-created_date", 500)).map((m) => normalizeEmail(m.user_email)))].sort();
+
+const projectAssets = async (entities, tenantId, projectId) =>
+  (await entities.Asset.filter({ tenant_id: tenantId, project_id: projectId }, "-created_date", 500))
+    .filter((a) => !a.deleted_at && !isEvidence(a))
+    .map((a) => ({ id: a.id, name: a.name, type: a.type }));
+
+/** An asset the caller may pin a comment or task to: it must be one of this project's assets. */
+async function pinnable(entities, tenantId, projectId, assetId) {
+  if (!assetId) return null;
+  const asset = await getOwned(entities, "Asset", assetId, tenantId);
+  if (asset.project_id !== projectId || asset.deleted_at || isEvidence(asset)) throw new AccessError("That asset isn't part of this project.", 400);
+  return asset;
+}
+
+const commentView = (c, role, email) => ({
+  id: c.id, project_id: c.project_id, asset_id: c.asset_id ?? null, parent_id: c.parent_id ?? null,
+  author_email: c.author_email, author_name: c.author_name || c.author_email,
+  body: c.deleted_at ? "" : c.body, mentions: c.deleted_at ? [] : c.mentions ?? [],
+  created_date: c.created_date, edited_at: c.edited_at ?? null, deleted_at: c.deleted_at ?? null,
+  resolved_at: c.resolved_at ?? null, resolved_by: c.resolved_by ?? null,
+  can: commentRights(c, role, email),
+});
+
+const taskView = (t, role, email) => ({
+  id: t.id, project_id: t.project_id, asset_id: t.asset_id ?? null, title: t.title, notes: t.notes ?? "",
+  assignee_email: t.assignee_email || null, due_date: t.due_date || null, status: t.status,
+  created_by_email: t.created_by_email, created_date: t.created_date, completed_at: t.completed_at ?? null, completed_by: t.completed_by ?? null,
+  can: taskRights(t, role, email),
+});
+
+// ---------- Comments ----------
+
+/** A project's comment threads, the members who can be mentioned and the assets a thread can be about. */
+export const getComments = createServerFn({ method: "GET" })
+  .middleware([requireUser])
+  .validator(z.object({ tenantId: id, projectId: id }))
+  .handler(async ({ data, context }) => {
+    const { entities, workspace, membership } = await requireWorkspaceRole(context, data.tenantId);
+    const project = await getOwned(entities, "Project", data.projectId, workspace.id);
+    const email = normalizeEmail(context.user.email);
+    const [comments, members, assets] = await Promise.all([
+      entities.Comment.filter({ tenant_id: workspace.id, project_id: project.id }, "created_date", COLLAB.MAX_COMMENTS),
+      activeMembers(entities, workspace.id),
+      projectAssets(entities, workspace.id, project.id),
+    ]);
+    const views = comments.filter((c) => c.tenant_id === workspace.id).map((c) => commentView(c, membership.role, email));
+    return { threads: toThreads(views), members, assets, me: email, canComment: COMMENT_ROLES.includes(membership.role) };
+  });
+
+export const addComment = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .validator(z.object({ tenantId: id, projectId: id, body: z.string().max(COLLAB.MAX_BODY + 100), assetId: id.nullable().optional(), parentId: id.nullable().optional() }))
+  .handler(async ({ data, context }) => {
+    const { entities, workspace, membership } = await requireWorkspaceRole(context, data.tenantId, COMMENT_ROLES);
+    const project = await getOwned(entities, "Project", data.projectId, workspace.id);
+    const problems = checkCommentBody(data.body);
+    if (problems.length) throw new AccessError(problems.join(" "), 400);
+    const email = normalizeEmail(context.user.email);
+
+    let parent = null;
+    if (data.parentId) {
+      parent = await getOwned(entities, "Comment", data.parentId, workspace.id);
+      if (parent.parent_id) parent = await getOwned(entities, "Comment", parent.parent_id, workspace.id);
+      if (parent.project_id !== project.id) throw new AccessError("Not found.", 404);
+      if (parent.deleted_at) throw new AccessError("That thread's first comment was deleted, so it can't take new replies.", 409);
+    }
+    // Replies belong to their thread's asset; a new thread can be about one of the project's assets.
+    const asset = parent ? null : await pinnable(entities, workspace.id, project.id, data.assetId);
+    const members = await activeMembers(entities, workspace.id);
+    const mentions = extractMentions(data.body, members).filter((m) => m !== email);
+
+    const comment = await entities.Comment.create({
+      tenant_id: workspace.id, project_id: project.id, asset_id: parent ? parent.asset_id ?? null : asset?.id ?? null,
+      parent_id: parent?.id ?? null, author_email: email, author_name: context.user.full_name || email,
+      body: data.body.trim(), mentions,
+    });
+    // A reply reopens a resolved thread, so new feedback isn't hidden.
+    if (parent?.resolved_at) await entities.Comment.update(parent.id, { resolved_at: null, resolved_by: null });
+    await logActivity({
+      context, entities, tenantId: workspace.id, action: "comment.add", target: { type: "project", id: project.id, name: project.name },
+      detail: { reply: Boolean(parent), mentions: mentions.length, asset: asset?.name ?? null },
+    });
+    return { comment: commentView(comment, membership.role, email) };
+  });
+
+export const editComment = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .validator(z.object({ tenantId: id, commentId: id, body: z.string().max(COLLAB.MAX_BODY + 100) }))
+  .handler(async ({ data, context }) => {
+    const { entities, workspace, membership } = await requireWorkspaceRole(context, data.tenantId, COMMENT_ROLES);
+    const comment = await getOwned(entities, "Comment", data.commentId, workspace.id);
+    const email = normalizeEmail(context.user.email);
+    if (!commentRights(comment, membership.role, email).edit) throw new AccessError("You can only edit your own comments.");
+    const problems = checkCommentBody(data.body);
+    if (problems.length) throw new AccessError(problems.join(" "), 400);
+    const mentions = extractMentions(data.body, await activeMembers(entities, workspace.id)).filter((m) => m !== email);
+    const updated = await entities.Comment.update(comment.id, { body: data.body.trim(), mentions, edited_at: nowIso() });
+    return { comment: commentView({ ...comment, ...updated }, membership.role, email) };
+  });
+
+/** Deleting keeps a placeholder so replies still make sense; the text and mentions are removed. */
+export const deleteComment = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .validator(z.object({ tenantId: id, commentId: id }))
+  .handler(async ({ data, context }) => {
+    const { entities, workspace, membership } = await requireWorkspaceRole(context, data.tenantId);
+    const comment = await getOwned(entities, "Comment", data.commentId, workspace.id);
+    const email = normalizeEmail(context.user.email);
+    if (!commentRights(comment, membership.role, email).remove) throw new AccessError("You can only delete your own comments.");
+    await entities.Comment.update(comment.id, { body: "", mentions: [], deleted_at: nowIso(), deleted_by: email });
+    const project = await entities.Project.get(comment.project_id).catch(() => null);
+    await logActivity({
+      context, entities, tenantId: workspace.id, action: "comment.delete", target: { type: "project", id: comment.project_id, name: project?.name },
+      detail: { own: comment.author_email === email },
+    });
+    return { ok: true };
+  });
+
+export const setThreadResolved = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .validator(z.object({ tenantId: id, commentId: id, resolved: z.boolean() }))
+  .handler(async ({ data, context }) => {
+    const { entities, workspace, membership } = await requireWorkspaceRole(context, data.tenantId, COMMENT_ROLES);
+    const comment = await getOwned(entities, "Comment", data.commentId, workspace.id);
+    if (comment.parent_id) throw new AccessError("Resolve the thread from its first comment.", 400);
+    const email = normalizeEmail(context.user.email);
+    if (!commentRights(comment, membership.role, email).resolve) throw new AccessError("Only the person who started the thread, or an owner, admin or editor, can resolve it.");
+    if (data.resolved === Boolean(comment.resolved_at)) return { ok: true };
+    await entities.Comment.update(comment.id, data.resolved ? { resolved_at: nowIso(), resolved_by: email } : { resolved_at: null, resolved_by: null });
+    if (data.resolved) {
+      const project = await entities.Project.get(comment.project_id).catch(() => null);
+      await logActivity({ context, entities, tenantId: workspace.id, action: "comment.resolve", target: { type: "project", id: comment.project_id, name: project?.name } });
+    }
+    return { ok: true };
+  });
+
+// ---------- Tasks ----------
+
+/** A project's tasks, the members they can be assigned to and the assets they can be about. */
+export const getTasks = createServerFn({ method: "GET" })
+  .middleware([requireUser])
+  .validator(z.object({ tenantId: id, projectId: id }))
+  .handler(async ({ data, context }) => {
+    const { entities, workspace, membership } = await requireWorkspaceRole(context, data.tenantId);
+    const project = await getOwned(entities, "Project", data.projectId, workspace.id);
+    const email = normalizeEmail(context.user.email);
+    const [tasks, members, assets] = await Promise.all([
+      entities.Task.filter({ tenant_id: workspace.id, project_id: project.id }, "-created_date", COLLAB.MAX_TASKS),
+      activeMembers(entities, workspace.id),
+      projectAssets(entities, workspace.id, project.id),
+    ]);
+    return {
+      tasks: sortTasks(tasks.filter((t) => t.tenant_id === workspace.id).map((t) => taskView(t, membership.role, email))),
+      members, assets, me: email, canManage: TASK_ROLES.includes(membership.role),
+    };
+  });
+
+const taskInput = z.object({
+  title: z.string().max(COLLAB.MAX_TITLE + 50),
+  notes: z.string().max(COLLAB.MAX_NOTES + 50).optional().default(""),
+  assignee_email: z.string().max(320).nullable().optional(),
+  due_date: day.nullable().optional(),
+  asset_id: id.nullable().optional(),
+});
+
+export const saveTask = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .validator(z.object({ tenantId: id, projectId: id, taskId: id.nullable().optional(), task: taskInput }))
+  .handler(async ({ data, context }) => {
+    const { entities, workspace, membership } = await requireWorkspaceRole(context, data.tenantId, TASK_ROLES);
+    const project = await getOwned(entities, "Project", data.projectId, workspace.id);
+    const email = normalizeEmail(context.user.email);
+    const assignee = data.task.assignee_email ? normalizeEmail(data.task.assignee_email) : null;
+    const input = { ...data.task, assignee_email: assignee };
+    const problems = checkTask(input, await activeMembers(entities, workspace.id));
+    if (problems.length) throw new AccessError(problems.join(" "), 400);
+    const asset = await pinnable(entities, workspace.id, project.id, data.task.asset_id);
+    const fields = {
+      title: data.task.title.trim(), notes: (data.task.notes ?? "").trim(), assignee_email: assignee,
+      due_date: data.task.due_date || null, asset_id: asset?.id ?? null,
+    };
+    const target = { type: "task", name: fields.title };
+
+    if (data.taskId) {
+      const existing = await getOwned(entities, "Task", data.taskId, workspace.id);
+      if (existing.project_id !== project.id) throw new AccessError("Not found.", 404);
+      const updated = await entities.Task.update(existing.id, fields);
+      const reassigned = (existing.assignee_email || null) !== assignee;
+      await logActivity({
+        context, entities, tenantId: workspace.id, action: reassigned ? "task.assign" : "task.update", target: { ...target, id: existing.id },
+        detail: reassigned ? { to: assignee ?? "nobody", from: existing.assignee_email || "nobody" } : { project: project.name },
+      });
+      return { task: taskView({ ...existing, ...updated }, membership.role, email) };
+    }
+    const created = await entities.Task.create({ tenant_id: workspace.id, project_id: project.id, ...fields, status: "open", created_by_email: email });
+    await logActivity({
+      context, entities, tenantId: workspace.id, action: "task.create", target: { ...target, id: created.id },
+      detail: { project: project.name, assigned_to: assignee, due: fields.due_date },
+    });
+    return { task: taskView(created, membership.role, email) };
+  });
+
+export const setTaskStatus = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .validator(z.object({ tenantId: id, taskId: id, status: z.enum(["open", "in_progress", "done"]) }))
+  .handler(async ({ data, context }) => {
+    const { entities, workspace, membership } = await requireWorkspaceRole(context, data.tenantId);
+    const task = await getOwned(entities, "Task", data.taskId, workspace.id);
+    const email = normalizeEmail(context.user.email);
+    if (!taskRights(task, membership.role, email).setStatus) throw new AccessError("Only the person it's assigned to, or an owner, admin or editor, can change this task.");
+    if (task.status === data.status) return { task: taskView(task, membership.role, email) };
+    const done = data.status === "done";
+    const updated = await entities.Task.update(task.id, { status: data.status, completed_at: done ? nowIso() : null, completed_by: done ? email : null });
+    await logActivity({ context, entities, tenantId: workspace.id, action: "task.status", target: { type: "task", id: task.id, name: task.title }, detail: { from: task.status, to: data.status } });
+    return { task: taskView({ ...task, ...updated }, membership.role, email) };
+  });
+
+export const deleteTask = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .validator(z.object({ tenantId: id, taskId: id }))
+  .handler(async ({ data, context }) => {
+    const { entities, workspace } = await requireWorkspaceRole(context, data.tenantId, TASK_ROLES);
+    const task = await getOwned(entities, "Task", data.taskId, workspace.id);
+    await entities.Task.delete(task.id);
+    await logActivity({ context, entities, tenantId: workspace.id, action: "task.delete", target: { type: "task", id: task.id, name: task.title } });
+    return { ok: true };
+  });
+
+// ---------- My work ----------
+
+/** The caller's open tasks (and those finished in the last week) and recent comments that mention them. */
+export const getMyWork = createServerFn({ method: "GET" })
+  .middleware([requireUser])
+  .validator(z.object({ tenantId: id }))
+  .handler(async ({ data, context }) => {
+    const { entities, workspace, membership } = await requireWorkspaceRole(context, data.tenantId);
+    const email = normalizeEmail(context.user.email);
+    const weekAgo = new Date(Date.now() - 7 * 864e5).toISOString();
+    const [tasks, recent] = await Promise.all([
+      entities.Task.filter({ tenant_id: workspace.id, assignee_email: email }, "-created_date", 500),
+      // Recent comments, newest first; mentions are matched here so no index on the list is needed.
+      entities.Comment.filter({ tenant_id: workspace.id }, "-created_date", 1000),
+    ]);
+    const mine = tasks.filter((t) => t.tenant_id === workspace.id && (t.status !== "done" || (t.completed_at ?? "") >= weekAgo));
+    const mentions = recent.filter((c) => c.tenant_id === workspace.id && !c.deleted_at && (c.mentions ?? []).includes(email)).slice(0, 50);
+    const projectIds = [...new Set([...mine.map((t) => t.project_id), ...mentions.map((c) => c.project_id)])];
+    const projects = Object.fromEntries((await Promise.all(projectIds.map((p) => entities.Project.get(p).catch(() => null))))
+      .filter((p) => p && p.tenant_id === workspace.id).map((p) => [p.id, p.name]));
+    return {
+      tasks: sortTasks(mine.map((t) => ({ ...taskView(t, membership.role, email), project_name: projects[t.project_id] ?? "Project" }))),
+      mentions: mentions.map((c) => ({ ...commentView(c, membership.role, email), project_name: projects[c.project_id] ?? "Project" })),
+      seenAt: membership.inbox_seen_at ?? null,
+      me: email,
+    };
+  });
+
+/** Remember that the caller has seen My work, so older mentions stop showing as new. */
+export const markWorkSeen = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .validator(z.object({ tenantId: id }))
+  .handler(async ({ data, context }) => {
+    const { entities, membership } = await requireWorkspaceRole(context, data.tenantId);
+    await entities.Membership.update(membership.id, { inbox_seen_at: nowIso() });
+    return { ok: true };
+  });

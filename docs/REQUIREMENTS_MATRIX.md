@@ -44,7 +44,7 @@ No section is marked **Done** yet: even finished logic is not verified in a runn
 | 36 | Circuit breakers | 2 | In progress | Platform / provider / tenant breakers block new reservations; in-flight jobs can finish; changes audited | `gateway.ts` (setBreaker, assertBreakersClosed) | C17 | Automatic tripping on spikes and admin alerts not built |
 | 37 | No-code workflows | 7 | Not started | — | — | — | Scheduled for wave 7 |
 | 38 | Creator marketplace | 8 | Not started | — | — | — | Scheduled for wave 8 |
-| 39 | Collaboration | 7 | In progress | Roles and permission matrix enforced for spending | `permissions.ts` | units: permissions, C13 | Review links built (expiry, password, revoke, outside comments); activity log built; in-app comments and assignments not built |
+| 39 | Collaboration | 7 | Built | Roles and permission matrix enforced for spending | `permissions.ts` | units: permissions, C13 | Review links built (expiry, password, revoke, outside comments); activity log, in-app comments with @mentions, task assignments and My work built; no email or push notifications yet |
 | 40 | Enterprise API | 8 | Not started | — | — | — | Scheduled for wave 8 |
 | 41 | White label | 8 | Not started | — | — | — | Scheduled for wave 8 |
 | 42 | Subscriptions and payments | 2 | Not started | Plan entity schema only; payment de-duplication ready in ledger | `base44/entities/Plan.jsonc`, `creditFromPayment` | C8 | Needs payment provider account (Appendix E #2) |
