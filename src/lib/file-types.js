@@ -38,6 +38,15 @@ export function detectFileType(head, { allowDocuments = false } = {}) {
 }
 
 export const MAX_UPLOAD_BYTES = 25 * 1024 * 1024;
+/** Abuse brake, not a plan limit: files people upload to one workspace in any rolling hour (generated images don't count). */
+export const UPLOADS_PER_HOUR = 200;
+
+/** Whether one more upload fits, given the workspace's recent assets (newest first, up to UPLOADS_PER_HOUR + 1). */
+export function uploadRateBlocked(recent, now = Date.now()) {
+  const since = now - 3600_000;
+  const uploads = recent.filter((a) => a?.provenance?.source !== "generated" && Date.parse(a.created_date) >= since);
+  return uploads.length >= UPLOADS_PER_HOUR;
+}
 export const EVIDENCE_ACCEPT_ATTR = "application/pdf,image/png,image/jpeg,image/webp";
 export const ACCEPT_ATTR = "image/png,image/jpeg,image/gif,image/webp,image/avif,video/mp4,video/quicktime,video/webm,audio/mpeg,audio/wav,audio/ogg,audio/flac,audio/mp4,.m4a,.woff,.woff2,.ttf,.otf";
 

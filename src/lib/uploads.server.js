@@ -1,6 +1,6 @@
 // Server-only: store an uploaded file privately and record it as an Asset. Used by the asset
 // library and by consent documents. The caller has already checked the workspace role.
-import { MAX_UPLOAD_BYTES, cleanFileName, detectFileType, sha256Hex } from "@/lib/file-types";
+import { MAX_UPLOAD_BYTES, UPLOADS_PER_HOUR, cleanFileName, detectFileType, sha256Hex, uploadRateBlocked } from "@/lib/file-types";
 import { AccessError, normalizeEmail } from "@/lib/workspace.server";
 
 export const EVIDENCE_SOURCE = "consent_evidence";
@@ -40,6 +40,11 @@ export async function storeUpload(context, entities, workspace, file, { projectI
   const existing = sameFile.find((a) => (source === EVIDENCE_SOURCE) === isEvidence(a));
   if (existing) return { asset: existing, duplicate: true };
 
+  if (source !== "generated") {
+    const since = new Date(Date.now() - 3600_000).toISOString();
+    const recent = await entities.Asset.filter({ tenant_id: workspace.id, created_date: { $gte: since } }, "-created_date", UPLOADS_PER_HOUR * 2);
+    if (uploadRateBlocked(recent)) throw new AccessError(`This workspace has uploaded ${UPLOADS_PER_HOUR} files in the last hour. Wait a little and try again.`, 429);
+  }
   const stored = new File([buffer], `${checksum.slice(0, 16)}.${kind.ext}`, { type: kind.mime });
   const { file_uri } = await context.getBase44().asServiceRole.integrations.Core.UploadPrivateFile({ file: stored });
   const visual = kind.type === "image" || kind.type === "video";
