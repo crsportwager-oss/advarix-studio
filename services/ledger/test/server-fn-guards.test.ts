@@ -15,6 +15,8 @@ const SELF_SCOPED: Record<string, string> = {
   'server-fns.js:getMyWorkspaces': 'lists the memberships of the signed-in email',
   'server-fns.js:createWorkspace': 'makes the caller owner of a new workspace; capped at 20',
   'server-fns.js:answerInvitation': 'only an invitation addressed to the signed-in email',
+  'account-deletion-fns.js:getAccountDeletion': 'reads the signed-in email\'s own memberships',
+  'account-deletion-fns.js:deleteMyAccount': 'deletes the signed-in account and erases records found by its own email',
 };
 const ROLE_CHECK = /requireWorkspaceRole\(|requirePlatformAdmin\(/;
 

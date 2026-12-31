@@ -1,0 +1,62 @@
+// Access: platform admins only. Written and read by server code with the service role.
+// A deleted account whose data is still being erased. Deleted once erasure finishes, so the email
+// is only kept for as long as it takes (usually seconds; retried by the 15-minute tick).
+{
+  "name": "AccountDeletion",
+  "type": "object",
+  "description": "A deleted account whose data across workspaces is still being erased",
+  "properties": {
+    "user_email": {
+      "type": "string",
+      "description": "Email of the deleted account, used to find its records; removed when erasure finishes"
+    },
+    "user_name": {
+      "type": "string",
+      "description": "Display name of the deleted account, to replace it where others' records show it"
+    },
+    "tenant_ids": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "Workspaces the person belonged to when they deleted their account"
+    },
+    "requested_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When the account was deleted"
+    },
+    "attempts": {
+      "type": "number",
+      "description": "Erasure runs so far"
+    },
+    "last_error": {
+      "type": "string",
+      "description": "Why the last run stopped short (no personal data)"
+    }
+  },
+  "required": [
+    "user_email",
+    "requested_at"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

@@ -11,6 +11,7 @@ const CASES = [
   [`/w/${T}`, "button", /account menu/i],
   [`/w/${T}`, "button", /notifications/i],
   [`/w/${T}/settings`, "button", /delete workspace/i],
+  ["/account", "button", /delete my account/i],
 ];
 
 for (const [url, role, name] of CASES) {

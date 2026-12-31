@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { BadgeCheck, Coins, LayoutGrid, LogOut, ListChecks, ShieldAlert, ShieldCheck } from "lucide-react";
+import { BadgeCheck, Coins, LayoutGrid, LogOut, ListChecks, ShieldAlert, ShieldCheck, UserRound } from "lucide-react";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import {
   DropdownMenu,
@@ -38,6 +38,11 @@ export function AccountMenu() {
           <a href="/mfa">
             <ShieldCheck className="mr-2 h-4 w-4" /> Two-factor authentication
           </a>
+        </DropdownMenuItem>
+        <DropdownMenuItem asChild>
+          <Link to="/account">
+            <UserRound className="mr-2 h-4 w-4" /> Your account
+          </Link>
         </DropdownMenuItem>
         {user?.role === "admin" && (
           <DropdownMenuItem asChild>

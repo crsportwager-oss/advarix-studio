@@ -1,0 +1,39 @@
+// Deleting your own account (owner decision 2026-12-31): the account is removed and the person's data
+// is erased from every workspace, including their comments. Billing records stay without their email.
+// Pure: what to erase and when deleting must wait. No Base44 or ledger calls.
+
+export const DELETED_USER = "Deleted user";
+
+/** Fields that hold the person's email in other records: emptied (or set to "Deleted user" where shown as a name). */
+export const PERSON_CLEAR = [
+  ["Comment", "resolved_by"], ["Comment", "deleted_by"], ["ReviewComment", "resolved_by"],
+  ["ApprovedClaim", "approved_by"], ["Brief", "approved_by"],
+  ["Generation", "requested_by"], ["Generation", "approved_by"],
+  ["ConsentRecord", "recorded_by"], ["ConsentRecord", "withdrawn_by"],
+  ["ReviewLink", "created_by_email"], ["ReviewLink", "revoked_by"],
+  ["Task", "assignee_email"], ["Task", "created_by_email"], ["Task", "completed_by"],
+  ["Membership", "invited_by"],
+  ["CreditPurchase", "buyer_email"], ["Subscription", "buyer_email"], ["Subscription", "canceled_by"],
+  ["ActivityEvent", "actor_email", { actor_name: DELETED_USER }],
+  ["ActivityEvent", "target_name", DELETED_USER],
+];
+/** Records that belong to the person: deleted. Membership last, because it lists their workspaces. */
+export const PERSON_DELETE = [
+  ["InboxItem", "user_email"], ["PushSubscription", "user_email"], ["EmailNotification", "recipient_email"],
+  ["ReviewComment", "member_email"], ["Membership", "user_email"],
+];
+
+/**
+ * Workspaces that would be left without an owner. memberships: the person's; ownersByTenant: active owner
+ * emails per workspace; workspaces: by id. Workspaces already scheduled for deletion don't count.
+ */
+export function accountBlockers({ email, memberships, ownersByTenant, workspaces }) {
+  return memberships
+    .filter((m) => m.status === "active" && m.role === "owner")
+    .map((m) => workspaces[m.tenant_id])
+    .filter((ws) => ws && !["closed", "deleting", "erased"].includes(ws.status))
+    .filter((ws) => !(ownersByTenant[ws.id] ?? []).some((o) => o !== email))
+    .map((ws) => ({ tenantId: ws.id, name: ws.name }));
+}
+
+export const emailConfirms = (typed, email) => typeof typed === "string" && typed.trim().toLowerCase() === String(email ?? "").trim().toLowerCase() && typed.trim() !== "";

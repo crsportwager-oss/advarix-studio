@@ -28,3 +28,21 @@ test("a workspace in its undo period is locked and owners can restore it", async
   await page.getByRole("button", { name: "Restore Spring pop-up" }).click();
   await expect(page.getByText("Spring pop-up is restored.")).toBeVisible();
 });
+
+test("deleting your account needs your exact email, then signs you out", async ({ page }) => {
+  await page.goto("/account");
+  await settle(page);
+  await page.getByRole("button", { name: /delete my account/i }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toContainText("leave 2 workspaces");
+  const confirm = dialog.getByRole("button", { name: "Delete my account" });
+  await expect(confirm).toBeDisabled();
+  await dialog.getByLabel(/to confirm/).fill("owner@example");
+  await expect(confirm).toBeDisabled();
+  await dialog.getByLabel(/to confirm/).fill("Owner@Example.com");
+  await expect(confirm).toBeEnabled();
+  await page.screenshot({ path: "test-results/account-delete-dialog.png" });
+  await confirm.click();
+  await expect(page.getByRole("dialog")).toContainText("Your account is deleted");
+  await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
+});
