@@ -82,7 +82,7 @@ Built on the Base44 TanStack Start starter (copied unchanged from the owner's ad
 | Settings | `/w/:id/settings` | Built |
 | Workspace data export (owners): one JSON file with the workspace's projects, briefs, asset details, brand kits, consent records, licences, comments, tasks, review links and outside comments, teams and members, generations, purchases, subscriptions, escalations and the activity log. Secrets, storage keys and members' personal notification data are never included; up to 20,000 records per list; once every 10 minutes; recorded in the activity log | Settings → Export this workspace's data | Built |
 
-Accessibility: an automated WCAG 2.1 A/AA check (axe-core) of all 29 signed-in screens and the sign-in, register and password pages found no violations on 2026-12-31, after fixes. Dialogs, phone layouts and a person testing with a screen reader are still to do.
+Accessibility: an automated WCAG 2.1 A/AA check (axe-core) of all 29 signed-in screens and the sign-in, register and password pages found no violations on 2026-12-31, after fixes; so did the same screens at phone size and 39 open dialogs and menus. Still to do: a person testing with a screen reader and keyboard only.
 
 How it was checked: the app builds and lints; 310 tests pass, including the RFC 8291 push encryption example, including the workspace access checks; every screen was rendered in a browser with sample data (the browser stood in for Base44, so no real sign-in or data was used). **Not yet tested against a real Base44 app**, because none is connected.
 
