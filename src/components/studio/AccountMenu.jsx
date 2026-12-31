@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { BadgeCheck, Coins, LayoutGrid, LogOut, ListChecks, ShieldAlert, ShieldCheck, UserRound, LifeBuoy, Inbox } from "lucide-react";
+import { BadgeCheck, Coins, LayoutGrid, LogOut, ListChecks, ShieldAlert, ShieldCheck, UserRound, LifeBuoy, Inbox, Gauge } from "lucide-react";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import {
   DropdownMenu,
@@ -49,6 +49,13 @@ export function AccountMenu() {
             <LifeBuoy className="mr-2 h-4 w-4" /> Help and support
           </Link>
         </DropdownMenuItem>
+        {user?.role === "admin" && (
+          <DropdownMenuItem asChild>
+            <Link to="/admin">
+              <Gauge className="mr-2 h-4 w-4" /> Admin overview
+            </Link>
+          </DropdownMenuItem>
+        )}
         {user?.role === "admin" && (
           <DropdownMenuItem asChild>
             <Link to="/admin/credit-packs">
