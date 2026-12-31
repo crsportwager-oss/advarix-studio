@@ -49,12 +49,14 @@ Built on the Base44 TanStack Start starter (copied unchanged from the owner's ad
 | Licences (add, edit, expiry warnings, link to assets) | `/w/:id/rights?tab=licences`, asset detail panel | Built |
 | Credit packs: buy, confirm payment, purchase history | `/w/:id/credits` | Built; switched off until payments and billing are connected |
 | Credit pack admin (platform admins) | `/admin/credit-packs` | Built |
+| Plans and subscriptions: subscribe, upgrade, cancel at period end, monthly credits, history | `/w/:id/plan` | Built; switched off until payments and billing are connected |
+| Plan admin (platform admins) | `/admin/plans` | Built |
 | Paid image generation (price → approve → generate → charge for what's delivered), history | `/w/:id/projects/:pid?tab=create` | Built; switched off until billing is connected and a price is set |
 | Team and roles | `/w/:id/team` | Built (invites appear on sign-in; no email provider yet) |
 | Credits and history | `/w/:id/credits` | Built; says "Billing isn't connected" until the ledger secrets are set |
 | Settings | `/w/:id/settings` | Built |
 
-How it was checked: the app builds and lints; 117 tests pass, including the workspace access checks; every screen was rendered in a browser with sample data (the browser stood in for Base44, so no real sign-in or data was used). **Not yet tested against a real Base44 app**, because none is connected.
+How it was checked: the app builds and lints; 134 tests pass, including the workspace access checks; every screen was rendered in a browser with sample data (the browser stood in for Base44, so no real sign-in or data was used). **Not yet tested against a real Base44 app**, because none is connected.
 
 Briefs and assets, how they work:
 - Approved brief versions are locked; revising creates a new version that needs approval again (owner, admin or reviewer). Saving checks the project's brand kit for banned words.
@@ -78,4 +80,10 @@ Credit purchases, how they work:
 - Credits are added only after the server looks the checkout up with the provider and it is paid and matches the workspace, purchase, amount and currency. The ledger records each checkout once, so returning twice never adds credits twice. If a buyer closes the tab before returning, the next visit to the Credits page confirms it (for 7 days).
 - Pack credits don't expire (the ledger has no expiry yet). Prices are in US dollars only for now.
 
-Next: connect the Base44 app, the ledger and a payment provider; decide refund terms and tax; create the first packs; then try a test-mode purchase.
+Plans and subscriptions, how they work:
+- Plans live in the `Plan` table, edited at `/admin/plans`, with a monthly price, a yearly price or both, and credits per month. A plan can't go on sale below any model's margin floor.
+- A subscription starts only after the server confirms the first payment with the provider. Credits are added at the start of each month of the plan, once each (the ledger records every month by its own key), and only for months confirmed as paid: the first payment covers its whole first period; later renewals are confirmed by the provider's paid-through date, which only Base44 Payments reports (blocker 18).
+- Because Base44 sends no renewal notifications, subscriptions are brought up to date whenever the Plan page is opened.
+- Upgrades start the new plan straight away and end the old one only after the new payment clears. Cheaper plans or periods wait until the current plan ends. Cancelling takes effect at the end of the paid period. There are no free trials (Section 42 requires trial abuse protection first).
+
+Next: connect the Base44 app, the ledger and a payment provider (Base44 Payments for confirmed renewals); decide refund terms and tax; create plans and packs; then try test-mode purchases.

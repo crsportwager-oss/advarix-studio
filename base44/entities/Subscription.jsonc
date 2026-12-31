@@ -1,0 +1,130 @@
+// Access: platform admins only. Workspace members reach this data through server functions
+// that check their membership and role first (see docs/BASE44_LAYOUT.md, "Access rules").
+{
+  "name": "Subscription",
+  "type": "object",
+  "description": "A workspace's plan subscription. Activated and credited only after the server confirms payment with the payment provider.",
+  "properties": {
+    "tenant_id": {
+      "type": "string",
+      "description": "Workspace this record belongs to. Every server query must filter by this."
+    },
+    "plan_id": {
+      "type": "string",
+      "description": "Plan subscribed to"
+    },
+    "plan_name": {
+      "type": "string",
+      "description": "Plan name at the time of checkout"
+    },
+    "interval": {
+      "type": "string",
+      "description": "Billing interval",
+      "enum": [
+        "month",
+        "year"
+      ]
+    },
+    "amount_minor": {
+      "type": "number",
+      "description": "Price per interval, in minor units, fixed at checkout"
+    },
+    "currency": {
+      "type": "string",
+      "description": "Currency, lowercase"
+    },
+    "monthly_credits": {
+      "type": "number",
+      "description": "Credits added each month, fixed at checkout"
+    },
+    "checkout_id": {
+      "type": "string",
+      "description": "Payment provider's checkout id"
+    },
+    "subscription_id": {
+      "type": "string",
+      "description": "Payment provider's subscription id"
+    },
+    "status": {
+      "type": "string",
+      "description": "Status",
+      "enum": [
+        "started",
+        "pending",
+        "active",
+        "canceling",
+        "ended",
+        "replaced",
+        "canceled",
+        "failed"
+      ]
+    },
+    "started_at": {
+      "type": "string",
+      "description": "When the first payment was confirmed",
+      "format": "date-time"
+    },
+    "paid_until": {
+      "type": "string",
+      "description": "Paid-through date reported by the provider, when it reports one",
+      "format": "date-time"
+    },
+    "ended_at": {
+      "type": "string",
+      "description": "When the subscription ends or ended",
+      "format": "date-time"
+    },
+    "credited_months": {
+      "type": "number",
+      "description": "Months already credited, counting from started_at"
+    },
+    "replaces_id": {
+      "type": "string",
+      "description": "Subscription this one upgrades from; that one ends when this payment is confirmed"
+    },
+    "buyer_email": {
+      "type": "string",
+      "description": "Member who started the checkout"
+    },
+    "canceled_by": {
+      "type": "string",
+      "description": "Member who cancelled"
+    },
+    "provider_status": {
+      "type": "string",
+      "description": "Last status reported by the payment provider"
+    }
+  },
+  "required": [
+    "tenant_id",
+    "plan_id",
+    "interval",
+    "amount_minor",
+    "currency",
+    "monthly_credits",
+    "status",
+    "buyer_email"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

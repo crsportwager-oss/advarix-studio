@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { Coins, LayoutGrid, LogOut, ShieldCheck } from "lucide-react";
+import { BadgeCheck, Coins, LayoutGrid, LogOut, ShieldCheck } from "lucide-react";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import {
   DropdownMenu,
@@ -42,6 +42,13 @@ export function AccountMenu() {
           <DropdownMenuItem asChild>
             <Link to="/admin/credit-packs">
               <Coins className="mr-2 h-4 w-4" /> Credit packs (admin)
+            </Link>
+          </DropdownMenuItem>
+        )}
+        {user?.role === "admin" && (
+          <DropdownMenuItem asChild>
+            <Link to="/admin/plans">
+              <BadgeCheck className="mr-2 h-4 w-4" /> Plans (admin)
             </Link>
           </DropdownMenuItem>
         )}
