@@ -39,7 +39,7 @@ export async function handleUnsubscribe({ method, token, search, form, deps }) {
   if (method === "POST") {
     const kind = form?.get("kind");
     if (kind !== "all" && !EMAIL_KINDS[kind]) return invalid();
-    const prefs = emailPrefs(membership);
+    const prefs = emailPrefs(membership, workspace?.notification_policy);
     const next = kind === "all" ? Object.fromEntries(Object.keys(prefs).map((k) => [k, false])) : { ...prefs, [kind]: false };
     await entities.Membership.update(membership.id, { email_prefs: next });
     const what = kind === "all" ? "notification emails" : `emails about ${EMAIL_KINDS[kind].label.toLowerCase()}`;

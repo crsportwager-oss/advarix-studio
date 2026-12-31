@@ -55,7 +55,7 @@ function SettingsDialog({ tenantId, onClose }) {
           <>
             <fieldset className="space-y-2">
               <legend className="mb-2 text-sm font-medium">How emails arrive</legend>
-              <RadioGroup value={data.delivery} onValueChange={setDelivery} disabled={save.isPending} className="grid gap-2 sm:grid-cols-3">
+              <RadioGroup value={data.delivery} onValueChange={setDelivery} disabled={save.isPending || !data.allowed.email} className="grid gap-2 sm:grid-cols-3">
                 {Object.entries(DELIVERY).map(([value, { label }]) => (
                   <Label key={value} htmlFor={`delivery-${value}`} className="flex cursor-pointer items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm font-normal has-[button[data-state=checked]]:border-primary has-[button[data-state=checked]]:bg-primary/5">
                     <RadioGroupItem id={`delivery-${value}`} value={value} />{label}
@@ -63,6 +63,14 @@ function SettingsDialog({ tenantId, onClose }) {
                 ))}
               </RadioGroup>
               <p className="text-xs text-muted-foreground">{DELIVERY[data.delivery]?.help} Push and your inbox aren't affected.</p>
+              {(!data.allowed.email || !data.allowed.push) && (
+                <p role="note" className="rounded-lg border border-border bg-muted/40 px-3 py-2 text-sm">
+                  {!data.allowed.email && !data.allowed.push ? "This workspace's admins have turned off notification emails and push. You'll still see everything in your inbox."
+                    : !data.allowed.email ? "This workspace's admins have turned off notification emails. Push and your inbox still work."
+                    : "This workspace's admins have turned off push notifications. Emails and your inbox still work."}
+                </p>
+              )}
+              {data.usesDefaults && <p className="text-xs text-muted-foreground">You're using this workspace's default settings. Changing anything here makes these choices your own.</p>}
             </fieldset>
             <table className="w-full text-sm">
               <thead>
@@ -76,14 +84,14 @@ function SettingsDialog({ tenantId, onClose }) {
                 {Object.entries(EMAIL_KINDS).map(([k, { label, help }]) => (
                   <tr key={k}>
                     <td className="py-3 pr-3"><p className="font-medium">{label}</p><p className="text-muted-foreground">{help}</p></td>
-                    <td className="py-3 text-center"><Switch aria-label={`${label} by email`} checked={data.prefs[k]} disabled={save.isPending} onCheckedChange={(v) => set("prefs", k, v)} /></td>
-                    <td className="py-3 text-center"><Switch aria-label={`${label} by push`} checked={data.push.ready && data.pushPrefs[k]} disabled={save.isPending || !data.push.ready} onCheckedChange={(v) => set("pushPrefs", k, v)} /></td>
+                    <td className="py-3 text-center"><Switch aria-label={`${label} by email`} checked={data.allowed.email && data.prefs[k]} disabled={save.isPending || !data.allowed.email} onCheckedChange={(v) => set("prefs", k, v)} /></td>
+                    <td className="py-3 text-center"><Switch aria-label={`${label} by push`} checked={data.push.ready && data.allowed.push && data.pushPrefs[k]} disabled={save.isPending || !data.push.ready || !data.allowed.push} onCheckedChange={(v) => set("pushPrefs", k, v)} /></td>
                   </tr>
                 ))}
               </tbody>
             </table>
             <p className="text-xs text-muted-foreground">Everything also appears in your inbox (the bell at the top), whatever you choose here.</p>
-            <PushDevices tenantId={tenantId} push={data.push} onChange={() => queryClient.invalidateQueries({ queryKey: key })} />
+            <PushDevices tenantId={tenantId} push={data.push} allowed={data.allowed.push} onChange={() => queryClient.invalidateQueries({ queryKey: key })} />
             <p className="text-xs text-muted-foreground">Reminders arrive soon after {data.reminderHour}:00 in {data.timeZone ?? browserZone() ?? "UTC"}. Your time zone is taken from your browser when you open My work.</p>
             <p className="text-xs text-muted-foreground">To stop repeats, you get at most one reply notification per thread every 15 minutes, one reviewer notification per review link every 30 minutes, and 50 a day from a workspace, for email and push each.</p>
           </>
@@ -99,7 +107,7 @@ const SUPPORT_TEXT = {
   denied: "Notifications are blocked for this site. Allow them in your browser's site settings, then reopen this window.",
 };
 
-function PushDevices({ tenantId, push, onChange }) {
+function PushDevices({ tenantId, push, allowed, onChange }) {
   const [support, setSupport] = useState("checking");
   const [hereEndpoint, setHereEndpoint] = useState(null);
   useEffect(() => {
@@ -137,10 +145,12 @@ function PushDevices({ tenantId, push, onChange }) {
     <section aria-labelledby="push-h" className="rounded-xl border border-border p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 id="push-h" className="flex items-center gap-2 font-medium"><Smartphone className="h-4 w-4 text-primary" /> Push notifications</h3>
-        {push.ready && push.devices.length > 0 && <Button size="sm" variant="ghost" disabled={test.isPending} onClick={() => test.mutate()}>{test.isPending && <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" />}Send a test</Button>}
+        {push.ready && allowed && push.devices.length > 0 && <Button size="sm" variant="ghost" disabled={test.isPending} onClick={() => test.mutate()}>{test.isPending && <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" />}Send a test</Button>}
       </div>
       {!push.ready ? (
         <p className="mt-2 text-sm text-muted-foreground">Push isn't set up for this app yet. The app's owner needs to add its push keys.</p>
+      ) : !allowed ? (
+        <p className="mt-2 text-sm text-muted-foreground">Push is turned off for this workspace by its admins.</p>
       ) : (
         <>
           <p className="mt-1 text-sm text-muted-foreground">Get notifications on this device even when Advarix Studio isn't open.</p>

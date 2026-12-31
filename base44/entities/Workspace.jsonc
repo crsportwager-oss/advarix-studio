@@ -45,6 +45,19 @@
     "onboarding": {
       "type": "object",
       "description": "Onboarding answers: goals, skill level, formats, budget tier, brand preferences (Section 5)"
+    },
+    "notification_policy": {
+      "type": "object",
+      "description": "Set by owners and admins: whether notification emails and push are allowed here, and the defaults for members who haven't chosen their own (see normalizePolicy in src/lib/notify.js)"
+    },
+    "default_email_delivery": {
+      "type": "string",
+      "enum": [
+        "instant",
+        "daily",
+        "weekly"
+      ],
+      "description": "Copy of notification_policy.defaults.delivery, so the summary sweep can find workspaces whose default is a summary"
     }
   },
   "required": [

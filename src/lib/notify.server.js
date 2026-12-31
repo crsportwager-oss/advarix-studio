@@ -78,7 +78,9 @@ export async function sendNotifications({ entities, send, tenantId, kind, recipi
     const wanted = [...new Set((recipients ?? []).filter(Boolean).map(normalizeEmail))].filter((e) => e && e !== actor);
     if (!wanted.length) return result;
 
-    const workspace = data.workspaceName ? null : await entities.Workspace.get(tenantId).catch(() => null);
+    // Always read the workspace: its notification policy decides what members get.
+    const workspace = await entities.Workspace.get(tenantId).catch(() => null);
+    const policy = workspace?.notification_policy ?? null;
     const base = { ...data, tenantId, workspaceName: data.workspaceName ?? workspace?.name };
     const status = TRANSACTIONAL.has(kind) ? "invited" : "active";
     const memberships = await entities.Membership.filter({ tenant_id: tenantId, status }, "-created_date", 500);
@@ -88,8 +90,8 @@ export async function sendNotifications({ entities, send, tenantId, kind, recipi
       const membership = memberships.find((m) => normalizeEmail(m.user_email) === email);
       // The in-app inbox always gets it (members only; never invitations), whatever the email and push choices.
       if (membership && !TRANSACTIONAL.has(kind) && await addToInbox({ entities, tenantId, email, kind, ref, data: { ...base, ref }, now })) result.inboxed += 1;
-      const byEmail = Boolean(membership) && wants(membership, kind);
-      const byPush = Boolean(membership && push) && wantsPush(membership, kind);
+      const byEmail = TRANSACTIONAL.has(kind) ? Boolean(membership) : Boolean(membership) && wants(membership, kind, policy);
+      const byPush = Boolean(membership && push) && wantsPush(membership, kind, policy);
       if (!byEmail && !byPush) { result.skipped += 1; return; }
       const history = await entities.EmailNotification.filter({ tenant_id: tenantId, recipient_email: email }, "-created_date", LIMITS.perDay * 2);
       const record = { tenant_id: tenantId, recipient_email: email, kind, ref_id: ref ?? null };
@@ -110,7 +112,7 @@ export async function sendNotifications({ entities, send, tenantId, kind, recipi
       if (!byEmail) return;
       if (!allowedByLimits({ kind, ref, history, now, channel: "email" }).ok) { result.skipped += 1; result.held += 1; return; }
       // Members on a daily or weekly summary get this in their next summary email instead.
-      if (heldForDigest(membership, kind)) { result.digested += 1; return; }
+      if (heldForDigest(membership, kind, policy)) { result.digested += 1; return; }
       const unsubscribeUrl = TRANSACTIONAL.has(kind) ? null : await unsubscribeLink(entities, membership, appUrl, kind);
       const { subject, html, text } = renderEmail(kind, base, { appUrl, unsubscribeUrl });
       try {
