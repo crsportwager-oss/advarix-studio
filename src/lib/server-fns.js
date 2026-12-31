@@ -6,6 +6,7 @@
 //   4. only then uses the service role, scoped to that workspace.
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { logActivity } from "@/lib/activity.server";
 import { requireUser } from "@/lib/auth-middleware";
 import { isLedgerOffline, ledger } from "@/lib/ledger.server";
 import {
@@ -84,6 +85,7 @@ export const createWorkspace = createServerFn({ method: "POST" })
       await ledger.syncTenant(ws.id, ws.name);
       await ledger.syncMember(ws.id, email, "owner");
     });
+    await logActivity({ context, entities, tenantId: ws.id, action: "workspace.create", target: { type: "workspace", id: ws.id, name: ws.name } });
     return { id: ws.id };
   });
 
@@ -106,6 +108,7 @@ export const answerInvitation = createServerFn({ method: "POST" })
         await ledger.syncMember(ws.id, normalizeEmail(m.user_email), m.role, "active", m.team_id ?? null);
       });
     }
+    await logActivity({ context, entities, tenantId: m.tenant_id, action: data.accept ? "member.join" : "member.decline", target: { type: "member", id: m.id }, detail: { role: m.role } });
     return { tenantId: data.accept ? m.tenant_id : null };
   });
 
@@ -153,6 +156,7 @@ export const saveOnboarding = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { entities, workspace } = await requireWorkspaceRole(context, data.tenantId, CAN.manageWorkspace);
     await entities.Workspace.update(workspace.id, { onboarding: { ...data.answers, completed_at: new Date().toISOString() } });
+    await logActivity({ context, entities, tenantId: workspace.id, action: "workspace.onboarding", detail: { skipped: data.answers.skipped } });
     return { ok: true };
   });
 
@@ -163,6 +167,7 @@ export const renameWorkspace = createServerFn({ method: "POST" })
     const { entities, workspace } = await requireWorkspaceRole(context, data.tenantId, CAN.manageWorkspace);
     await entities.Workspace.update(workspace.id, { name: data.name });
     await syncLedger(() => ledger.syncTenant(workspace.id, data.name));
+    await logActivity({ context, entities, tenantId: workspace.id, action: "workspace.rename", target: { type: "workspace", id: workspace.id, name: data.name }, detail: { from: workspace.name } });
     return { ok: true };
   });
 
@@ -210,6 +215,7 @@ export const createProject = createServerFn({ method: "POST" })
       max_approved_spend: data.project.max_approved_spend ?? null,
       currency: "USD",
     });
+    await logActivity({ context, entities, tenantId: workspace.id, action: "project.create", target: { type: "project", id: p.id, name: p.name }, detail: { cap: p.max_approved_spend } });
     return { id: p.id };
   });
 
@@ -251,6 +257,10 @@ export const updateProject = createServerFn({ method: "POST" })
     // The ledger enforces the cap when credits are reserved; it is synced again before every job, so
     // a sync that fails here (billing not connected yet) is caught up later.
     if (capChanged) await syncLedger(() => ledger.setProjectCap(workspace.id, project.id, data.changes.max_approved_spend ?? null));
+    const target = { type: "project", id: project.id, name: data.changes.name ?? project.name };
+    if (capChanged) await logActivity({ context, entities, tenantId: workspace.id, action: "project.cap", target, detail: { from: project.max_approved_spend ?? null, to: data.changes.max_approved_spend ?? null } });
+    const other = Object.keys(data.changes).filter((k) => k !== "max_approved_spend" && data.changes[k] !== project[k]);
+    if (other.length) await logActivity({ context, entities, tenantId: workspace.id, action: "project.update", target, detail: { changed: other.join(", "), status: data.changes.status ?? null } });
     return { ok: true };
   });
 
@@ -289,9 +299,11 @@ export const saveBrand = createServerFn({ method: "POST" })
     if (data.brandId) {
       await getOwned(entities, "Brand", data.brandId, workspace.id);
       await entities.Brand.update(data.brandId, data.brand);
+      await logActivity({ context, entities, tenantId: workspace.id, action: "brand.save", target: { type: "brand", id: data.brandId, name: data.brand.name } });
       return { id: data.brandId };
     }
     const b = await entities.Brand.create({ tenant_id: workspace.id, ...data.brand });
+    await logActivity({ context, entities, tenantId: workspace.id, action: "brand.save", target: { type: "brand", id: b.id, name: b.name }, detail: { created: true } });
     return { id: b.id };
   });
 
@@ -300,10 +312,11 @@ export const deleteBrand = createServerFn({ method: "POST" })
   .validator(z.object({ tenantId: id, brandId: id }))
   .handler(async ({ data, context }) => {
     const { entities, workspace } = await requireWorkspaceRole(context, data.tenantId, CAN.manageBrand);
-    await getOwned(entities, "Brand", data.brandId, workspace.id);
+    const brand = await getOwned(entities, "Brand", data.brandId, workspace.id);
     const inUse = await entities.Project.filter({ tenant_id: workspace.id, brand_id: data.brandId }, "-created_date", 1);
     if (inUse.length) throw new AccessError("This brand is used by a project. Change the project's brand first.", 409);
     await entities.Brand.delete(data.brandId);
+    await logActivity({ context, entities, tenantId: workspace.id, action: "brand.delete", target: { type: "brand", id: brand.id, name: brand.name } });
     return { ok: true };
   });
 
@@ -344,6 +357,7 @@ export const inviteMember = createServerFn({ method: "POST" })
       invite_expires_at: expires,
     });
     // No email is sent yet (no email provider connected, Appendix E #9): the invitee sees it when they sign in.
+    await logActivity({ context, entities, tenantId: workspace.id, action: "member.invite", target: { type: "member", name: email }, detail: { role: data.role } });
     return { ok: true, expires };
   });
 
@@ -366,6 +380,7 @@ export const changeMemberRole = createServerFn({ method: "POST" })
     if (data.role !== "owner") await assertNotLastOwner(entities, workspace.id, target);
     await entities.Membership.update(target.id, { role: data.role });
     if (target.status === "active") await syncLedger(() => ledger.syncMember(workspace.id, normalizeEmail(target.user_email), data.role, "active", target.team_id ?? null));
+    await logActivity({ context, entities, tenantId: workspace.id, action: "member.role", target: { type: "member", id: target.id, name: normalizeEmail(target.user_email) }, detail: { from: target.role, to: data.role } });
     return { ok: true };
   });
 
@@ -383,6 +398,7 @@ export const removeMember = createServerFn({ method: "POST" })
     if (target.status === "active") {
       await syncLedger(() => ledger.syncMember(workspace.id, normalizeEmail(target.user_email), target.role, "revoked", target.team_id ?? null));
     }
+    await logActivity({ context, entities, tenantId: workspace.id, action: isSelf ? "member.leave" : "member.remove", target: { type: "member", id: target.id, name: isSelf ? null : normalizeEmail(target.user_email) }, detail: { role: target.role, was: target.status } });
     return { ok: true, leftWorkspace: isSelf };
   });
 

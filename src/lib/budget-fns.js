@@ -2,6 +2,7 @@
 // Limits live in the ledger, which enforces them atomically whenever credits are reserved; nothing here is
 // only a display rule. Owners, admins and billing members set limits; owners and admins manage teams.
 import { createServerFn } from "@tanstack/react-start";
+import { logActivity } from "@/lib/activity.server";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth-middleware";
 import { BILLING_ROLES } from "@/lib/billing";
@@ -74,19 +75,23 @@ export const setBudgetLimit = createServerFn({ method: "POST" })
     const problems = checkLimit(data.limit);
     if (problems.length) throw new AccessError(problems.join(" "), 400);
     let scopeId = data.scopeId;
+    let scopeName = "the workspace";
     if (data.scope === "tenant") {
       scopeId = workspace.id;
     } else if (data.scope === "team") {
       const team = await getOwned(entities, "Team", data.scopeId, workspace.id);
       if (team.status !== "active") throw new AccessError("This team is archived.", 409);
+      scopeName = team.name;
     } else {
       scopeId = normalizeEmail(data.scopeId);
       const found = (await activeMembers(entities, workspace.id)).some((m) => normalizeEmail(m.user_email) === scopeId);
       if (!found) throw new AccessError("That person isn't an active member of this workspace.", 404);
+      scopeName = scopeId;
     }
     await ledgerCall(() => ledger.setBudget({
       tenantId: workspace.id, scope: data.scope, scopeId, period: data.period, limitCredits: data.limit, actorId: normalizeEmail(context.user.email),
     }));
+    await logActivity({ context, entities, tenantId: workspace.id, action: data.limit === null ? "budget.remove" : "budget.set", target: { type: data.scope, id: scopeId, name: scopeName }, detail: { period: data.period, limit_credits: data.limit } });
     return { ok: true };
   });
 
@@ -104,10 +109,12 @@ export const saveTeam = createServerFn({ method: "POST" })
       const team = await getOwned(entities, "Team", data.teamId, workspace.id);
       if (team.status !== "active") throw new AccessError("This team is archived.", 409);
       await entities.Team.update(team.id, data.team);
+      await logActivity({ context, entities, tenantId: workspace.id, action: "team.save", target: { type: "team", id: team.id, name: data.team.name } });
       return { id: team.id };
     }
     if (others.length >= 200) throw new AccessError("A workspace can have up to 200 teams.", 409);
     const team = await entities.Team.create({ tenant_id: workspace.id, ...data.team, status: "active" });
+    await logActivity({ context, entities, tenantId: workspace.id, action: "team.save", target: { type: "team", id: team.id, name: team.name }, detail: { created: true } });
     return { id: team.id };
   });
 
@@ -129,6 +136,7 @@ export const archiveTeam = createServerFn({ method: "POST" })
       await ledgerCall(() => ledger.syncMember(workspace.id, normalizeEmail(m.user_email), m.role, "active", null));
     }
     await entities.Team.update(team.id, { status: "archived" });
+    await logActivity({ context, entities, tenantId: workspace.id, action: "team.archive", target: { type: "team", id: team.id, name: team.name }, detail: { members: members.length } });
     return { ok: true };
   });
 
@@ -140,12 +148,14 @@ export const setMemberTeam = createServerFn({ method: "POST" })
     const { entities, workspace } = await requireWorkspaceRole(context, data.tenantId, CAN.manageTeam);
     const member = await getOwned(entities, "Membership", data.membershipId, workspace.id);
     if (member.status !== "active") throw new AccessError("Only active members can be put in a team.", 409);
+    let team = null;
     if (data.teamId) {
-      const team = await getOwned(entities, "Team", data.teamId, workspace.id);
+      team = await getOwned(entities, "Team", data.teamId, workspace.id);
       if (team.status !== "active") throw new AccessError("This team is archived.", 409);
     }
     // The ledger first: if it can't be told, the member's team doesn't change, so limits never disagree.
     await ledgerCall(() => ledger.syncMember(workspace.id, normalizeEmail(member.user_email), member.role, "active", data.teamId));
     await entities.Membership.update(member.id, { team_id: data.teamId });
+    await logActivity({ context, entities, tenantId: workspace.id, action: "team.member", target: { type: "member", id: member.id, name: normalizeEmail(member.user_email) }, detail: { to_team: team?.name ?? "no team" } });
     return { ok: true };
   });

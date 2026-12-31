@@ -10,7 +10,8 @@ export type Action =
   | 'overrun.approve'
   | 'credits.view'
   | 'credits.grant'
-  | 'budget.manage';
+  | 'budget.manage'
+  | 'audit.view';
 
 const MATRIX: Record<Action, readonly Role[]> = {
   'job.estimate': ['owner', 'admin', 'editor'],
@@ -20,6 +21,7 @@ const MATRIX: Record<Action, readonly Role[]> = {
   'credits.view': ['owner', 'admin', 'editor', 'reviewer', 'viewer', 'billing'],
   'credits.grant': ['owner', 'admin'],
   'budget.manage': ['owner', 'admin', 'billing'],
+  'audit.view': ['owner', 'admin', 'billing'],
 };
 
 export function roleAllows(role: Role, action: Action): boolean {

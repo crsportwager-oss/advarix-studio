@@ -4,6 +4,7 @@
 // entity holds the inputs and outputs. Technical failures and provider refusals are never charged.
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { logActivity } from "@/lib/activity.server";
 import { requireUser } from "@/lib/auth-middleware";
 import { checkGenerationRequest } from "@/lib/job-rules";
 import { runAndSettle } from "@/lib/job-runner";
@@ -165,6 +166,7 @@ export const approveGeneration = createServerFn({ method: "POST" })
       throw error;
     }
     await entities.Generation.update(gen.id, { state: "queued", approved_by: email });
+    await logActivity({ context, entities, tenantId: workspace.id, action: "generation.approve", target: { type: "project", id: project.id, name: project.name }, detail: { model: model.id, count: gen.count, worst_case_credits: job.worst_case_credits } });
     job = await ledger.running(job.id);
     await entities.Generation.update(gen.id, { state: "running" });
 
@@ -204,6 +206,8 @@ export const cancelGeneration = createServerFn({ method: "POST" })
     const gen = await getOwned(entities, "Generation", data.generationId, workspace.id);
     if (gen.state !== "estimated") throw new AccessError("Only a job that hasn't been approved yet can be cancelled here.", 409);
     const job = await ledger.cancel(gen.ledger_job_id, normalizeEmail(context.user.email));
+    const project = await entities.Project.get(gen.project_id).catch(() => null);
+    await logActivity({ context, entities, tenantId: workspace.id, action: "generation.cancel", target: { type: "project", id: gen.project_id, name: project?.name }, detail: { model: gen.model_id, count: gen.count } });
     return { generation: view(await entities.Generation.update(gen.id, { state: job.state, finished_at: new Date().toISOString() })) };
   });
 

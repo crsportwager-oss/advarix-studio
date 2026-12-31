@@ -1,6 +1,7 @@
 // Server-only: bring a subscription up to date with the payment provider and add the credits for
 // months confirmed as paid. Shared by the plan server functions; tested with fakes and the real ledger.
 import { sha256Hex } from "@/lib/file-types";
+import { logActivity } from "@/lib/activity.server";
 import { ledger } from "@/lib/ledger.server";
 import { PAYMENTS_PROVIDER, findPurchase } from "@/lib/payments.server";
 import { checkProviderSubscription, confirmedUntil, monthsToCredit } from "@/lib/subscriptions";
@@ -38,6 +39,7 @@ export async function settleSubscription(context, entities, workspace, record, n
       paid_until: found.paid_until ?? null, provider_status: found.status, credited_months: 0,
     });
     await entities.Workspace.update(workspace.id, { plan_id: rec.plan_id });
+    await logActivity({ entities, tenantId: rec.tenant_id, action: "plan.active", actor: { type: "member", email: rec.buyer_email }, target: { type: "subscription", id: rec.id, name: rec.plan_name }, detail: { interval: rec.interval, amount_minor: rec.amount_minor } });
   }
 
   if (LIVE.has(rec.status)) {

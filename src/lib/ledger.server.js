@@ -79,6 +79,7 @@ export const ledger = {
   setProjectCap: (tenantId, projectId, limitCredits) => callLedger("/v1/budgets", { tenantId, scope: "project", scopeId: projectId, period: "lifetime", limitCredits }),
   setBudget: ({ tenantId, scope, scopeId, period, limitCredits, actorId }) => callLedger("/v1/budgets", { tenantId, scope, scopeId, period, limitCredits, actorId }),
   budgets: (tenantId) => callLedger("/v1/budgets/list", { tenantId }),
+  audit: (tenantId, actorId, limit = 50, beforeId = null) => callLedger("/v1/audit/list", { tenantId, actorId, limit, beforeId }),
   creditFromPayment: (input) => callLedger("/v1/payments/credit", input),
   checkCreditPrice: (creditPriceMicros) => callLedger("/v1/prices/check-credit-price", { creditPriceMicros }),
   prices: (providerModelIds) => callLedger("/v1/prices", { providerModelIds }),
