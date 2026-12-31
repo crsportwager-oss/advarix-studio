@@ -29,12 +29,20 @@ export function emailPrefs(membership) {
 /** Whether a member wants this kind of email. */
 export const wants = (membership, kind) => TRANSACTIONAL.has(kind) || (EMAIL_KINDS[kind] ? emailPrefs(membership)[kind] : false);
 
+/** A member's push choices, same kinds as email, all on until changed (they only matter once a device is added). */
+export function pushPrefs(membership) {
+  const saved = membership?.push_prefs ?? {};
+  return Object.fromEntries(Object.keys(EMAIL_KINDS).map((k) => [k, saved[k] !== false]));
+}
+/** Invitations never go by push: the person isn't a member yet. */
+export const wantsPush = (membership, kind) => Boolean(EMAIL_KINDS[kind]) && pushPrefs(membership)[kind];
+
 /**
  * Whether the flood limits allow another email. `history` is this person's earlier emails in the
  * workspace, newest first, each { kind, ref_id, created_date, status }.
  */
-export function allowedByLimits({ kind, ref, history, now = Date.now() }) {
-  const sent = (history ?? []).filter((h) => h.status === "sent");
+export function allowedByLimits({ kind, ref, history, now = Date.now(), channel = "email" }) {
+  const sent = (history ?? []).filter((h) => h.status === "sent" && (h.channel ?? "email") === channel);
   const dayAgo = now - 864e5;
   if (sent.filter((h) => Date.parse(h.created_date) > dayAgo).length >= LIMITS.perDay) return { ok: false, reason: "daily_limit" };
   const minutes = LIMITS.repeatMinutes[kind] ?? 0;
@@ -107,6 +115,32 @@ const excerpt = (v) => {
   return s.length > LIMITS.excerpt ? `${s.slice(0, LIMITS.excerpt - 1)}…` : s;
 };
 
+/**
+ * Title, body, link (a path inside the app) and tag for a push notification. Short, because lock
+ * screens cut text off; the tag makes a newer notification about the same thing replace the older one.
+ */
+export function renderPush(kind, d) {
+  const actor = oneLine(d.actorName || d.actorEmail || "Someone", 40);
+  const project = oneLine(d.projectName || "a project", 40);
+  const short = (v) => oneLine(v, 120);
+  const projectPath = (tab) => `/w/${encodeURIComponent(d.tenantId)}/projects/${encodeURIComponent(d.projectId)}?tab=${tab}`;
+  switch (kind) {
+    case "mention": return { title: `${actor} mentioned you`, body: `${project}: ${short(d.body)}`, url: projectPath("comments"), tag: `comment-${d.ref ?? ""}` };
+    case "reply": return { title: `${actor} replied`, body: `${project}: ${short(d.body)}`, url: projectPath("comments"), tag: `thread-${d.ref ?? ""}` };
+    case "assignment": return { title: `${actor} assigned you a task`, body: `${short(d.taskTitle)}${d.dueDate ? ` · due ${d.dueDate}` : ""} · ${project}`, url: `/w/${encodeURIComponent(d.tenantId)}/work`, tag: `task-${d.ref ?? ""}` };
+    case "review_feedback": return { title: `${actor} ${DECISION[d.decision] ?? DECISION.comment} a review`, body: `${oneLine(d.linkTitle, 60)} · ${project}${d.body ? `: ${short(d.body)}` : ""}`, url: projectPath("review"), tag: `review-${d.ref ?? ""}` };
+    case "due_reminder": {
+      const items = d.items ?? [];
+      return {
+        title: items.length === 1 ? REMINDER_STAGES[items[0].stage] : `${items.length} tasks need you`,
+        body: items.map((i) => `${REMINDER_STAGES[i.stage]}: ${oneLine(i.title, 60)}`).join(" · ").slice(0, 200),
+        url: `/w/${encodeURIComponent(d.tenantId)}/work`, tag: `reminders-${d.ref ?? ""}`,
+      };
+    }
+    default: return null;
+  }
+}
+
 const DECISION = { approved: "approved an asset on", changes_requested: "asked for changes on", comment: "commented on" };
 
 /**
@@ -175,7 +209,7 @@ export function renderEmail(kind, d, { appUrl = null, unsubscribeUrl = null } = 
   const why = TRANSACTIONAL.has(kind)
     ? "You're getting this because someone invited this address. If you weren't expecting it, you can ignore this email."
     : `You're getting this because emails about ${EMAIL_KINDS[kind].label.toLowerCase()} are on for ${ws}.`;
-  const manage = TRANSACTIONAL.has(kind) ? null : unsubscribeUrl ? "unsubscribe" : "Change this in Advarix Studio under My work → Email settings.";
+  const manage = TRANSACTIONAL.has(kind) ? null : unsubscribeUrl ? "unsubscribe" : "Change this in Advarix Studio under My work → Notification settings.";
 
   const text = [
     lead,

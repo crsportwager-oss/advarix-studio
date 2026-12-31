@@ -17,3 +17,4 @@ Items marked **Needed first** block the next wave. Never paste a secret into cha
 | 11 | Legal documents and legal review sign-off | Before launch | — |
 | 12 | Final brand files: logo, colours, fonts; name spelled **Advarix** | Wave 4 | — |
 | 13 | Advarix AI and Advarix Forge endpoints and credentials, or confirmation they don't exist yet | Wave 8 | Per product |
+| 14 | Push notifications: run `npm run vapid-keys` on your own computer once, then store the two values as Base44 secrets. Keep them for good: new keys mean everyone turns push on again | Before launch | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` (secrets); optional `VAPID_SUBJECT` (a `mailto:` contact for push services; defaults to `APP_URL`) |

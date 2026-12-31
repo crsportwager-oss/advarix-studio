@@ -1,15 +1,15 @@
-// Due-date reminder emails. Runs when the ledger wakes the app (see services/ledger/src/appTicker.ts),
+// Due-date reminders, by email and push. Runs when the ledger wakes the app (see services/ledger/src/appTicker.ts),
 // every 15 minutes. Each assignee gets at most one email per sweep listing their tasks that are due
 // tomorrow, due today, or were due yesterday, once their local time has passed REMINDER_HOUR. Each
 // reminder is sent once per task and due date; moving the due date starts them again.
-import { REMINDER_HOUR, addDays, localClock, reminderKey, reminderStage, wants } from "@/lib/notify";
-import { sendNotifications } from "@/lib/notify.server";
+import { REMINDER_HOUR, addDays, localClock, reminderKey, reminderStage, wants, wantsPush } from "@/lib/notify";
+import { readVapid, sendNotifications } from "@/lib/notify.server";
 import { normalizeEmail } from "@/lib/workspace.server";
 
 const MAX_TASKS = 5000;
 
-export async function runReminderSweep({ entities, send, appUrl, now = Date.now() }) {
-  const summary = { tasks: 0, people: 0, emails: 0, skipped: 0, failed: 0 };
+export async function runReminderSweep({ entities, send, appUrl, now = Date.now(), vapid, pushFetch }) {
+  const summary = { tasks: 0, people: 0, emails: 0, pushes: 0, skipped: 0, failed: 0 };
   // Every time zone is within a day and a bit of UTC, so this window covers all reminder stages.
   const utcToday = new Date(now).toISOString().slice(0, 10);
   const tasks = await entities.Task.filter(
@@ -18,6 +18,8 @@ export async function runReminderSweep({ entities, send, appUrl, now = Date.now(
   );
   const assigned = tasks.filter((t) => t.assignee_email && t.due_date && t.tenant_id);
   summary.tasks = assigned.length;
+  if (!assigned.length) return summary;
+  const push = vapid === undefined ? await readVapid().catch(() => null) : vapid;
 
   const byTenant = new Map();
   for (const t of assigned) {
@@ -40,9 +42,14 @@ export async function runReminderSweep({ entities, send, appUrl, now = Date.now(
       byPerson.get(email).push(t);
     }
 
+    // Members of this workspace with a push device, so push-only people aren't counted when push is off.
+    const withDevice = push
+      ? new Set((await entities.PushSubscription.filter({ tenant_id: tenantId }, "-created_date", 1000).catch(() => [])).map((d) => normalizeEmail(d.user_email)))
+      : new Set();
+
     for (const [email, theirs] of byPerson) {
       const member = members.find((m) => normalizeEmail(m.user_email) === email);
-      if (!member || !wants(member, "due_reminder")) continue;
+      if (!member || (!wants(member, "due_reminder") && !(withDevice.has(email) && wantsPush(member, "due_reminder")))) continue;
       const clock = localClock(now, member.reminder_timezone);
       if (clock.hour < REMINDER_HOUR) continue;
       const due = theirs
@@ -55,14 +62,15 @@ export async function runReminderSweep({ entities, send, appUrl, now = Date.now(
       const order = { overdue: 0, today: 1, tomorrow: 2 };
       due.sort((a, b) => order[a.stage] - order[b.stage] || String(a.task.title).localeCompare(String(b.task.title)));
       const result = await sendNotifications({
-        entities, send, appUrl, tenantId, kind: "due_reminder", recipients: [email], ref: clock.date, now,
+        entities, send, appUrl, tenantId, kind: "due_reminder", recipients: [email], ref: clock.date, now, vapid: push, ...(pushFetch ? { pushFetch } : {}),
         data: { workspaceName: workspace.name, items: due.map(({ task, stage }) => ({ title: task.title, stage, projectName: projects.get(task.project_id)?.name })) },
       });
       summary.emails += result.sent;
+      summary.pushes += result.pushed;
       summary.skipped += result.skipped;
       summary.failed += result.failed;
       // Mark only what was actually sent; a failed or held-back email is tried again next sweep.
-      if (result.sent) {
+      if (result.sent || result.pushed) {
         await Promise.all(due.map(({ task, stage }) => entities.Task.update(task.id, {
           reminders_sent: [...(task.reminders_sent ?? []), reminderKey(task.due_date, stage)].slice(-20),
         }).catch(() => null)));

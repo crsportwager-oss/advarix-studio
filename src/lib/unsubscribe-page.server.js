@@ -22,7 +22,7 @@ const page = (status, heading, inner) => ({
   headers: HEADERS,
   body: `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>${esc(heading)}</title><style>${CSS}</style></head><body><main><section class="card"><h1>${esc(heading)}</h1>${inner}</section></main></body></html>`,
 });
-const invalid = () => page(404, "This link doesn't work any more", `<p class="muted">You can still change which emails you get in Advarix Studio, under My work → Email settings.</p>`);
+const invalid = () => page(404, "This link doesn't work any more", `<p class="muted">You can still change which emails you get in Advarix Studio, under My work → Notification settings.</p>`);
 export const unsubscribeOutage = () => page(503, "Email settings can't be changed right now", `<p class="muted">Please try again in a few minutes.</p>`);
 
 /** GET shows what will change; POST (with kind = one kind, or "all") turns it off. */
@@ -43,7 +43,7 @@ export async function handleUnsubscribe({ method, token, search, form, deps }) {
     const next = kind === "all" ? Object.fromEntries(Object.keys(prefs).map((k) => [k, false])) : { ...prefs, [kind]: false };
     await entities.Membership.update(membership.id, { email_prefs: next });
     const what = kind === "all" ? "notification emails" : `emails about ${EMAIL_KINDS[kind].label.toLowerCase()}`;
-    return page(200, "You're unsubscribed", `<p>You won't get ${esc(what)} from ${esc(wsName)} any more.</p><p class="muted">Changed your mind? Turn them back on in Advarix Studio, under My work → Email settings.</p>`);
+    return page(200, "You're unsubscribed", `<p>You won't get ${esc(what)} from ${esc(wsName)} any more.</p><p class="muted">Changed your mind? Turn them back on in Advarix Studio, under My work → Notification settings.</p>`);
   }
 
   const kind = EMAIL_KINDS[search?.get("kind")] ? search.get("kind") : null;

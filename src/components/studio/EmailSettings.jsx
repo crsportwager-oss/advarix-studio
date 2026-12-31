@@ -1,66 +1,157 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Mail } from "lucide-react";
-import { useState } from "react";
+import { BellRing, Loader2, Mail, Smartphone, Trash2 } from "lucide-react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { ErrorState, Loading, friendlyError } from "@/components/studio/parts";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { EMAIL_KINDS } from "@/lib/notify";
-import { saveEmailSettings } from "@/lib/collab-fns";
+import { addPushDevice, removePushDevice, saveEmailSettings, sendTestPush } from "@/lib/collab-fns";
+import { currentSubscription, deviceLabel, pushSupport, subscribeHere } from "@/lib/push-client";
 import { emailSettingsQuery } from "@/lib/studio-queries";
 
 const browserZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
 
-/** A button that opens the member's email choices for this workspace. Each switch saves at once. */
+/** A button that opens the member's notification choices for this workspace. Each switch saves at once. */
 export function EmailSettingsButton({ tenantId }) {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <Button variant="outline" onClick={() => setOpen(true)}><Mail className="mr-1 h-4 w-4" /> Email settings</Button>
-      {open && <EmailSettingsDialog tenantId={tenantId} onClose={() => setOpen(false)} />}
+      <Button variant="outline" onClick={() => setOpen(true)}><BellRing className="mr-1 h-4 w-4" /> Notification settings</Button>
+      {open && <SettingsDialog tenantId={tenantId} onClose={() => setOpen(false)} />}
     </>
   );
 }
 
-function EmailSettingsDialog({ tenantId, onClose }) {
+function SettingsDialog({ tenantId, onClose }) {
   const queryClient = useQueryClient();
+  const key = emailSettingsQuery(tenantId).queryKey;
   const { data, error, isPending, refetch } = useQuery(emailSettingsQuery(tenantId));
   const save = useMutation({
-    mutationFn: (prefs) => saveEmailSettings({ data: { tenantId, prefs, timeZone: browserZone() } }),
-    onMutate: async (prefs) => {
-      const key = emailSettingsQuery(tenantId).queryKey;
+    mutationFn: (next) => saveEmailSettings({ data: { tenantId, prefs: next.prefs, pushPrefs: next.pushPrefs, timeZone: browserZone() } }),
+    onMutate: async (next) => {
       const before = queryClient.getQueryData(key);
-      queryClient.setQueryData(key, (d) => ({ ...d, prefs }));
-      return { before, key };
+      queryClient.setQueryData(key, (d) => ({ ...d, ...next }));
+      return { before };
     },
-    onError: (e, _p, ctx) => { queryClient.setQueryData(ctx.key, ctx.before); toast.error(friendlyError(e)); },
-    onSuccess: () => toast.success("Email settings saved"),
+    onError: (e, _n, ctx) => { queryClient.setQueryData(key, ctx.before); toast.error(friendlyError(e)); },
+    onSuccess: () => toast.success("Notification settings saved"),
   });
+  const set = (channel, kind, v) => save.mutate({ prefs: data.prefs, pushPrefs: data.pushPrefs, [channel]: { ...data[channel], [kind]: v } });
+
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-xl">
         <DialogHeader>
-          <DialogTitle>Email settings</DialogTitle>
-          <DialogDescription>{data ? <>Emails go to <span className="font-medium text-foreground">{data.email}</span>. These choices are for this workspace only.</> : "Choose which emails you get from this workspace."}</DialogDescription>
+          <DialogTitle>Notification settings</DialogTitle>
+          <DialogDescription>{data ? <>Emails go to <span className="font-medium text-foreground">{data.email}</span>. These choices are for this workspace only.</> : "Choose how you hear about things in this workspace."}</DialogDescription>
         </DialogHeader>
         {isPending ? <Loading /> : error ? <ErrorState error={error} onRetry={refetch} /> : (
-          <ul className="divide-y divide-border">
-            {Object.entries(EMAIL_KINDS).map(([k, { label, help }]) => (
-              <li key={k} className="flex items-start justify-between gap-4 py-3">
-                <div>
-                  <Label htmlFor={`email-${k}`} className="font-medium">{label}</Label>
-                  <p className="text-sm text-muted-foreground">{help}</p>
-                </div>
-                <Switch id={`email-${k}`} checked={data.prefs[k]} disabled={save.isPending} onCheckedChange={(v) => save.mutate({ ...data.prefs, [k]: v })} />
-              </li>
-            ))}
-          </ul>
+          <>
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="text-left text-xs uppercase tracking-wide text-muted-foreground">
+                  <th scope="col" className="pb-2 font-medium">Notify me about</th>
+                  <th scope="col" className="w-16 pb-2 text-center font-medium"><Mail className="mx-auto mb-1 h-4 w-4" aria-hidden />Email</th>
+                  <th scope="col" className="w-16 pb-2 text-center font-medium"><Smartphone className="mx-auto mb-1 h-4 w-4" aria-hidden />Push</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border">
+                {Object.entries(EMAIL_KINDS).map(([k, { label, help }]) => (
+                  <tr key={k}>
+                    <td className="py-3 pr-3"><p className="font-medium">{label}</p><p className="text-muted-foreground">{help}</p></td>
+                    <td className="py-3 text-center"><Switch aria-label={`${label} by email`} checked={data.prefs[k]} disabled={save.isPending} onCheckedChange={(v) => set("prefs", k, v)} /></td>
+                    <td className="py-3 text-center"><Switch aria-label={`${label} by push`} checked={data.push.ready && data.pushPrefs[k]} disabled={save.isPending || !data.push.ready} onCheckedChange={(v) => set("pushPrefs", k, v)} /></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <PushDevices tenantId={tenantId} push={data.push} onChange={() => queryClient.invalidateQueries({ queryKey: key })} />
+            <p className="text-xs text-muted-foreground">Reminders arrive soon after {data.reminderHour}:00 in {data.timeZone ?? browserZone() ?? "UTC"}. Your time zone is taken from your browser when you open My work.</p>
+            <p className="text-xs text-muted-foreground">To stop repeats, you get at most one reply notification per thread every 15 minutes, one reviewer notification per review link every 30 minutes, and 50 a day from a workspace, for email and push each.</p>
+          </>
         )}
-        {data && <p className="text-xs text-muted-foreground">Reminders arrive soon after {data.reminderHour}:00 in {data.timeZone ?? browserZone() ?? "UTC"}. Your time zone is taken from your browser when you open My work.</p>}
-        <p className="text-xs text-muted-foreground">To stop repeats, you get at most one reply email per thread every 15 minutes, one reviewer email per review link every 30 minutes, and 50 emails a day from a workspace.</p>
       </DialogContent>
     </Dialog>
+  );
+}
+
+const SUPPORT_TEXT = {
+  unsupported: "This browser can't receive push notifications.",
+  "ios-needs-install": "On iPhone and iPad, first add Advarix Studio to your Home Screen (Share → Add to Home Screen), then open it from there to turn on push.",
+  denied: "Notifications are blocked for this site. Allow them in your browser's site settings, then reopen this window.",
+};
+
+function PushDevices({ tenantId, push, onChange }) {
+  const [support, setSupport] = useState("checking");
+  const [hereEndpoint, setHereEndpoint] = useState(null);
+  useEffect(() => {
+    setSupport(pushSupport());
+    currentSubscription().then((s) => setHereEndpoint(s?.endpoint ?? null)).catch(() => null);
+  }, []);
+  const thisOn = Boolean(hereEndpoint) && push.devices.some((d) => d.endpoint === hereEndpoint);
+
+  const turnOn = useMutation({
+    mutationFn: async () => {
+      const subscription = await subscribeHere(push.publicKey);
+      await addPushDevice({ data: { tenantId, subscription, label: deviceLabel() } });
+      return subscription.endpoint;
+    },
+    onSuccess: async (endpoint) => { setHereEndpoint(endpoint); await onChange(); toast.success("Push is on for this device"); },
+    onError: (e) => { setSupport(pushSupport()); toast.error(friendlyError(e)); },
+  });
+  // Removing a device only stops this workspace's notifications; the browser may still get other workspaces'.
+  const remove = useMutation({
+    mutationFn: (device) => removePushDevice({ data: { tenantId, deviceId: device.id } }),
+    onSuccess: onChange,
+    onError: (e) => toast.error(friendlyError(e)),
+  });
+  const test = useMutation({
+    mutationFn: () => sendTestPush({ data: { tenantId } }),
+    onSuccess: async (r) => {
+      if (r.sent) toast.success(r.sent === 1 ? "Test sent. It should appear in a few seconds." : `Test sent to ${r.sent} devices.`);
+      else toast.error("No device accepted the test. Try turning push off and on again.");
+      if (r.removed) await onChange();
+    },
+    onError: (e) => toast.error(friendlyError(e)),
+  });
+
+  return (
+    <section aria-labelledby="push-h" className="rounded-xl border border-border p-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 id="push-h" className="flex items-center gap-2 font-medium"><Smartphone className="h-4 w-4 text-primary" /> Push notifications</h3>
+        {push.ready && push.devices.length > 0 && <Button size="sm" variant="ghost" disabled={test.isPending} onClick={() => test.mutate()}>{test.isPending && <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" />}Send a test</Button>}
+      </div>
+      {!push.ready ? (
+        <p className="mt-2 text-sm text-muted-foreground">Push isn't set up for this app yet. The app's owner needs to add its push keys.</p>
+      ) : (
+        <>
+          <p className="mt-1 text-sm text-muted-foreground">Get notifications on this device even when Advarix Studio isn't open.</p>
+          <div className="mt-3">
+            {thisOn ? (
+              <Badge className="bg-primary/15 text-primary hover:bg-primary/15">On for this device</Badge>
+            ) : SUPPORT_TEXT[support] ? (
+              <p className="text-sm text-muted-foreground">{SUPPORT_TEXT[support]}</p>
+            ) : (
+              <Button size="sm" disabled={support === "checking" || turnOn.isPending} onClick={() => turnOn.mutate()}>
+                {turnOn.isPending && <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" />}Turn on for this device
+              </Button>
+            )}
+          </div>
+          {push.devices.length > 0 && (
+            <ul className="mt-3 divide-y divide-border text-sm">
+              {push.devices.map((d) => (
+                <li key={d.id} className="flex items-center justify-between gap-2 py-2">
+                  <span>{d.label}{d.endpoint === hereEndpoint && <span className="text-muted-foreground"> (this device)</span>}</span>
+                  <Button size="icon" variant="ghost" className="h-8 w-8" aria-label={`Stop push on ${d.label}`} disabled={remove.isPending} onClick={() => remove.mutate(d)}><Trash2 className="h-4 w-4" /></Button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </>
+      )}
+    </section>
   );
 }
