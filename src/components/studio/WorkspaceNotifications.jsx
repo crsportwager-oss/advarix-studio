@@ -3,6 +3,7 @@ import { BellRing, Loader2, Mail, Smartphone } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { ErrorState, Loading, friendlyError } from "@/components/studio/parts";
+import { DeliverySummaryExport } from "@/components/studio/NotificationExport";
 import { QuietHoursEditor } from "@/components/studio/QuietHours";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -37,6 +38,7 @@ export function WorkspaceNotifications({ tenantId }) {
       {isPending || (data && !draft) ? <Loading /> : error ? <div className="mt-4"><ErrorState error={error} onRetry={refetch} /></div> : (
         <Editor data={data} draft={draft} setDraft={setDraft} save={save} />
       )}
+      <div className="mt-6"><DeliverySummaryExport tenantId={tenantId} /></div>
     </section>
   );
 }

@@ -57,6 +57,8 @@ Thread snoozes live on `Membership.thread_snoozes` (thread id to end time, or "f
 
 Sound and vibration are per push device (`PushSubscription.sound_kinds` and `vibration`). `alertFor` in `src/lib/notify.js` adds `silent` and, for kinds that sound, a `vibrate` pattern to each device's encrypted payload; `public/push-sw.js` applies them, accepts only short patterns, and sets `renotify` so a replaced notification alerts again. The in-app chime (`src/lib/in-app-alerts.js`) is made with Web Audio, saved in the browser's local storage, and plays when the bell's summary shows a newer unread item while the page is visible and the member isn't in quiet hours.
 
+Notification exports (`src/lib/notify-export-fns.js`, CSV layout in `src/lib/notification-export.js`) are built on the server from `InboxItem` and `EmailNotification`, read a page at a time, and returned as text for the browser to save. A member's export is limited to their own records; the admin export is counted before it leaves the server, so it never holds names or addresses.
+
 A video job follows the same flow, with the worker polling the provider and assembly running on a render worker.
 
 ## Security boundaries
