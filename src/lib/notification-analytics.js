@@ -29,7 +29,8 @@ export function notificationAnalytics({ deliveries, inbox, days, now = Date.now(
   const dates = rangeDays(days, now);
   const first = dates[0];
   const inRange = (iso) => day(iso) >= first;
-  const sentOnes = deliveries.filter((d) => inRange(d.created_date));
+  // Admins' test sends (ref "test:…") aren't real notifications.
+  const sentOnes = deliveries.filter((d) => inRange(d.created_date) && !String(d.ref_id ?? "").startsWith("test:"));
   const daily = new Map(dates.map((d) => [d, { date: d, email: 0, push: 0, failed: 0 }]));
   const kinds = new Map();
   let email = 0, push = 0, failed = 0;

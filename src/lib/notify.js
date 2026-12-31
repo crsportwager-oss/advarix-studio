@@ -109,7 +109,8 @@ export function quietLabel(q) {
  * workspace, newest first, each { kind, ref_id, created_date, status }.
  */
 export function allowedByLimits({ kind, ref, history, now = Date.now(), channel = "email" }) {
-  const sent = (history ?? []).filter((h) => h.status === "sent" && (h.channel ?? "email") === channel);
+  // Admins' test sends (ref "test:…") never hold back real notifications.
+  const sent = (history ?? []).filter((h) => h.status === "sent" && (h.channel ?? "email") === channel && !String(h.ref_id ?? "").startsWith("test:"));
   const dayAgo = now - 864e5;
   if (sent.filter((h) => Date.parse(h.created_date) > dayAgo).length >= LIMITS.perDay) return { ok: false, reason: "daily_limit" };
   const minutes = LIMITS.repeatMinutes[kind] ?? 0;

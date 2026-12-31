@@ -3,6 +3,7 @@ import { BellRing, Loader2, Mail, Smartphone } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { ErrorState, Loading, friendlyError } from "@/components/studio/parts";
+import { DigestPreviewButton } from "@/components/studio/DigestPreview";
 import { DeliverySummaryExport } from "@/components/studio/NotificationExport";
 import { QuietHoursEditor } from "@/components/studio/QuietHours";
 import { Button } from "@/components/ui/button";
@@ -38,6 +39,13 @@ export function WorkspaceNotifications({ tenantId }) {
       {isPending || (data && !draft) ? <Loading /> : error ? <div className="mt-4"><ErrorState error={error} onRetry={refetch} /></div> : (
         <Editor data={data} draft={draft} setDraft={setDraft} save={save} />
       )}
+      <div className="mt-6 flex flex-wrap items-center gap-3 rounded-xl border border-border p-4">
+        <div className="min-w-0 flex-1">
+          <h3 className="font-medium">Summary emails</h3>
+          <p className="text-sm text-muted-foreground">See what members on a daily or weekly summary, or with quiet hours, get by email.</p>
+        </div>
+        <DigestPreviewButton tenantId={tenantId} />
+      </div>
       <div className="mt-6"><DeliverySummaryExport tenantId={tenantId} /></div>
     </section>
   );
