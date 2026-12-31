@@ -85,7 +85,7 @@ function WorkspaceLayout() {
             <AccountMenu />
           </div>
         </header>
-        <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8 sm:px-8">
+        <main id="main" tabIndex={-1} className="mx-auto w-full max-w-6xl flex-1 px-4 py-8 sm:px-8">
           {isPending && <Loading />}
           {error && <ErrorState error={error} onRetry={refetch} />}
           {data && <Outlet />}

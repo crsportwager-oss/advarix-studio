@@ -39,7 +39,7 @@ function WorkspacesPage() {
           <AccountMenu />
         </div>
       </header>
-      <main className="mx-auto max-w-5xl px-6 py-10">
+      <main id="main" tabIndex={-1} className="mx-auto max-w-5xl px-6 py-10">
         <PageHeader
           title="Your workspaces"
           description="A workspace holds your projects, brands, team and credits. Agencies can keep one per client."

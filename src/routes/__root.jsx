@@ -5,6 +5,7 @@ import { Toaster } from "@/components/ui/sonner";
 import { AuthProvider } from "@/lib/AuthContext";
 import { Base44Scripts } from "base44:document";
 import appCss from "@/index.css?url";
+import { RouteFocus, SkipLink } from "@/components/studio/KeyboardNav";
 
 export const Route = createRootRoute({
   // Per-page <title>/meta come from each route's head(); this is the shared base.
@@ -32,6 +33,8 @@ export const Route = createRootRoute({
 function RootComponent() {
   return (
     <AuthProvider>
+      <SkipLink />
+      <RouteFocus />
       <Outlet />
       <Toaster />
     </AuthProvider>

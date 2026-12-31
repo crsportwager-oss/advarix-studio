@@ -52,7 +52,7 @@ function HomePage() {
         </nav>
       </header>
 
-      <main>
+      <main id="main" tabIndex={-1}>
         <section className="relative overflow-hidden">
           <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 -top-40 mx-auto h-[480px] max-w-4xl rounded-full bg-[radial-gradient(closest-side,rgba(30,232,245,0.18),rgba(168,85,247,0.12),transparent)] blur-2xl" />
           <div className="relative mx-auto max-w-4xl px-6 pb-20 pt-16 text-center sm:pt-24">

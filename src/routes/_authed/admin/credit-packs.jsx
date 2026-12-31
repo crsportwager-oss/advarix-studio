@@ -36,7 +36,7 @@ function CreditPacksAdmin() {
         <AdvarixLogo />
         <AccountMenu />
       </header>
-      <main className="mx-auto max-w-5xl px-6 py-10">
+      <main id="main" tabIndex={-1} className="mx-auto max-w-5xl px-6 py-10">
         <Link to="/workspaces" className="mb-6 inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"><ArrowLeft className="h-4 w-4" /> Workspaces</Link>
         <PageHeader
           title="Credit packs"
