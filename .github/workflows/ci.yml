@@ -24,6 +24,8 @@ jobs:
         working-directory: services/ledger
     env:
       DATABASE_URL: postgres://postgres@localhost:5432/advarix_test
+      # The restore drill test runs pg_dump/pg_restore from the server's own version.
+      PG_DOCKER_IMAGE: postgres:16
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
