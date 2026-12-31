@@ -1,6 +1,9 @@
+// Access: platform admins only. Workspace members reach this data through server functions
+// that check their membership and role first (see docs/BASE44_LAYOUT.md, "Access rules").
 {
   "name": "AssetVersion",
   "type": "object",
+  "description": "One version of an asset, for non-destructive history (Section 17)",
   "properties": {
     "tenant_id": {
       "type": "string",
@@ -31,5 +34,27 @@
     "tenant_id",
     "asset_id",
     "version"
-  ]
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
 }

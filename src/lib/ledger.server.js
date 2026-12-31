@@ -1,0 +1,70 @@
+// Server-only helper for calling the Advarix ledger service from Base44 server functions.
+// Follows the Base44 TanStack Start conventions (AGENTS.md): plain JavaScript, secrets read with
+// `secrets.get()` from "base44:runtime" (never process.env), Web Crypto (available in workerd).
+//
+// Required Base44 secrets — set with `base44 secrets set NAME`, never commit values:
+//   LEDGER_URL            e.g. https://ledger.example.com
+//   LEDGER_SHARED_SECRET  at least 32 random characters, same value as the ledger service
+//
+// Only call this from a server function that has already run `requireUser` and checked the
+// caller's workspace membership. The ledger re-checks role and workspace on every call.
+import { secrets } from "base44:runtime";
+
+const encoder = new TextEncoder();
+
+async function hmacHex(secret, message) {
+  const key = await crypto.subtle.importKey("raw", encoder.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const sig = await crypto.subtle.sign("HMAC", key, encoder.encode(message));
+  return Array.from(new Uint8Array(sig), (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+export class LedgerError extends Error {
+  constructor(error) {
+    super(error?.message ?? "Ledger error");
+    this.name = "LedgerError";
+    this.code = error?.code ?? "INTERNAL_ERROR";
+    this.charged = error?.charged ?? false;
+    this.retryable = error?.retryable ?? false;
+    this.details = error?.details ?? {};
+  }
+}
+
+/**
+ * POST to the ledger with an HMAC signature over timestamp, method, path and body.
+ * Throws LedgerError in the Appendix F format, which always says whether the user was charged.
+ */
+export async function callLedger(path, body, correlationId) {
+  const base = secrets.get("LEDGER_URL");
+  const secret = secrets.get("LEDGER_SHARED_SECRET");
+  if (!base || !secret) {
+    throw new LedgerError({
+      code: "PROVIDER_UNAVAILABLE",
+      message: "Billing is not connected yet, so paid features are switched off. You were not charged.",
+      charged: false,
+    });
+  }
+  const raw = JSON.stringify(body ?? {});
+  const ts = String(Math.floor(Date.now() / 1000));
+  const res = await fetch(base.replace(/\/$/, "") + path, {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      "x-advarix-timestamp": ts,
+      "x-advarix-signature": await hmacHex(secret, `${ts}.POST.${path}.${raw}`),
+      ...(correlationId ? { "x-correlation-id": correlationId } : {}),
+    },
+    body: raw,
+  });
+  const json = await res.json().catch(() => null);
+  if (!res.ok) throw new LedgerError(json?.error);
+  return json.data;
+}
+
+// Thin wrappers for the calls the app makes most.
+export const ledger = {
+  balance: (tenantId, actorId) => callLedger("/v1/balance", { tenantId, actorId }),
+  estimate: (input) => callLedger("/v1/jobs/estimate", input, input.correlationId),
+  reserve: (jobId, actorId) => callLedger(`/v1/jobs/${encodeURIComponent(jobId)}/reserve`, { actorId }),
+  cancel: (jobId, actorId) => callLedger(`/v1/jobs/${encodeURIComponent(jobId)}/cancel`, { actorId }),
+  approveOverrun: (jobId, input) => callLedger(`/v1/jobs/${encodeURIComponent(jobId)}/overrun`, input),
+};

@@ -8,7 +8,7 @@ Advarix Studio is two layers (Section 4, Section 0.1):
 
 | Layer | Runs on | Responsible for |
 |---|---|---|
-| **App layer** | Base44 | UI, sign-in and MFA, app data (workspaces, brands, projects, briefs, assets metadata, consent, licences, capability registry, plans), short backend functions |
+| **App layer** | Base44 (TanStack Start, plain JS, Cloudflare workerd) | UI, sign-in and MFA, app data (workspaces, brands, projects, briefs, assets metadata, consent, licences, capability registry, plans), server functions |
 | **Ledger service** | External Node.js service + PostgreSQL (US region) | Cost gateway, credit ledger, budgets, job state machine, circuit breakers, payment and provider callback de-duplication, audit log |
 | **Workers** *(Wave 3+)* | External containers + durable queue | Provider calls, polling, video assembly (FFmpeg), proxy media, renders |
 | **Storage** *(Wave 1, blocked)* | Object storage + CDN | Asset files, served only by short-lived signed URLs |
@@ -20,7 +20,7 @@ Advarix Studio is two layers (Section 4, Section 0.1):
 ```mermaid
 flowchart LR
   U[User browser] -->|UI, auth| B44[Base44 app<br/>pages + entities]
-  B44 -->|backend function<br/>HMAC-signed request| L[Ledger service<br/>Node.js]
+  B44 -->|server function<br/>HMAC-signed request| L[Ledger service<br/>Node.js]
   L --> PG[(PostgreSQL<br/>ledger, jobs, budgets, audit)]
   B44 -->|enqueue after reserve| Q[[Durable queue]]
   Q --> W[Workers]
@@ -34,7 +34,7 @@ flowchart LR
 
 ## Flow of one image job
 
-1. **Estimate** — the Base44 backend function calls `POST /v1/jobs/estimate`. The ledger looks up the current price, snapshots it on the job, and returns expected and worst-case credits. Nothing is charged.
+1. **Estimate** — a Base44 server function (after `requireUser` and a membership check) calls `ledger.estimate()` from `src/lib/ledger.server.js`, which posts to `/v1/jobs/estimate`. The ledger looks up the current price, snapshots it on the job, and returns expected and worst-case credits. Nothing is charged.
 2. **Approve** — the user sees the estimate and approves.
 3. **Reserve** — `POST /v1/jobs/:id/reserve`. In one transaction the ledger checks role, circuit breakers, balance and every budget (daily, monthly, team, project, user), then reserves the worst case.
 4. **Queue → run** — the job goes on the queue; a worker marks it `running` and calls the provider through an adapter in `services/ledger/src/providers/`.
@@ -45,7 +45,7 @@ A video job follows the same flow, with the worker polling the provider and asse
 
 ## Security boundaries
 
-- Browsers never call the ledger. Only Base44 backend functions and workers can, using an HMAC signature over timestamp, method, path and body, with a 5-minute window.
+- Browsers never call the ledger. Only Base44 server functions and workers can, using an HMAC signature over timestamp, method, path and body, with a 5-minute window.
 - Provider SDKs and API hosts are only allowed in `services/ledger/src/providers/` (enforced by test C14).
 - The ledger, audit log and job transitions are append-only at the database level (triggers).
 - Every job, ledger entry and audit event carries a correlation ID.
