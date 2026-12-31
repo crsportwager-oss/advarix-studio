@@ -1,4 +1,5 @@
 import { queryOptions } from "@tanstack/react-query";
+import { getBilling, listCreditPacks } from "@/lib/billing-fns";
 import { getCreateOptions, listGenerations } from "@/lib/job-fns";
 import { getBriefs, listAssets } from "@/lib/library-fns";
 import { listConsents, listLicences } from "@/lib/rights-fns";
@@ -33,3 +34,7 @@ export const createOptionsQuery = (tenantId, projectId) =>
   queryOptions({ queryKey: ["ws", tenantId, "create", projectId], queryFn: () => getCreateOptions({ data: { tenantId, projectId } }), staleTime: 5 * 60_000, refetchInterval: 45 * 60_000 });
 export const generationsQuery = (tenantId, projectId) =>
   queryOptions({ queryKey: ["ws", tenantId, "generations", projectId], queryFn: () => listGenerations({ data: { tenantId, projectId } }), staleTime: 5 * 60_000, refetchInterval: 45 * 60_000 });
+export const billingQuery = (tenantId) =>
+  queryOptions({ queryKey: ["ws", tenantId, "billing"], queryFn: () => getBilling({ data: { tenantId } }) });
+// Platform-wide, not tied to a workspace.
+export const creditPacksAdminQuery = queryOptions({ queryKey: ["admin", "credit-packs"], queryFn: () => listCreditPacks() });

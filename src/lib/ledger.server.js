@@ -77,6 +77,8 @@ export const ledger = {
   getJob: (tenantId, actorId, jobId) => callLedger("/v1/jobs/get", { tenantId, actorId, jobId }),
   listJobs: (tenantId, actorId, projectId, limit = 50) => callLedger("/v1/jobs/list", { tenantId, actorId, projectId, limit }),
   setProjectCap: (tenantId, projectId, limitCredits) => callLedger("/v1/budgets", { tenantId, scope: "project", scopeId: projectId, period: "lifetime", limitCredits }),
+  creditFromPayment: (input) => callLedger("/v1/payments/credit", input),
+  checkCreditPrice: (creditPriceMicros) => callLedger("/v1/prices/check-credit-price", { creditPriceMicros }),
   prices: (providerModelIds) => callLedger("/v1/prices", { providerModelIds }),
   syncTenant: (tenantId, name) => callLedger("/v1/tenants", { tenantId, name }),
   syncMember: (tenantId, userId, role, status = "active") => callLedger("/v1/memberships", { tenantId, userId, role, status }),

@@ -432,6 +432,28 @@ export class CostGateway {
     return { ok: true };
   }
 
+  /**
+   * Would selling credits at this price keep every priced model above its margin floor (Appendix D)?
+   * Returns the models that would fall below it; an empty list means the price is safe.
+   */
+  async checkCreditPrice(p: { creditPriceMicros: number; marginTarget?: number }): Promise<{ belowFloor: Array<{ provider_model_id: string; credits_per_unit: number; floor_credits_per_unit: number }> }> {
+    if (!(p.creditPriceMicros > 0) || !Number.isFinite(p.creditPriceMicros)) throw new AdvarixError('VALIDATION_FAILED', 'creditPriceMicros must be a positive number.');
+    const r = await this.db.query(
+      `SELECT DISTINCT ON (provider_model_id) provider_model_id, credits_per_unit, direct_cost_micros_per_unit
+         FROM cost_config WHERE effective_from <= $1 ORDER BY provider_model_id, effective_from DESC, id DESC`,
+      [this.clock()],
+    );
+    const belowFloor = [];
+    for (const row of r.rows) {
+      const floorMicros = priceFloor(Number(row.direct_cost_micros_per_unit), p.marginTarget ?? PLANNING_MARGIN);
+      const perUnit = Number(row.credits_per_unit);
+      if (perUnit * p.creditPriceMicros < floorMicros) {
+        belowFloor.push({ provider_model_id: row.provider_model_id, credits_per_unit: perUnit, floor_credits_per_unit: Math.ceil(floorMicros / p.creditPriceMicros) });
+      }
+    }
+    return { belowFloor };
+  }
+
   /** Current customer prices (credits per unit) for the given models. Our direct cost is never returned. */
   async listPrices(p: { providerModelIds: string[] }): Promise<Array<{ provider_model_id: string; unit: string; credits_per_unit: number }>> {
     const ids = (p.providerModelIds ?? []).slice(0, 50);

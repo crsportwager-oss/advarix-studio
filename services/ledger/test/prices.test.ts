@@ -68,4 +68,12 @@ describe('job reads', () => {
     await gw.upsertBudgetLimit({ tenantId: 'tq', scope: 'project', scopeId: 'capped', period: 'lifetime', limitCredits: null });
     await gw.reserve((await est(3)).id, 'tq-editor');
   });
+
+  it('flags a credit price that would push a model below its margin floor', async () => {
+    // MODEL: 10 credits per image, $0.003 direct cost → floor $0.01 per image → at least $0.001 per credit.
+    const fine = await gw.checkCreditPrice({ creditPriceMicros: 1_000 });
+    expect(fine.belowFloor.map((m) => m.provider_model_id)).not.toContain(MODEL);
+    const cheap = await gw.checkCreditPrice({ creditPriceMicros: 999 });
+    expect(cheap.belowFloor).toContainEqual({ provider_model_id: MODEL, credits_per_unit: PRICE, floor_credits_per_unit: 11 });
+  });
 });

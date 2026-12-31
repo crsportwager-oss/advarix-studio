@@ -1,0 +1,93 @@
+// Access: platform admins only. Workspace members reach this data through server functions
+// that check their membership and role first (see docs/BASE44_LAYOUT.md, "Access rules").
+{
+  "name": "CreditPurchase",
+  "type": "object",
+  "description": "One credit-pack checkout for a workspace. Credits are added only after the server confirms the payment with the payment provider.",
+  "properties": {
+    "tenant_id": {
+      "type": "string",
+      "description": "Workspace this record belongs to. Every server query must filter by this."
+    },
+    "pack_id": {
+      "type": "string",
+      "description": "Credit pack bought"
+    },
+    "pack_name": {
+      "type": "string",
+      "description": "Pack name at the time of purchase"
+    },
+    "credits": {
+      "type": "number",
+      "description": "Credits to add, fixed at checkout"
+    },
+    "amount_minor": {
+      "type": "number",
+      "description": "Price charged, in minor units, fixed at checkout"
+    },
+    "currency": {
+      "type": "string",
+      "description": "Currency, lowercase"
+    },
+    "checkout_id": {
+      "type": "string",
+      "description": "Payment provider's checkout id"
+    },
+    "status": {
+      "type": "string",
+      "description": "Purchase status",
+      "enum": [
+        "started",
+        "pending",
+        "paid",
+        "failed",
+        "canceled",
+        "refunded"
+      ]
+    },
+    "buyer_email": {
+      "type": "string",
+      "description": "Member who started the purchase"
+    },
+    "credited_at": {
+      "type": "string",
+      "description": "When the credits were added",
+      "format": "date-time"
+    },
+    "provider_status": {
+      "type": "string",
+      "description": "Last status reported by the payment provider"
+    }
+  },
+  "required": [
+    "tenant_id",
+    "pack_id",
+    "credits",
+    "amount_minor",
+    "currency",
+    "status",
+    "buyer_email"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

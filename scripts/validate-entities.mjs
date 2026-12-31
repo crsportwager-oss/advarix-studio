@@ -6,7 +6,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const dir = new URL('../base44/entities/', import.meta.url).pathname;
-const GLOBAL = new Set(['Workspace', 'ProviderModel', 'Plan']); // platform-wide, not owned by one workspace
+const GLOBAL = new Set(['Workspace', 'ProviderModel', 'Plan', 'CreditPack']); // platform-wide, not owned by one workspace
 const OPS = ['create', 'read', 'update', 'delete'];
 
 /** Remove // and /* *\/ comments outside strings, so JSONC parses as JSON. */
