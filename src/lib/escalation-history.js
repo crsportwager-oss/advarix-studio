@@ -1,6 +1,5 @@
 // Escalation history for admins: what fired, for which tasks, how it was delivered, and whether the task
 // got done afterwards. Counts only, never who was told. Pure: shared by the server function, the page and tests.
-import { toCsv } from "@/lib/activity";
 import { ESCALATION_TRIGGERS, lateLabel } from "@/lib/escalation";
 import { durationLabel } from "@/lib/notification-analytics";
 
@@ -72,12 +71,4 @@ export function escalationHistory({ events, tasks, rules = [] }) {
     byRule: [...byRule.values()].map(({ times, ...b }) => ({ ...b, medianDone: durationLabel(median(times)) })).sort((a, b) => b.fired - a.fired || a.name.localeCompare(b.name)),
     rows,
   };
-}
-
-/** The history as CSV: no names or addresses, just what's on screen. */
-export function historyCsv(rows) {
-  const head = ["Date (UTC)", "Rule", "When", "Task", "Project", "How late", "People named", "Inbox", "Email", "Push", "Waiting", "Turned off", "Failed", "Now"];
-  const body = rows.map((r) => [r.at.slice(0, 16).replace("T", " "), r.ruleName, ESCALATION_TRIGGERS[r.trigger]?.label ?? r.trigger, r.taskTitle, r.projectName, r.late, r.notified, r.inboxed, r.emailed, r.pushed, r.waiting, r.turnedOff, r.failed,
-    r.status === "done" && r.doneAfterMinutes != null ? `Done ${durationLabel(r.doneAfterMinutes)} later` : STATUS_LABEL[r.status]]);
-  return `\uFEFF${toCsv([head, ...body])}`;
 }

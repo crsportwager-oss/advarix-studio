@@ -4,11 +4,13 @@ import { z } from "zod";
 import { logActivity } from "@/lib/activity.server";
 import { requireUser } from "@/lib/auth-middleware";
 import { cleanRules } from "@/lib/escalation";
+import { ESCALATION_EXPORTS, ESCALATION_EXPORT_MAX, exportFile, exportRows, exportSpan } from "@/lib/escalation-export";
 import { ESCALATION_ANALYTICS_MAX, ESCALATION_ANALYTICS_RANGES, escalationAnalytics } from "@/lib/escalation-analytics";
 import { HISTORY_MAX, HISTORY_RANGES, escalationHistory } from "@/lib/escalation-history";
 import { readAll } from "@/lib/entity-pages.server";
 import { loadTasks } from "@/lib/escalation-tasks.server";
-import { CAN, requireWorkspaceRole } from "@/lib/workspace.server";
+import { exportFilename } from "@/lib/notification-export";
+import { AccessError, CAN, requireWorkspaceRole } from "@/lib/workspace.server";
 
 const id = z.string().min(1).max(64);
 
@@ -24,14 +26,43 @@ export const getEscalationHistory = createServerFn({ method: "GET" })
     return { ...escalationHistory({ events, tasks, rules: cleanRules(workspace.escalation_rules) }), partial: read.more };
   });
 
-/** Recorded in the activity log when an admin downloads the history. */
-export const logEscalationHistoryExport = createServerFn({ method: "POST" })
+/** A file of escalations for owners and admins, built on the server. Recorded in the activity log. */
+export const exportEscalations = createServerFn({ method: "POST" })
   .middleware([requireUser])
-  .validator(z.object({ tenantId: id, days: z.number().int(), rows: z.number().int().min(0).max(HISTORY_MAX) }))
+  .validator(z.object({
+    tenantId: id,
+    kind: z.enum(Object.keys(ESCALATION_EXPORTS)),
+    format: z.enum(["csv", "json"]),
+    range: z.union([z.object({ days: z.number().int() }), z.object({ from: z.string().max(10), to: z.string().max(10) })]),
+  }))
   .handler(async ({ data, context }) => {
     const { entities, workspace } = await requireWorkspaceRole(context, data.tenantId, CAN.manageWorkspace);
-    await logActivity({ context, entities, tenantId: workspace.id, action: "workspace.escalation_history_export", target: { type: "workspace", id: workspace.id, name: workspace.name }, detail: { range: HISTORY_RANGES[data.days] ?? `${data.days} days`, rows: data.rows } });
-    return { ok: true };
+    const now = Date.now();
+    const rules = cleanRules(workspace.escalation_rules);
+    let span = null;
+    let events = [];
+    let tasks = new Map();
+    let truncated = false;
+    if (data.kind !== "settings") {
+      span = exportSpan(data.range, now);
+      if (span.error) throw new AccessError(span.error, 400);
+      const read = await readAll(entities.EscalationEvent, { tenant_id: workspace.id, created_date: { $gte: span.since, $lt: span.until } }, "-created_date", ESCALATION_EXPORT_MAX);
+      events = read.items.filter((e) => e.tenant_id === workspace.id && e.created_date >= span.since && e.created_date < span.until);
+      truncated = read.more;
+      tasks = await loadTasks(entities, workspace.id, events.map((e) => e.task_id));
+    }
+    const rows = exportRows(data.kind, { events, tasks, rules, span });
+    await logActivity({
+      context, entities, tenantId: workspace.id, action: "workspace.escalation_export", target: { type: "workspace", id: workspace.id, name: workspace.name },
+      detail: { what: ESCALATION_EXPORTS[data.kind].label, format: data.format.toUpperCase(), range: span?.label ?? "current", rows: rows.length },
+    });
+    return {
+      file: exportFile(data.kind, data.format, rows, { workspaceName: workspace.name, span, truncated, now }),
+      filename: exportFilename(`advarix-escalations-${data.kind}`, workspace.name, now, data.format),
+      type: data.format === "json" ? "application/json" : "text/csv;charset=utf-8",
+      rows: rows.length,
+      truncated,
+    };
   });
 
 export const getEscalationAnalytics = createServerFn({ method: "GET" })

@@ -1,15 +1,16 @@
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { Link, createFileRoute } from "@tanstack/react-router";
-import { AlertTriangle, ArrowLeft, Download, History, Inbox, Mail, Moon, Smartphone } from "lucide-react";
+import { AlertTriangle, ArrowLeft, History, Inbox, Mail, Moon, Smartphone } from "lucide-react";
 import { useMemo, useState } from "react";
+import { EscalationExport } from "@/components/studio/EscalationExport";
 import { EmptyState, ErrorState, Loading, PageHeader } from "@/components/studio/parts";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import { getEscalationHistory, logEscalationHistoryExport } from "@/lib/escalation-history-fns";
-import { HISTORY_MAX, HISTORY_RANGES, STATUS_LABEL, historyCsv } from "@/lib/escalation-history";
+import { getEscalationHistory } from "@/lib/escalation-history-fns";
+import { HISTORY_MAX, HISTORY_RANGES, STATUS_LABEL } from "@/lib/escalation-history";
 import { durationLabel } from "@/lib/notification-analytics";
 import { workspaceQuery } from "@/lib/studio-queries";
 import { cn } from "@/lib/utils";
@@ -40,7 +41,7 @@ function EscalationHistoryPage() {
         </ToggleGroup>
         <Button asChild variant="ghost" size="sm" className="ml-auto"><Link to="/w/$tenantId/escalation-analytics" params={{ tenantId }}>Analytics</Link></Button>
       </div>
-      {isPending ? <Loading /> : error ? <ErrorState error={error} onRetry={refetch} /> : <HistoryView tenantId={tenantId} days={Number(days)} data={data} workspaceName={ws.name} />}
+      {isPending ? <Loading /> : error ? <ErrorState error={error} onRetry={refetch} /> : <HistoryView tenantId={tenantId} days={Number(days)} data={data} />}
     </div>
   );
 }
@@ -55,26 +56,16 @@ function Tile({ label, value, sub }) {
   );
 }
 
-function HistoryView({ tenantId, days, data, workspaceName }) {
+function HistoryView({ tenantId, days, data }) {
   const [rule, setRule] = useState("all");
   const [show, setShow] = useState("all");
   const [limit, setLimit] = useState(PAGE);
   const rows = useMemo(() => data.rows.filter((r) => (rule === "all" || r.ruleId === rule) && shows(show, r)), [data.rows, rule, show]);
-  const log = useMutation({ mutationFn: (n) => logEscalationHistoryExport({ data: { tenantId, days, rows: n } }) });
   const s = data.summary;
 
   if (!data.rows.length) {
     return <EmptyState icon={History} title="No escalations in this range" description="When an escalation rule flags a task, it's recorded here with how it was delivered and what happened next." action={<Button asChild variant="outline"><Link to="/w/$tenantId/escalations" params={{ tenantId }}>Escalation rules</Link></Button>} />;
   }
-  const download = () => {
-    const blob = new Blob([historyCsv(rows)], { type: "text/csv;charset=utf-8" });
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(blob);
-    a.download = `${String(workspaceName || "workspace").replace(/[^\w-]+/g, "-").slice(0, 40)}-escalations-${new Date().toISOString().slice(0, 10)}.csv`;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-    log.mutate(rows.length);
-  };
 
   return (
     <div className="space-y-6">
@@ -138,7 +129,7 @@ function HistoryView({ tenantId, days, data, workspaceName }) {
             <SelectTrigger className="w-52" aria-label="Show"><SelectValue /></SelectTrigger>
             <SelectContent>{Object.entries(SHOW).map(([k, v]) => <SelectItem key={k} value={k}>{v}</SelectItem>)}</SelectContent>
           </Select>
-          <Button variant="outline" disabled={!rows.length} onClick={download}><Download className="mr-1 h-4 w-4" aria-hidden />Download CSV</Button>
+          <EscalationExport tenantId={tenantId} days={days} />
         </div>
         {!rows.length ? <p className="py-8 text-center text-sm text-muted-foreground">Nothing matches these filters.</p> : (
           <ul className="divide-y divide-border">

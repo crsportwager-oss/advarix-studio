@@ -14,9 +14,9 @@ const utc = (iso) => (iso ? new Date(iso).toISOString().replace("T", " ").slice(
 export const sinceFor = (days, now = Date.now()) => new Date(now - Number(days) * 864e5).toISOString();
 
 /** A file name like advarix-notifications-golden-touch-2027-01-12.csv. Only letters, digits and dashes. */
-export function exportFilename(prefix, workspaceName, now = Date.now()) {
+export function exportFilename(prefix, workspaceName, now = Date.now(), ext = "csv") {
   const slug = String(workspaceName ?? "").toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40) || "workspace";
-  return `${prefix}-${slug}-${new Date(now).toISOString().slice(0, 10)}.csv`;
+  return `${prefix}-${slug}-${new Date(now).toISOString().slice(0, 10)}.${ext === "json" ? "json" : "csv"}`;
 }
 
 // A byte-order mark so spreadsheet apps read names with accents correctly.

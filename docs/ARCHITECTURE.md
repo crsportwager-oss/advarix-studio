@@ -71,6 +71,8 @@ Each firing is recorded as an `EscalationEvent` (rule, task, project and due dat
 
 Escalation analytics (`src/lib/escalation-analytics.js`, `getEscalationAnalytics` in `src/lib/escalation-history-fns.js`) reads the chosen range and the one before it (up to 4,000 events) to compare the two, and reuses the notification analytics charts (`NotificationCharts.jsx`, whose daily bars now take any two series). The two kinds of rule keep fixed colours from the validated series palette.
 
+Escalation exports (`src/lib/escalation-export.js`, `exportEscalations` in `src/lib/escalation-history-fns.js`) are built on the server: four kinds of file (every escalation, daily summary, summary by rule, current rules) as CSV through `toCsv` (formulas defused, with a byte-order mark) or JSON. A custom range must end by today and start within the year that history is kept. Each export is recorded in the activity log.
+
 A video job follows the same flow, with the worker polling the provider and assembly running on a render worker.
 
 ## Security boundaries
