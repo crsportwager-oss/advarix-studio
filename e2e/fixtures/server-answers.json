@@ -243,6 +243,67 @@
    "owner@example.com"
   ]
  },
+ "getAdminOverview": {
+  "workspaces": {
+   "live": 12,
+   "newThisWeek": 3,
+   "deleting": 1,
+   "capped": false
+  },
+  "generations": {
+   "jobs": 148,
+   "succeeded": 131,
+   "partial": 6,
+   "failed": 11,
+   "images": 402,
+   "credits": 2010,
+   "failureRate": 0.074,
+   "capped": false
+  },
+  "sales": {
+   "purchases": 9,
+   "revenue": {
+    "usd": 31500
+   },
+   "capped": false
+  },
+  "support": {
+   "waiting": 2,
+   "answered": 1,
+   "oldestWaitHours": 30
+  },
+  "background": {
+   "status": "ok",
+   "detail": "Last run 6 min ago, every step finished. 96 runs in the last 24 hours.",
+   "lastAt": "2026-12-31T20:44:00.000Z",
+   "failed": [],
+   "runs24": 96
+  },
+  "breakers": 0,
+  "setup": {
+   "done": 7,
+   "total": 10,
+   "problems": 1
+  },
+  "attention": [
+   {
+    "level": "problem",
+    "text": "1 setup check has a problem.",
+    "to": "/admin/setup"
+   },
+   {
+    "level": "warning",
+    "text": "2 support requests are waiting; the oldest for 1 day.",
+    "to": "/admin/support"
+   },
+   {
+    "level": "info",
+    "text": "1 workspace is in the 7-day undo period before erasure.",
+    "to": null
+   }
+  ],
+  "checkedAt": "2026-12-31T20:50:00.000Z"
+ },
  "getBilling": {
   "packs": [
    {
