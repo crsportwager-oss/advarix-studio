@@ -1,4 +1,29 @@
 {
+ "answerSupportRequest": {
+  "request": {
+   "id": "sr3",
+   "category": "problem",
+   "subject": "Review link shows a blank page",
+   "status": "answered",
+   "messages": [
+    {
+     "from": "customer",
+     "body": "Our client says the review link opens a blank page on their iPad.",
+     "at": "2026-12-31T09:12:00.000Z"
+    }
+   ],
+   "workspace_name": "Golden Touch Cosmetics",
+   "created_date": "2026-12-31T09:12:00.000Z",
+   "last_message_at": "2026-12-31T09:12:00.000Z",
+   "closed_at": null,
+   "requester_email": "designer@example.com",
+   "requester_name": "Kofi Mensah"
+  },
+  "emailed": true
+ },
+ "closeMySupport": {
+  "ok": true
+ },
  "confirmCreditPurchase": {
   "purchase": {
    "id": "pu2",
@@ -1487,6 +1512,39 @@
   "unread": 0,
   "items": []
  },
+ "getMySupport": {
+  "requests": [
+   {
+    "id": "sr1",
+    "category": "billing",
+    "subject": "Credits missing after buying a pack",
+    "status": "answered",
+    "messages": [
+     {
+      "from": "customer",
+      "body": "I bought the 500-credit pack yesterday but my balance did not change.",
+      "at": "2026-12-30T10:00:00.000Z"
+     },
+     {
+      "from": "support",
+      "body": "Thanks. The payment was held by the bank; the credits are in your workspace now.",
+      "at": "2026-12-30T15:20:00.000Z"
+     }
+    ],
+    "workspace_name": "Golden Touch Cosmetics",
+    "created_date": "2026-12-30T10:00:00.000Z",
+    "last_message_at": "2026-12-30T15:20:00.000Z",
+    "closed_at": null
+   }
+  ],
+  "workspaces": [
+   {
+    "id": "ws_demo",
+    "name": "Golden Touch Cosmetics"
+   }
+  ],
+  "blocker": null
+ },
  "getMyWork": {
   "tasks": [],
   "mentions": [],
@@ -2854,6 +2912,34 @@
   ],
   "canCreate": true
  },
+ "listSupportRequests": {
+  "requests": [
+   {
+    "id": "sr3",
+    "category": "problem",
+    "subject": "Review link shows a blank page",
+    "status": "open",
+    "messages": [
+     {
+      "from": "customer",
+      "body": "Our client says the review link opens a blank page on their iPad.",
+      "at": "2026-12-31T09:12:00.000Z"
+     }
+    ],
+    "workspace_name": "Golden Touch Cosmetics",
+    "created_date": "2026-12-31T09:12:00.000Z",
+    "last_message_at": "2026-12-31T09:12:00.000Z",
+    "closed_at": null,
+    "requester_email": "designer@example.com",
+    "requester_name": "Kofi Mensah"
+   }
+  ],
+  "counts": {
+   "open": 1,
+   "answered": 1
+  },
+  "notifyTo": 1
+ },
  "markWorkSeen": {
   "ok": true
  },
@@ -2887,6 +2973,31 @@
    }
   }
  },
+ "replyToMySupport": {
+  "request": {
+   "id": "sr1",
+   "category": "billing",
+   "subject": "Credits missing after buying a pack",
+   "status": "answered",
+   "messages": [
+    {
+     "from": "customer",
+     "body": "I bought the 500-credit pack yesterday but my balance did not change.",
+     "at": "2026-12-30T10:00:00.000Z"
+    },
+    {
+     "from": "support",
+     "body": "Thanks. The payment was held by the bank; the credits are in your workspace now.",
+     "at": "2026-12-30T15:20:00.000Z"
+    }
+   ],
+   "workspace_name": "Golden Touch Cosmetics",
+   "created_date": "2026-12-30T10:00:00.000Z",
+   "last_message_at": "2026-12-30T15:20:00.000Z",
+   "closed_at": null
+  },
+  "emailed": 1
+ },
  "requestWorkspaceDeletion": {
   "dueAt": "2027-01-07T20:00:00.000Z",
   "emailed": 1,
@@ -2900,5 +3011,25 @@
  },
  "setBreaker": {
   "ok": true
+ },
+ "submitSupportRequest": {
+  "request": {
+   "id": "sr2",
+   "category": "billing",
+   "subject": "Credits missing after buying a pack",
+   "status": "open",
+   "messages": [
+    {
+     "from": "customer",
+     "body": "I bought the 500-credit pack yesterday but my balance did not change.",
+     "at": "2026-12-30T10:00:00.000Z"
+    }
+   ],
+   "workspace_name": "Golden Touch Cosmetics",
+   "created_date": "2026-12-30T10:00:00.000Z",
+   "last_message_at": "2026-12-30T15:20:00.000Z",
+   "closed_at": null
+  },
+  "emailed": 1
  }
 }
