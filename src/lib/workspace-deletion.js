@@ -1,6 +1,7 @@
 // Deleting a workspace (owner decisions, 2026-12-31): owners can undo for 7 days; then everything is
 // erased except billing records (credit purchases and subscriptions), which are kept without names or
 // emails. Unused credits are lost, and the delete screen says so first. Pure: no Base44 or ledger calls.
+import { oneLine } from "@/lib/notify";
 
 export const DELETION_GRACE_DAYS = 7;
 /** Statuses in which a workspace is out of use: nobody can open it and no emails or reminders go out. */
@@ -53,7 +54,7 @@ const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "
 export function deletionRequestedEmail({ workspaceName, dueAt, creditsLost = 0, appUrl = null }) {
   const when = new Date(dueAt).toUTCString().replace(/ \d\d:\d\d:\d\d GMT$/, "");
   const link = appUrl ? `${appUrl}/workspaces` : null;
-  const subject = `${workspaceName} will be deleted on ${when}`;
+  const subject = oneLine(`${workspaceName} will be deleted on ${when}`, 150);
   const lines = [
     `An owner asked to delete the workspace "${workspaceName}". It's locked now: nobody can open it, and no emails or reminders go out from it.`,
     `On ${when} its projects, assets, brand kits, comments, tasks and members will be erased for good. Billing records are kept, without names or emails.`,

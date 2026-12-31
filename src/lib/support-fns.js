@@ -6,6 +6,7 @@ import { requireUser } from "@/lib/auth-middleware";
 import { alertAddresses } from "@/lib/breakers";
 import { emailSender, readAppUrl, reason } from "@/lib/notify.server";
 import { requirePlatformAdmin } from "@/lib/payments.server";
+import { oneLine } from "@/lib/notify";
 import { SUPPORT_CATEGORIES, SUPPORT_LIMITS, canAddMessage, customerEmail, staffEmail, submitBlocker, withMessage } from "@/lib/support";
 import { AccessError, normalizeEmail, serviceEntities } from "@/lib/workspace.server";
 
@@ -61,7 +62,7 @@ export const submitSupportRequest = createServerFn({ method: "POST" })
   .middleware([requireUser])
   .validator(z.object({
     category: z.enum(Object.keys(SUPPORT_CATEGORIES)),
-    subject: z.string().trim().min(3, "Add a short summary.").max(SUPPORT_LIMITS.subject),
+    subject: z.string().max(SUPPORT_LIMITS.subject * 2).transform((v) => oneLine(v, SUPPORT_LIMITS.subject)).pipe(z.string().min(3, "Add a short summary.")),
     message: body,
     workspaceId: id.nullable().default(null),
   }))

@@ -1,4 +1,5 @@
 // Customer support (Section 43): rules and emails. Pure.
+import { oneLine } from "@/lib/notify";
 
 export const SUPPORT_CATEGORIES = {
   billing: "Billing and credits",
@@ -45,7 +46,7 @@ export function staffEmail(request, { body, followUp = false, appUrl = null }) {
   const who = `${request.requester_name ? `${request.requester_name} ` : ""}<${request.requester_email}>`;
   const where = request.workspace_name ? ` · workspace: ${request.workspace_name}` : "";
   const link = appUrl ? `${appUrl}/admin/support` : null;
-  const subject = `${followUp ? "Follow-up" : "New support request"}: ${request.subject}`.slice(0, 150);
+  const subject = oneLine(`${followUp ? "Follow-up" : "New support request"}: ${request.subject}`, 150);
   return {
     subject,
     text: `${followUp ? "Follow-up on" : "New request"} "${request.subject}"\nFrom: ${who}\n${category}${where}\n\n${body}\n\n${link ? `Answer it in the support inbox: ${link}` : "Answer it in the support inbox (account menu)."}`,
@@ -58,7 +59,7 @@ export function customerEmail(request, { body, closed = false, appUrl = null }) 
   const link = appUrl ? `${appUrl}/help` : null;
   const foot = closed ? "We've closed this request. Reply from the Help page if you need anything else." : "Reply from the Help page in Advarix Studio.";
   return {
-    subject: `Re: ${request.subject}`.slice(0, 150),
+    subject: oneLine(`Re: ${request.subject}`, 150),
     text: `${body}\n\n— Advarix support\n\n${foot}${link ? ` ${link}` : ""}`,
     html: `<p>${para(body)}</p><p>— Advarix support</p><p style="color:#666">${esc(foot)}${link ? ` <a href="${esc(link)}">Open Help</a>` : ""}</p>`,
   };
