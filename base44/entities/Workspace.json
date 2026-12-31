@@ -1,0 +1,51 @@
+{
+  "name": "Workspace",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string",
+      "description": "Workspace name"
+    },
+    "type": {
+      "type": "string",
+      "description": "Workspace type",
+      "enum": [
+        "individual",
+        "team",
+        "agency",
+        "enterprise",
+        "white_label"
+      ]
+    },
+    "parent_workspace_id": {
+      "type": "string",
+      "description": "Reseller workspace for white-label customers"
+    },
+    "region": {
+      "type": "string",
+      "description": "Data region code"
+    },
+    "status": {
+      "type": "string",
+      "description": "Status",
+      "enum": [
+        "active",
+        "suspended",
+        "closed"
+      ],
+      "default": "active"
+    },
+    "plan_id": {
+      "type": "string",
+      "description": "Current Plan id"
+    },
+    "onboarding": {
+      "type": "object",
+      "description": "Onboarding answers: goals, skill level, formats, budget tier, brand preferences (Section 5)"
+    }
+  },
+  "required": [
+    "name",
+    "type"
+  ]
+}

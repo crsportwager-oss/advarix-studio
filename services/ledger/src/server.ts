@@ -1,0 +1,112 @@
+/**
+ * HTTP interface for the cost gateway. Base44 backend functions call this service;
+ * browsers never do. Every request must carry an HMAC signature made with a shared
+ * secret (LEDGER_SHARED_SECRET), so only our own backend can move credits.
+ *
+ * Signature: hex HMAC-SHA256 of `${timestamp}.${method}.${path}.${body}`
+ * Headers:   x-advarix-timestamp (unix seconds), x-advarix-signature, x-correlation-id (optional)
+ */
+import { createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
+import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
+import { fileURLToPath } from 'node:url';
+import { createPool, type Db } from './db.js';
+import { AdvarixError, toAdvarixError } from './errors.js';
+import { CostGateway } from './gateway.js';
+
+const MAX_SKEW_SECONDS = 300;
+const MAX_BODY_BYTES = 64 * 1024;
+
+export function sign(secret: string, timestamp: string, method: string, path: string, body: string): string {
+  return createHmac('sha256', secret).update(`${timestamp}.${method}.${path}.${body}`).digest('hex');
+}
+
+export function verifySignature(secret: string, req: { method: string; path: string; body: string; timestamp?: string; signature?: string }, nowSeconds = Math.floor(Date.now() / 1000)): boolean {
+  if (!req.timestamp || !req.signature) return false;
+  const ts = Number(req.timestamp);
+  if (!Number.isFinite(ts) || Math.abs(nowSeconds - ts) > MAX_SKEW_SECONDS) return false;
+  const expected = Buffer.from(sign(secret, req.timestamp, req.method, req.path, req.body), 'hex');
+  const given = Buffer.from(req.signature, 'hex');
+  return expected.length === given.length && timingSafeEqual(expected, given);
+}
+
+async function readBody(req: IncomingMessage): Promise<string> {
+  const chunks: Buffer[] = [];
+  let size = 0;
+  for await (const chunk of req) {
+    size += (chunk as Buffer).length;
+    if (size > MAX_BODY_BYTES) throw new AdvarixError('VALIDATION_FAILED', 'Request body is too large.');
+    chunks.push(chunk as Buffer);
+  }
+  return Buffer.concat(chunks).toString('utf8');
+}
+
+function send(res: ServerResponse, status: number, body: unknown, correlationId: string): void {
+  res.writeHead(status, { 'content-type': 'application/json', 'x-correlation-id': correlationId });
+  res.end(JSON.stringify(body));
+}
+
+type Handler = (gw: CostGateway, params: Record<string, string>, body: any) => Promise<unknown>;
+
+const routes: Array<{ method: string; pattern: RegExp; keys: string[]; handler: Handler }> = [];
+function route(method: string, path: string, handler: Handler): void {
+  const keys: string[] = [];
+  const pattern = new RegExp('^' + path.replace(/:(\w+)/g, (_m, k: string) => { keys.push(k); return '([^/]+)'; }) + '$');
+  routes.push({ method, pattern, keys, handler });
+}
+
+route('GET', '/health', async () => ({ ok: true }));
+route('POST', '/v1/balance', async (gw, _p, b) => gw.getBalance(b.tenantId, b.actorId));
+route('POST', '/v1/jobs/estimate', async (gw, _p, b) => gw.estimate(b));
+route('POST', '/v1/jobs/:id/reserve', async (gw, p, b) => gw.reserve(p.id!, b.actorId));
+route('POST', '/v1/jobs/:id/queued', async (gw, p) => gw.markQueued(p.id!));
+route('POST', '/v1/jobs/:id/running', async (gw, p) => gw.markRunning(p.id!));
+route('POST', '/v1/jobs/:id/complete', async (gw, p, b) => gw.complete(p.id!, b));
+route('POST', '/v1/jobs/:id/partial', async (gw, p, b) => gw.completePartial(p.id!, b));
+route('POST', '/v1/jobs/:id/fail-technical', async (gw, p, b) => gw.failTechnical(p.id!, b));
+route('POST', '/v1/jobs/:id/fail-policy', async (gw, p, b) => gw.failPolicy(p.id!, b));
+route('POST', '/v1/jobs/:id/cancel', async (gw, p, b) => gw.cancel(p.id!, b));
+route('POST', '/v1/jobs/:id/restore', async (gw, p, b) => gw.restore(p.id!, b));
+route('POST', '/v1/jobs/:id/overrun', async (gw, p, b) => gw.approveOverrun(p.id!, b));
+route('POST', '/v1/payments/credit', async (gw, _p, b) => gw.creditFromPayment(b));
+
+export function createApp(db: Db, secret: string) {
+  if (!secret || secret.length < 32) throw new Error('LEDGER_SHARED_SECRET must be at least 32 characters');
+  const gw = new CostGateway(db);
+  return createServer(async (req, res) => {
+    const correlationId = (req.headers['x-correlation-id'] as string) || `req_${randomUUID()}`;
+    try {
+      const url = new URL(req.url ?? '/', 'http://localhost');
+      const method = req.method ?? 'GET';
+      const body = await readBody(req);
+      if (url.pathname !== '/health') {
+        const ok = verifySignature(secret, {
+          method, path: url.pathname, body,
+          timestamp: req.headers['x-advarix-timestamp'] as string | undefined,
+          signature: req.headers['x-advarix-signature'] as string | undefined,
+        });
+        if (!ok) throw new AdvarixError('UNAUTHENTICATED', 'Missing or invalid request signature.');
+      }
+      const match = routes.find((r) => r.method === method && r.pattern.test(url.pathname));
+      if (!match) throw new AdvarixError('NOT_FOUND', 'Route not found.');
+      const values = match.pattern.exec(url.pathname)!.slice(1);
+      const params = Object.fromEntries(match.keys.map((k, i) => [k, decodeURIComponent(values[i]!)]));
+      let parsed: unknown = {};
+      if (body) {
+        try { parsed = JSON.parse(body); } catch { throw new AdvarixError('VALIDATION_FAILED', 'Body must be valid JSON.'); }
+      }
+      const result = await match.handler(gw, params, parsed);
+      send(res, 200, { data: result }, correlationId);
+    } catch (err) {
+      const e = toAdvarixError(err);
+      if (e.code === 'INTERNAL_ERROR') console.error(JSON.stringify({ level: 'error', correlationId, message: String(err) }));
+      send(res, e.httpStatus, e.toBody(correlationId), correlationId);
+    }
+  });
+}
+
+if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
+  const port = Number(process.env.PORT ?? 8080);
+  createApp(createPool(), process.env.LEDGER_SHARED_SECRET ?? '').listen(port, () => {
+    console.log(JSON.stringify({ level: 'info', message: `ledger listening on ${port}` }));
+  });
+}

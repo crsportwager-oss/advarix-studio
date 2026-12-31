@@ -1,0 +1,60 @@
+{
+  "name": "ConsentRecord",
+  "type": "object",
+  "properties": {
+    "tenant_id": {
+      "type": "string",
+      "description": "Workspace this record belongs to. Every server query must filter by this."
+    },
+    "subject_name": {
+      "type": "string",
+      "description": "Person who consented"
+    },
+    "subject_contact": {
+      "type": "string",
+      "description": "Contact for the person"
+    },
+    "scope": {
+      "type": "string",
+      "description": "What was consented to",
+      "enum": [
+        "likeness",
+        "voice",
+        "both"
+      ]
+    },
+    "permitted_uses": {
+      "type": "array",
+      "description": "Permitted uses",
+      "items": {
+        "type": "string"
+      }
+    },
+    "evidence_asset_id": {
+      "type": "string",
+      "description": "Signed consent document"
+    },
+    "granted_at": {
+      "type": "string",
+      "description": "Granted at",
+      "format": "date-time"
+    },
+    "expires_at": {
+      "type": "string",
+      "description": "Expires at",
+      "format": "date-time"
+    },
+    "withdrawn_at": {
+      "type": "string",
+      "description": "Withdrawn at",
+      "format": "date-time"
+    }
+  },
+  "required": [
+    "tenant_id",
+    "subject_name",
+    "scope",
+    "evidence_asset_id",
+    "granted_at"
+  ]
+}

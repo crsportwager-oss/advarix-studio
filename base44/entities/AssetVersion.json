@@ -1,0 +1,35 @@
+{
+  "name": "AssetVersion",
+  "type": "object",
+  "properties": {
+    "tenant_id": {
+      "type": "string",
+      "description": "Workspace this record belongs to. Every server query must filter by this."
+    },
+    "asset_id": {
+      "type": "string",
+      "description": "Asset id"
+    },
+    "version": {
+      "type": "number",
+      "description": "Version number"
+    },
+    "parent_version_id": {
+      "type": "string",
+      "description": "Previous version"
+    },
+    "storage_key": {
+      "type": "string",
+      "description": "Object storage key"
+    },
+    "change_summary": {
+      "type": "string",
+      "description": "What changed"
+    }
+  },
+  "required": [
+    "tenant_id",
+    "asset_id",
+    "version"
+  ]
+}

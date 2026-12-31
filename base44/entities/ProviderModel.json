@@ -1,0 +1,61 @@
+{
+  "name": "ProviderModel",
+  "type": "object",
+  "properties": {
+    "provider": {
+      "type": "string",
+      "description": "Provider name"
+    },
+    "model_key": {
+      "type": "string",
+      "description": "Provider's model id"
+    },
+    "adapter_version": {
+      "type": "string",
+      "description": "Adapter version"
+    },
+    "capabilities": {
+      "type": "object",
+      "description": "Supported features (Section 9 capability registry)"
+    },
+    "limits": {
+      "type": "object",
+      "description": "Max duration, resolution, batch size, rate limits"
+    },
+    "status": {
+      "type": "string",
+      "description": "Status",
+      "enum": [
+        "evaluating",
+        "available",
+        "disabled"
+      ],
+      "default": "evaluating"
+    },
+    "terms_url": {
+      "type": "string",
+      "description": "Provider terms"
+    },
+    "terms_verified_at": {
+      "type": "string",
+      "description": "When terms were checked",
+      "format": "date-time"
+    },
+    "commercial_use_allowed": {
+      "type": "boolean",
+      "description": "Outputs may be used commercially"
+    },
+    "regions": {
+      "type": "array",
+      "description": "Regions where it may be used",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "required": [
+    "provider",
+    "model_key",
+    "status"
+  ]
+}

@@ -1,0 +1,64 @@
+{
+  "name": "Brand",
+  "type": "object",
+  "properties": {
+    "tenant_id": {
+      "type": "string",
+      "description": "Workspace this record belongs to. Every server query must filter by this."
+    },
+    "name": {
+      "type": "string",
+      "description": "Brand name"
+    },
+    "logo_asset_ids": {
+      "type": "array",
+      "description": "Logo Asset ids",
+      "items": {
+        "type": "string"
+      }
+    },
+    "colours": {
+      "type": "array",
+      "description": "Brand colours as hex codes",
+      "items": {
+        "type": "string"
+      }
+    },
+    "fonts": {
+      "type": "array",
+      "description": "Licensed font names",
+      "items": {
+        "type": "string"
+      }
+    },
+    "voice_rules": {
+      "type": "string",
+      "description": "Brand voice guidelines"
+    },
+    "banned_terms": {
+      "type": "array",
+      "description": "Words never to use",
+      "items": {
+        "type": "string"
+      }
+    },
+    "required_disclaimers": {
+      "type": "array",
+      "description": "Disclaimers that must appear",
+      "items": {
+        "type": "string"
+      }
+    },
+    "glossary": {
+      "type": "array",
+      "description": "Terms never to translate",
+      "items": {
+        "type": "object"
+      }
+    }
+  },
+  "required": [
+    "tenant_id",
+    "name"
+  ]
+}

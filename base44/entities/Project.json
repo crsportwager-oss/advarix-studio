@@ -1,0 +1,62 @@
+{
+  "name": "Project",
+  "type": "object",
+  "properties": {
+    "tenant_id": {
+      "type": "string",
+      "description": "Workspace this record belongs to. Every server query must filter by this."
+    },
+    "name": {
+      "type": "string",
+      "description": "Project name"
+    },
+    "brand_id": {
+      "type": "string",
+      "description": "Brand id"
+    },
+    "mode": {
+      "type": "string",
+      "description": "Operating mode",
+      "enum": [
+        "autopilot",
+        "professional"
+      ],
+      "default": "autopilot"
+    },
+    "tier": {
+      "type": "string",
+      "description": "Budget tier",
+      "enum": [
+        "economy",
+        "professional",
+        "cinematic"
+      ],
+      "default": "economy"
+    },
+    "status": {
+      "type": "string",
+      "description": "Status",
+      "enum": [
+        "draft",
+        "in_production",
+        "review",
+        "delivered",
+        "archived"
+      ],
+      "default": "draft"
+    },
+    "max_approved_spend": {
+      "type": "number",
+      "description": "Maximum approved spend in credits (enforced by the ledger service)"
+    },
+    "currency": {
+      "type": "string",
+      "description": "Display currency (ISO 4217)",
+      "default": "USD"
+    }
+  },
+  "required": [
+    "tenant_id",
+    "name"
+  ]
+}

@@ -1,0 +1,743 @@
+/**
+ * Hard cost gateway and credit ledger.
+ * Sections 11 (cost gateway), 13 (budgets), 14 (ledger), 15 (price snapshots), 34 (reconciliation), 36 (circuit breakers).
+ *
+ * Rules this module guarantees:
+ * - Every billable job passes reserve() before it can run.
+ * - Reservations are atomic under concurrency (row locks inside one transaction).
+ * - Every ledger write has a unique idempotency key, so retries never double charge.
+ * - The ledger is append-only (also enforced by a database trigger).
+ * - Lock order is always: job → credit account → budget usage rows (by id), to avoid deadlocks.
+ */
+import { randomUUID } from 'node:crypto';
+import { AdvarixError } from './errors.js';
+import { withTx, type Db, type Tx } from './db.js';
+import { roleAllows, type Action, type Role } from './permissions.js';
+import { assertTransition, type JobState } from './stateMachine.js';
+
+export type Channel = 'ui' | 'api' | 'agent' | 'workflow';
+export type LedgerType = 'grant' | 'purchase' | 'reserve' | 'consume' | 'release' | 'expire' | 'restore' | 'refund' | 'adjust';
+
+export interface Job {
+  id: string;
+  tenant_id: string;
+  project_id: string;
+  user_id: string;
+  team_id: string | null;
+  channel: Channel;
+  provider_model_id: string;
+  idempotency_key: string;
+  state: JobState;
+  unit: string;
+  units_worst_case: number;
+  units_expected: number;
+  approved_credits_per_unit: number;
+  estimated_credits: number;
+  worst_case_credits: number;
+  reserved_credits: number;
+  consumed_credits: number;
+  restored_credits: number;
+  overrun_approved_credits: number;
+  attempt: number;
+  correlation_id: string;
+  error_code: string | null;
+}
+
+export interface Balance {
+  tenant_id: string;
+  available: number;
+  reserved: number;
+}
+
+export interface EstimateInput {
+  tenantId: string;
+  projectId: string;
+  userId: string;
+  teamId?: string;
+  channel?: Channel;
+  providerModelId: string;
+  unitsWorstCase: number;
+  unitsExpected: number;
+  idempotencyKey: string;
+  correlationId?: string;
+  /** Seconds after reservation before the job counts as stuck (Section 34). */
+  deadlineSeconds?: number;
+}
+
+const NUMERIC_JOB_FIELDS = [
+  'units_worst_case', 'units_expected', 'approved_credits_per_unit', 'estimated_credits', 'worst_case_credits',
+  'reserved_credits', 'consumed_credits', 'restored_credits', 'overrun_approved_credits', 'attempt',
+] as const;
+
+function toJob(row: Record<string, unknown>): Job {
+  const job = { ...row } as Record<string, unknown>;
+  for (const f of NUMERIC_JOB_FIELDS) job[f] = Number(job[f]);
+  return job as unknown as Job;
+}
+
+function assertPositiveInt(name: string, value: number): void {
+  if (!Number.isSafeInteger(value) || value <= 0) {
+    throw new AdvarixError('VALIDATION_FAILED', `${name} must be a whole number greater than zero.`, { details: { field: name } });
+  }
+}
+
+function assertNonNegativeInt(name: string, value: number): void {
+  if (!Number.isSafeInteger(value) || value < 0) {
+    throw new AdvarixError('VALIDATION_FAILED', `${name} must be a whole number of zero or more.`, { details: { field: name } });
+  }
+}
+
+function periodStart(period: 'daily' | 'monthly' | 'lifetime', now: Date): string {
+  if (period === 'lifetime') return '1970-01-01';
+  const y = now.getUTCFullYear();
+  const m = String(now.getUTCMonth() + 1).padStart(2, '0');
+  if (period === 'monthly') return `${y}-${m}-01`;
+  const d = String(now.getUTCDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+export class CostGateway {
+  constructor(private readonly db: Db, private readonly clock: () => Date = () => new Date()) {}
+
+  // ───────────────────────── permissions and audit ─────────────────────────
+
+  private async requireRole(q: Tx | Db, tenantId: string, userId: string, action: Action): Promise<Role> {
+    const r = await q.query(
+      `SELECT role FROM memberships WHERE tenant_id = $1 AND user_id = $2 AND status = 'active'`,
+      [tenantId, userId],
+    );
+    const role = r.rows[0]?.role as Role | undefined;
+    if (!role) {
+      throw new AdvarixError('FORBIDDEN', 'You do not have access to this workspace.', { details: { action } });
+    }
+    if (!roleAllows(role, action)) {
+      throw new AdvarixError('FORBIDDEN', `Your role (${role}) is not allowed to do this.`, { details: { action, role } });
+    }
+    return role;
+  }
+
+  private async audit(
+    q: Tx | Db,
+    e: { tenantId: string | null; actorId: string; actorType?: string; action: string; targetType: string; targetId: string; outcome: 'allowed' | 'denied' | 'done'; detail?: Record<string, unknown>; correlationId: string },
+  ): Promise<void> {
+    await q.query(
+      `INSERT INTO audit_events (tenant_id, actor_id, actor_type, action, target_type, target_id, outcome, detail, correlation_id)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
+      [e.tenantId, e.actorId, e.actorType ?? 'user', e.action, e.targetType, e.targetId, e.outcome, JSON.stringify(e.detail ?? {}), e.correlationId],
+    );
+  }
+
+  /** Run a transaction; if it is denied, record the denial in the audit log after rolling back. */
+  private async guarded<T>(
+    ctx: { tenantId: string | null; actorId: string; action: string; targetType: string; targetId: string; correlationId: string },
+    fn: (tx: Tx) => Promise<T>,
+  ): Promise<T> {
+    try {
+      return await withTx(this.db, fn);
+    } catch (err) {
+      if (err instanceof AdvarixError) {
+        await this.audit(this.db, { ...ctx, outcome: 'denied', detail: { code: err.code, message: err.message } }).catch(() => undefined);
+      }
+      throw err;
+    }
+  }
+
+  // ───────────────────────── ledger primitives ─────────────────────────
+
+  private async lockAccount(tx: Tx, tenantId: string): Promise<Balance> {
+    const r = await tx.query('SELECT tenant_id, available, reserved FROM credit_accounts WHERE tenant_id = $1 FOR UPDATE', [tenantId]);
+    if (!r.rowCount) throw new AdvarixError('NOT_FOUND', 'This workspace has no credit account.');
+    return { tenant_id: tenantId, available: Number(r.rows[0].available), reserved: Number(r.rows[0].reserved) };
+  }
+
+  private async lockJob(tx: Tx, jobId: string): Promise<Job> {
+    const r = await tx.query('SELECT * FROM jobs WHERE id = $1 FOR UPDATE', [jobId]);
+    if (!r.rowCount) throw new AdvarixError('NOT_FOUND', 'Job not found.');
+    return toJob(r.rows[0]);
+  }
+
+  /**
+   * Append one ledger entry and move credits between the available and reserved buckets.
+   * The account row must already be locked by the caller.
+   */
+  private async post(
+    tx: Tx,
+    p: { tenantId: string; type: LedgerType; amount: number; key: string; reason: string; actorId: string; correlationId: string; jobId?: string; paymentEventId?: string; direction?: 1 | -1 },
+  ): Promise<Balance> {
+    assertNonNegativeInt('amount', p.amount);
+    const acct = await this.lockAccount(tx, p.tenantId);
+    let { available, reserved } = acct;
+    const a = p.amount;
+    switch (p.type) {
+      case 'grant':
+      case 'purchase':
+      case 'restore':
+        available += a;
+        break;
+      case 'reserve':
+        available -= a;
+        reserved += a;
+        break;
+      case 'consume':
+        reserved -= a;
+        break;
+      case 'release':
+        reserved -= a;
+        available += a;
+        break;
+      case 'refund':
+      case 'expire':
+        available -= a;
+        break;
+      case 'adjust':
+        available += (p.direction ?? 1) * a;
+        break;
+    }
+    if (available < 0) {
+      throw new AdvarixError('INSUFFICIENT_CREDITS', 'Not enough credits.', { details: { available: acct.available, needed: a } });
+    }
+    if (reserved < 0) throw new AdvarixError('INTERNAL_ERROR', 'Reserved credits would go below zero.');
+    const reason = p.type === 'adjust' ? `${(p.direction ?? 1) > 0 ? 'credit' : 'debit'}:${p.reason}` : p.reason;
+    await tx.query(
+      `INSERT INTO ledger_entries (tenant_id, type, amount, available_after, reserved_after, job_id, payment_event_id, reason_code, idempotency_key, actor_id, correlation_id)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
+      [p.tenantId, p.type, a, available, reserved, p.jobId ?? null, p.paymentEventId ?? null, reason, p.key, p.actorId, p.correlationId],
+    );
+    await tx.query(
+      'UPDATE credit_accounts SET available = $2, reserved = $3, version = version + 1, updated_at = now() WHERE tenant_id = $1',
+      [p.tenantId, available, reserved],
+    );
+    return { tenant_id: p.tenantId, available, reserved };
+  }
+
+  private async ledgerKeyExists(q: Tx | Db, key: string): Promise<boolean> {
+    const r = await q.query('SELECT 1 FROM ledger_entries WHERE idempotency_key = $1', [key]);
+    return (r.rowCount ?? 0) > 0;
+  }
+
+  private async setState(tx: Tx, job: Job, to: JobState, actorId: string, reason: string, extra: Record<string, unknown> = {}): Promise<Job> {
+    assertTransition(job.state, to);
+    const sets = ['state = $2', 'updated_at = now()'];
+    const vals: unknown[] = [job.id, to];
+    for (const [k, v] of Object.entries(extra)) {
+      vals.push(v);
+      sets.push(`${k} = $${vals.length}`);
+    }
+    const r = await tx.query(`UPDATE jobs SET ${sets.join(', ')} WHERE id = $1 RETURNING *`, vals);
+    await tx.query(
+      `INSERT INTO job_transitions (job_id, from_state, to_state, actor_id, reason, correlation_id) VALUES ($1,$2,$3,$4,$5,$6)`,
+      [job.id, job.state, to, actorId, reason, job.correlation_id],
+    );
+    return toJob(r.rows[0]);
+  }
+
+  // ───────────────────────── budgets ─────────────────────────
+
+  /** Lock and check every budget that applies to this job; throws BUDGET_LIMIT_REACHED if any would be exceeded. */
+  private async holdBudgets(tx: Tx, job: Job, amount: number): Promise<void> {
+    const limits = await tx.query(
+      `SELECT id, scope, scope_id, period, limit_credits FROM budget_limits
+        WHERE tenant_id = $1 AND active
+          AND ((scope = 'tenant' AND scope_id = $1)
+            OR (scope = 'project' AND scope_id = $2)
+            OR (scope = 'user' AND scope_id = $3)
+            OR (scope = 'team' AND scope_id = $4))
+        ORDER BY id`,
+      [job.tenant_id, job.project_id, job.user_id, job.team_id ?? ''],
+    );
+    const now = this.clock();
+    // An overrun on a later day must count against the same period as the job's original hold.
+    const existing = await tx.query('SELECT limit_id, period_start FROM job_budget_holds WHERE job_id = $1', [job.id]);
+    const heldPeriod = new Map<string, string>(
+      existing.rows.map((h) => [String(h.limit_id), String(h.period_start)]),
+    );
+    for (const lim of limits.rows) {
+      const start = heldPeriod.get(String(lim.id)) ?? periodStart(lim.period, now);
+      await tx.query('INSERT INTO budget_usage (limit_id, period_start) VALUES ($1,$2) ON CONFLICT DO NOTHING', [lim.id, start]);
+      const u = await tx.query(
+        'SELECT spent_credits, reserved_credits FROM budget_usage WHERE limit_id = $1 AND period_start = $2 FOR UPDATE',
+        [lim.id, start],
+      );
+      const used = Number(u.rows[0].spent_credits) + Number(u.rows[0].reserved_credits);
+      const limit = Number(lim.limit_credits);
+      if (used + amount > limit) {
+        throw new AdvarixError(
+          'BUDGET_LIMIT_REACHED',
+          `This would go over the ${lim.period} ${lim.scope} limit of ${limit} credits (${limit - used} left).`,
+          { details: { scope: lim.scope, scope_id: lim.scope_id, period: lim.period, limit, used, needed: amount } },
+        );
+      }
+      await tx.query(
+        'UPDATE budget_usage SET reserved_credits = reserved_credits + $3 WHERE limit_id = $1 AND period_start = $2',
+        [lim.id, start, amount],
+      );
+      await tx.query(
+        'INSERT INTO job_budget_holds (job_id, limit_id, period_start) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING',
+        [job.id, lim.id, start],
+      );
+    }
+  }
+
+  /** Move a job's budget holds: consumed credits become spent, released credits are freed, restored credits come back. */
+  private async settleBudgets(tx: Tx, jobId: string, change: { consume?: number; release?: number; restore?: number }): Promise<void> {
+    const consume = change.consume ?? 0;
+    const release = change.release ?? 0;
+    const restore = change.restore ?? 0;
+    await tx.query(
+      `UPDATE budget_usage u
+          SET reserved_credits = u.reserved_credits - $2 - $3,
+              spent_credits = u.spent_credits + $2 - $4
+         FROM job_budget_holds h
+        WHERE h.job_id = $1 AND u.limit_id = h.limit_id AND u.period_start = h.period_start`,
+      [jobId, consume, release, restore],
+    );
+  }
+
+  // ───────────────────────── circuit breakers ─────────────────────────
+
+  private async assertBreakersClosed(q: Tx | Db, job: Job): Promise<void> {
+    const r = await q.query(
+      `SELECT scope, scope_id, tripped_reason FROM circuit_breakers
+        WHERE state = 'open' AND ((scope = 'platform' AND scope_id = 'all')
+           OR (scope = 'provider_model' AND scope_id = $1)
+           OR (scope = 'tenant' AND scope_id = $2))
+        LIMIT 1`,
+      [job.provider_model_id, job.tenant_id],
+    );
+    if (r.rowCount) {
+      const b = r.rows[0];
+      throw new AdvarixError('CIRCUIT_OPEN', 'This service is paused for safety right now. You were not charged. Please try again later.', {
+        details: { scope: b.scope, scope_id: b.scope_id, reason: b.tripped_reason },
+      });
+    }
+  }
+
+  async setBreaker(p: { scope: 'platform' | 'provider_model' | 'tenant' | 'workflow'; scopeId: string; state: 'closed' | 'open' | 'half_open'; reason: string; actorId: string }): Promise<void> {
+    const correlationId = randomUUID();
+    await withTx(this.db, async (tx) => {
+      await tx.query(
+        `INSERT INTO circuit_breakers (scope, scope_id, state, tripped_reason, changed_by) VALUES ($1,$2,$3,$4,$5)
+         ON CONFLICT (scope, scope_id) DO UPDATE SET state = EXCLUDED.state, tripped_reason = EXCLUDED.tripped_reason,
+           changed_by = EXCLUDED.changed_by, changed_at = now()`,
+        [p.scope, p.scopeId, p.state, p.reason, p.actorId],
+      );
+      await this.audit(tx, {
+        tenantId: p.scope === 'tenant' ? p.scopeId : null, actorId: p.actorId, actorType: 'admin', action: `breaker.${p.state}`,
+        targetType: 'circuit_breaker', targetId: `${p.scope}:${p.scopeId}`, outcome: 'done', detail: { reason: p.reason }, correlationId,
+      });
+    });
+  }
+
+  // ───────────────────────── public API ─────────────────────────
+
+  async getBalance(tenantId: string, actorId: string): Promise<Balance> {
+    try {
+      await this.requireRole(this.db, tenantId, actorId, 'credits.view');
+    } catch (err) {
+      if (err instanceof AdvarixError) {
+        await this.audit(this.db, {
+          tenantId, actorId, action: 'credits.view', targetType: 'credit_account', targetId: tenantId, outcome: 'denied',
+          detail: { code: err.code }, correlationId: randomUUID(),
+        }).catch(() => undefined);
+      }
+      throw err;
+    }
+    const r = await this.db.query('SELECT tenant_id, available, reserved FROM credit_accounts WHERE tenant_id = $1', [tenantId]);
+    if (!r.rowCount) throw new AdvarixError('NOT_FOUND', 'This workspace has no credit account.');
+    return { tenant_id: tenantId, available: Number(r.rows[0].available), reserved: Number(r.rows[0].reserved) };
+  }
+
+  async getJob(jobId: string): Promise<Job> {
+    const r = await this.db.query('SELECT * FROM jobs WHERE id = $1', [jobId]);
+    if (!r.rowCount) throw new AdvarixError('NOT_FOUND', 'Job not found.');
+    return toJob(r.rows[0]);
+  }
+
+  /** Grant credits (admin or system). Idempotent on key. */
+  async grant(p: { tenantId: string; credits: number; reason: string; key: string; actorId: string }): Promise<Balance> {
+    assertPositiveInt('credits', p.credits);
+    return withTx(this.db, async (tx) => {
+      if (await this.ledgerKeyExists(tx, p.key)) return this.lockAccount(tx, p.tenantId);
+      return this.post(tx, { tenantId: p.tenantId, type: 'grant', amount: p.credits, key: p.key, reason: p.reason, actorId: p.actorId, correlationId: randomUUID() });
+    });
+  }
+
+  /**
+   * Add purchased credits from a verified payment webhook. A repeated event is ignored (C8).
+   * The caller must verify the webhook signature before calling this.
+   */
+  async creditFromPayment(p: { provider: string; eventId: string; type: string; tenantId: string; credits: number; payloadHash: string }): Promise<{ duplicate: boolean; balance: Balance }> {
+    assertPositiveInt('credits', p.credits);
+    return withTx(this.db, async (tx) => {
+      const ins = await tx.query(
+        `INSERT INTO payment_events (provider, event_id, type, tenant_id, payload_hash) VALUES ($1,$2,$3,$4,$5)
+         ON CONFLICT DO NOTHING RETURNING event_id`,
+        [p.provider, p.eventId, p.type, p.tenantId, p.payloadHash],
+      );
+      if (!ins.rowCount) return { duplicate: true, balance: await this.lockAccount(tx, p.tenantId) };
+      const balance = await this.post(tx, {
+        tenantId: p.tenantId, type: 'purchase', amount: p.credits, key: `payment:${p.provider}:${p.eventId}`,
+        reason: p.type, actorId: 'system:payments', correlationId: randomUUID(), paymentEventId: p.eventId,
+      });
+      return { duplicate: false, balance };
+    });
+  }
+
+  /** Step 1: create a cost estimate. Nothing is charged. Idempotent on (tenant, idempotency key). */
+  async estimate(input: EstimateInput): Promise<Job> {
+    assertPositiveInt('unitsWorstCase', input.unitsWorstCase);
+    assertPositiveInt('unitsExpected', input.unitsExpected);
+    if (input.unitsExpected > input.unitsWorstCase) {
+      throw new AdvarixError('VALIDATION_FAILED', 'The expected amount cannot be more than the worst case.');
+    }
+    if (!input.idempotencyKey) throw new AdvarixError('VALIDATION_FAILED', 'An idempotency key is required.');
+    const correlationId = input.correlationId ?? randomUUID();
+    return this.guarded(
+      { tenantId: input.tenantId, actorId: input.userId, action: 'job.estimate', targetType: 'job', targetId: input.idempotencyKey, correlationId },
+      async (tx) => {
+        await this.requireRole(tx, input.tenantId, input.userId, 'job.estimate');
+        const existing = await tx.query('SELECT * FROM jobs WHERE tenant_id = $1 AND idempotency_key = $2', [input.tenantId, input.idempotencyKey]);
+        if (existing.rowCount) {
+          const job = toJob(existing.rows[0]);
+          if (job.provider_model_id !== input.providerModelId || job.units_worst_case !== input.unitsWorstCase || job.project_id !== input.projectId) {
+            throw new AdvarixError('IDEMPOTENCY_CONFLICT', 'This idempotency key was already used for a different request.');
+          }
+          return job;
+        }
+        // Restrict uncertain charges: no configured price means no estimate.
+        const price = await tx.query(
+          `SELECT unit, credits_per_unit FROM cost_config WHERE provider_model_id = $1 AND effective_from <= $2
+            ORDER BY effective_from DESC, id DESC LIMIT 1`,
+          [input.providerModelId, this.clock()],
+        );
+        if (!price.rowCount) {
+          throw new AdvarixError('PROVIDER_UNAVAILABLE', 'This model has no confirmed price yet, so it cannot be used.', {
+            details: { provider_model_id: input.providerModelId },
+          });
+        }
+        const perUnit = Number(price.rows[0].credits_per_unit);
+        const id = `job_${randomUUID()}`;
+        const deadline = new Date(this.clock().getTime() + (input.deadlineSeconds ?? 3600) * 1000);
+        const r = await tx.query(
+          `INSERT INTO jobs (id, tenant_id, project_id, user_id, team_id, channel, provider_model_id, idempotency_key, state, unit,
+             units_worst_case, units_expected, approved_credits_per_unit, estimated_credits, worst_case_credits, deadline_at, correlation_id)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,'estimated',$9,$10,$11,$12,$13,$14,$15,$16)
+           ON CONFLICT (tenant_id, idempotency_key) DO NOTHING
+           RETURNING *`,
+          [id, input.tenantId, input.projectId, input.userId, input.teamId ?? null, input.channel ?? 'ui', input.providerModelId,
+            input.idempotencyKey, price.rows[0].unit, input.unitsWorstCase, input.unitsExpected, perUnit,
+            perUnit * input.unitsExpected, perUnit * input.unitsWorstCase, deadline, correlationId],
+        );
+        if (!r.rowCount) {
+          // A concurrent request with the same key won the race; return its job.
+          const again = await tx.query('SELECT * FROM jobs WHERE tenant_id = $1 AND idempotency_key = $2', [input.tenantId, input.idempotencyKey]);
+          return toJob(again.rows[0]);
+        }
+        await tx.query(
+          `INSERT INTO job_transitions (job_id, from_state, to_state, actor_id, reason, correlation_id) VALUES ($1,NULL,'estimated',$2,'estimate',$3)`,
+          [id, input.userId, correlationId],
+        );
+        return toJob(r.rows[0]);
+      },
+    );
+  }
+
+  /**
+   * Step 2: authorize and reserve the worst-case cost (Section 11).
+   * Checks role, circuit breakers, balance and every budget, then reserves atomically.
+   * Calling it again for an already-reserved job returns the job without charging again.
+   */
+  async reserve(jobId: string, actorId: string): Promise<Job> {
+    const pre = await this.getJob(jobId);
+    return this.guarded(
+      { tenantId: pre.tenant_id, actorId, action: 'job.reserve', targetType: 'job', targetId: jobId, correlationId: pre.correlation_id },
+      async (tx) => {
+        const job = await this.lockJob(tx, jobId);
+        await this.requireRole(tx, job.tenant_id, actorId, 'job.reserve');
+        if (job.state !== 'estimated') {
+          if (job.reserved_credits > 0 || job.state !== 'cancelled') return job; // idempotent repeat
+          assertTransition(job.state, 'reserved');
+        }
+        await this.assertBreakersClosed(tx, job);
+        const acct = await this.lockAccount(tx, job.tenant_id);
+        if (acct.available < job.worst_case_credits) {
+          throw new AdvarixError(
+            'INSUFFICIENT_CREDITS',
+            `This job needs up to ${job.worst_case_credits} credits. Your balance is ${acct.available}.`,
+            { details: { needed: job.worst_case_credits, available: acct.available } },
+          );
+        }
+        await this.holdBudgets(tx, job, job.worst_case_credits);
+        await this.post(tx, {
+          tenantId: job.tenant_id, type: 'reserve', amount: job.worst_case_credits, key: `reserve:${job.id}`,
+          reason: 'job_reserve', actorId, correlationId: job.correlation_id, jobId: job.id,
+        });
+        const updated = await this.setState(tx, job, 'reserved', actorId, 'authorized', { reserved_credits: job.worst_case_credits });
+        await this.audit(tx, {
+          tenantId: job.tenant_id, actorId, action: 'job.reserve', targetType: 'job', targetId: job.id, outcome: 'allowed',
+          detail: { credits: job.worst_case_credits, channel: job.channel }, correlationId: job.correlation_id,
+        });
+        return updated;
+      },
+    );
+  }
+
+  async markQueued(jobId: string, actorId = 'system:queue'): Promise<Job> {
+    return withTx(this.db, async (tx) => {
+      const job = await this.lockJob(tx, jobId);
+      if (job.state === 'queued') return job;
+      return this.setState(tx, job, 'queued', actorId, 'queued');
+    });
+  }
+
+  async markRunning(jobId: string, actorId = 'system:worker'): Promise<Job> {
+    return withTx(this.db, async (tx) => {
+      const job = await this.lockJob(tx, jobId);
+      if (job.state === 'running') return job; // a resumed worker picking the job up again (C15)
+      return this.setState(tx, job, 'running', actorId, 'worker_started', { attempt: job.attempt + 1 });
+    });
+  }
+
+  /** Record a provider callback once. Returns false if this callback was already processed (C7). */
+  private async firstCallback(tx: Tx, job: Job, providerEventId?: string): Promise<boolean> {
+    if (!providerEventId) return true;
+    const r = await tx.query(
+      `INSERT INTO provider_callbacks (provider_model_id, provider_event_id, job_id) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING RETURNING job_id`,
+      [job.provider_model_id, providerEventId, job.id],
+    );
+    return (r.rowCount ?? 0) > 0;
+  }
+
+  /**
+   * Settle a finished job: charge what was used at the approved price, release the rest.
+   * If the cost would exceed what is reserved, nothing is charged and an overrun approval is required (C4).
+   */
+  async complete(jobId: string, p: { unitsUsed: number; providerEventId?: string; actorId?: string }): Promise<Job> {
+    assertPositiveInt('unitsUsed', p.unitsUsed);
+    const actorId = p.actorId ?? 'system:worker';
+    return withTx(this.db, async (tx) => {
+      const job = await this.lockJob(tx, jobId);
+      if (!(await this.firstCallback(tx, job, p.providerEventId))) return job;
+      if (job.state === 'succeeded') return job;
+      assertTransition(job.state, 'succeeded');
+      const charge = p.unitsUsed * job.approved_credits_per_unit;
+      if (charge > job.reserved_credits) {
+        throw new AdvarixError(
+          'OVERRUN_APPROVAL_REQUIRED',
+          `This job used ${charge} credits but only ${job.reserved_credits} were approved. Nothing extra was charged; an approval is needed.`,
+          { details: { needed: charge, reserved: job.reserved_credits, extra: charge - job.reserved_credits } },
+        );
+      }
+      return this.settle(tx, job, 'succeeded', charge, actorId, 'completed');
+    });
+  }
+
+  /** Some outputs succeeded and some failed: charge only for the successful part (Section 16 batches). */
+  async completePartial(jobId: string, p: { unitsSucceeded: number; providerEventId?: string; actorId?: string }): Promise<Job> {
+    assertNonNegativeInt('unitsSucceeded', p.unitsSucceeded);
+    const actorId = p.actorId ?? 'system:worker';
+    return withTx(this.db, async (tx) => {
+      const job = await this.lockJob(tx, jobId);
+      if (!(await this.firstCallback(tx, job, p.providerEventId))) return job;
+      if (job.state === 'partially_succeeded') return job;
+      assertTransition(job.state, 'partially_succeeded');
+      const charge = Math.min(p.unitsSucceeded * job.approved_credits_per_unit, job.reserved_credits);
+      return this.settle(tx, job, 'partially_succeeded', charge, actorId, 'partial_success');
+    });
+  }
+
+  /** Technical failure (timeout, provider error, corrupt output, our bug): nothing is charged (C5, C6). */
+  async failTechnical(jobId: string, p: { errorCode: string; detail?: string; actorId?: string }): Promise<Job> {
+    const actorId = p.actorId ?? 'system:worker';
+    return withTx(this.db, async (tx) => {
+      const job = await this.lockJob(tx, jobId);
+      if (job.state === 'failed_technical') return job;
+      assertTransition(job.state, 'failed_technical');
+      return this.settle(tx, job, 'failed_technical', 0, actorId, 'technical_failure', { error_code: p.errorCode, error_detail: p.detail ?? null });
+    });
+  }
+
+  /** Moderation or provider policy refusal. Default plan rule: nothing is charged. */
+  async failPolicy(jobId: string, p: { errorCode: string; detail?: string; actorId?: string }): Promise<Job> {
+    const actorId = p.actorId ?? 'system:moderation';
+    return withTx(this.db, async (tx) => {
+      const job = await this.lockJob(tx, jobId);
+      if (job.state === 'failed_policy') return job;
+      assertTransition(job.state, 'failed_policy');
+      return this.settle(tx, job, 'failed_policy', 0, actorId, 'policy_failure', { error_code: p.errorCode, error_detail: p.detail ?? null });
+    });
+  }
+
+  /**
+   * Cancel a job. Before it runs: everything is released (C10).
+   * While running: only what the provider already charged is kept, the rest is released (C11).
+   */
+  async cancel(jobId: string, p: { actorId: string; providerChargedUnits?: number }): Promise<Job> {
+    const pre = await this.getJob(jobId);
+    return this.guarded(
+      { tenantId: pre.tenant_id, actorId: p.actorId, action: 'job.cancel', targetType: 'job', targetId: jobId, correlationId: pre.correlation_id },
+      async (tx) => {
+        const job = await this.lockJob(tx, jobId);
+        if (!p.actorId.startsWith('system:')) await this.requireRole(tx, job.tenant_id, p.actorId, 'job.cancel');
+        if (job.state === 'cancelled') return job;
+        assertTransition(job.state, 'cancelled');
+        const units = job.state === 'running' ? p.providerChargedUnits ?? 0 : 0;
+        assertNonNegativeInt('providerChargedUnits', units);
+        const charge = Math.min(units * job.approved_credits_per_unit, job.reserved_credits);
+        return this.settle(tx, job, 'cancelled', charge, p.actorId, 'cancelled_by_user');
+      },
+    );
+  }
+
+  /** Consume `charge`, release the rest of the reservation, update budgets and state, all in the caller's transaction. */
+  private async settle(tx: Tx, job: Job, to: JobState, charge: number, actorId: string, reason: string, extra: Record<string, unknown> = {}): Promise<Job> {
+    const release = job.reserved_credits - charge;
+    if (charge > 0) {
+      await this.post(tx, {
+        tenantId: job.tenant_id, type: 'consume', amount: charge, key: `consume:${job.id}`, reason, actorId,
+        correlationId: job.correlation_id, jobId: job.id,
+      });
+    }
+    if (release > 0) {
+      await this.post(tx, {
+        tenantId: job.tenant_id, type: 'release', amount: release, key: `release:${job.id}`, reason, actorId,
+        correlationId: job.correlation_id, jobId: job.id,
+      });
+    }
+    if (job.reserved_credits > 0) await this.settleBudgets(tx, job.id, { consume: charge, release });
+    const updated = await this.setState(tx, job, to, actorId, reason, { consumed_credits: charge, ...extra });
+    await this.audit(tx, {
+      tenantId: job.tenant_id, actorId, actorType: actorId.startsWith('system:') ? 'system' : 'user', action: `job.${to}`,
+      targetType: 'job', targetId: job.id, outcome: 'done', detail: { charged: charge, released: release }, correlationId: job.correlation_id,
+    });
+    return updated;
+  }
+
+  /**
+   * Restore credits for a verified technical failure found after a job was settled (Section 14).
+   * Allowed once per job; a second attempt is rejected (C9).
+   */
+  async restore(jobId: string, p: { reasonCode: string; actorId: string }): Promise<Job> {
+    const pre = await this.getJob(jobId);
+    return this.guarded(
+      { tenantId: pre.tenant_id, actorId: p.actorId, action: 'credits.restore', targetType: 'job', targetId: jobId, correlationId: pre.correlation_id },
+      async (tx) => {
+        const job = await this.lockJob(tx, jobId);
+        const key = `restore:${job.id}`;
+        if (job.restored_credits > 0 || (await this.ledgerKeyExists(tx, key))) {
+          throw new AdvarixError('IDEMPOTENCY_CONFLICT', 'Credits for this job were already restored.', { details: { restored: job.restored_credits } });
+        }
+        if (job.consumed_credits <= 0) {
+          throw new AdvarixError('VALIDATION_FAILED', 'This job was not charged, so there is nothing to restore.');
+        }
+        await this.post(tx, {
+          tenantId: job.tenant_id, type: 'restore', amount: job.consumed_credits, key, reason: p.reasonCode, actorId: p.actorId,
+          correlationId: job.correlation_id, jobId: job.id,
+        });
+        await this.settleBudgets(tx, job.id, { restore: job.consumed_credits });
+        const r = await tx.query('UPDATE jobs SET restored_credits = $2, updated_at = now() WHERE id = $1 RETURNING *', [job.id, job.consumed_credits]);
+        await this.audit(tx, {
+          tenantId: job.tenant_id, actorId: p.actorId, action: 'credits.restore', targetType: 'job', targetId: job.id, outcome: 'done',
+          detail: { credits: job.consumed_credits, reason: p.reasonCode }, correlationId: job.correlation_id,
+        });
+        return toJob(r.rows[0]);
+      },
+    );
+  }
+
+  /**
+   * Approve extra spend for a job that needs more than was reserved (Section 13).
+   * Only owner, admin and billing roles may approve (C13). The extra amount is reserved immediately.
+   */
+  async approveOverrun(jobId: string, p: { amount: number; reason: string; requestedBy: string; approverId: string }): Promise<Job> {
+    assertPositiveInt('amount', p.amount);
+    if (!p.reason?.trim()) throw new AdvarixError('VALIDATION_FAILED', 'A reason is required for an overrun approval.');
+    const pre = await this.getJob(jobId);
+    return this.guarded(
+      { tenantId: pre.tenant_id, actorId: p.approverId, action: 'overrun.approve', targetType: 'job', targetId: jobId, correlationId: pre.correlation_id },
+      async (tx) => {
+        const job = await this.lockJob(tx, jobId);
+        await this.requireRole(tx, job.tenant_id, p.approverId, 'overrun.approve');
+        if (!['reserved', 'queued', 'running'].includes(job.state)) {
+          throw new AdvarixError('INVALID_STATE_TRANSITION', `Overruns can only be approved for active jobs (this one is ${job.state}).`);
+        }
+        await this.assertBreakersClosed(tx, job);
+        const acct = await this.lockAccount(tx, job.tenant_id);
+        if (acct.available < p.amount) {
+          throw new AdvarixError('INSUFFICIENT_CREDITS', `The overrun needs ${p.amount} credits. Your balance is ${acct.available}.`, {
+            details: { needed: p.amount, available: acct.available },
+          });
+        }
+        await this.holdBudgets(tx, job, p.amount);
+        const ins = await tx.query(
+          `INSERT INTO overrun_approvals (job_id, amount, reason, requested_by, approved_by) VALUES ($1,$2,$3,$4,$5) RETURNING id`,
+          [job.id, p.amount, p.reason, p.requestedBy, p.approverId],
+        );
+        await this.post(tx, {
+          tenantId: job.tenant_id, type: 'reserve', amount: p.amount, key: `overrun:${job.id}:${ins.rows[0].id}`, reason: 'overrun_approved',
+          actorId: p.approverId, correlationId: job.correlation_id, jobId: job.id,
+        });
+        const r = await tx.query(
+          `UPDATE jobs SET reserved_credits = reserved_credits + $2, overrun_approved_credits = overrun_approved_credits + $2, updated_at = now()
+            WHERE id = $1 RETURNING *`,
+          [job.id, p.amount],
+        );
+        await this.audit(tx, {
+          tenantId: job.tenant_id, actorId: p.approverId, action: 'overrun.approve', targetType: 'job', targetId: job.id, outcome: 'allowed',
+          detail: { amount: p.amount, reason: p.reason, requested_by: p.requestedBy }, correlationId: job.correlation_id,
+        });
+        return toJob(r.rows[0]);
+      },
+    );
+  }
+
+  /** Find jobs stuck in queued or running past their deadline and fail them without charge (Section 34). */
+  async reconcileStuckJobs(): Promise<string[]> {
+    const r = await this.db.query(
+      `SELECT id FROM jobs WHERE state IN ('queued', 'running') AND deadline_at < $1 ORDER BY deadline_at LIMIT 500`,
+      [this.clock()],
+    );
+    const failed: string[] = [];
+    for (const row of r.rows) {
+      try {
+        await this.failTechnical(row.id, { errorCode: 'PROVIDER_TIMEOUT', detail: 'Job passed its deadline', actorId: 'system:reconciler' });
+        failed.push(row.id);
+      } catch (err) {
+        if (!(err instanceof AdvarixError && err.code === 'INVALID_STATE_TRANSITION')) throw err;
+      }
+    }
+    return failed;
+  }
+
+  /**
+   * Rebuild every balance from the ledger and compare it with the stored account (C18).
+   * Returns the tenants whose stored balance does not match. An empty list means the books balance.
+   */
+  async verifyLedger(): Promise<Array<{ tenant_id: string; stored: Balance; replayed: Balance }>> {
+    const entries = await this.db.query('SELECT tenant_id, type, amount, reason_code FROM ledger_entries ORDER BY id');
+    const replay = new Map<string, { available: number; reserved: number }>();
+    for (const e of entries.rows) {
+      const b = replay.get(e.tenant_id) ?? { available: 0, reserved: 0 };
+      const a = Number(e.amount);
+      switch (e.type as LedgerType) {
+        case 'grant': case 'purchase': case 'restore': b.available += a; break;
+        case 'reserve': b.available -= a; b.reserved += a; break;
+        case 'consume': b.reserved -= a; break;
+        case 'release': b.reserved -= a; b.available += a; break;
+        case 'refund': case 'expire': b.available -= a; break;
+        case 'adjust': b.available += String(e.reason_code).startsWith('debit:') ? -a : a; break;
+      }
+      replay.set(e.tenant_id, b);
+    }
+    const accounts = await this.db.query('SELECT tenant_id, available, reserved FROM credit_accounts');
+    const mismatches: Array<{ tenant_id: string; stored: Balance; replayed: Balance }> = [];
+    for (const acct of accounts.rows) {
+      const stored = { tenant_id: acct.tenant_id, available: Number(acct.available), reserved: Number(acct.reserved) };
+      const rb = replay.get(acct.tenant_id) ?? { available: 0, reserved: 0 };
+      if (rb.available !== stored.available || rb.reserved !== stored.reserved) {
+        mismatches.push({ tenant_id: acct.tenant_id, stored, replayed: { tenant_id: acct.tenant_id, ...rb } });
+      }
+    }
+    return mismatches;
+  }
+}

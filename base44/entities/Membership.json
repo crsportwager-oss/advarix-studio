@@ -1,0 +1,54 @@
+{
+  "name": "Membership",
+  "type": "object",
+  "properties": {
+    "tenant_id": {
+      "type": "string",
+      "description": "Workspace this record belongs to. Every server query must filter by this."
+    },
+    "user_email": {
+      "type": "string",
+      "description": "Member email"
+    },
+    "role": {
+      "type": "string",
+      "description": "Role",
+      "enum": [
+        "owner",
+        "admin",
+        "editor",
+        "reviewer",
+        "viewer",
+        "billing"
+      ]
+    },
+    "team_id": {
+      "type": "string",
+      "description": "Team inside the workspace"
+    },
+    "invited_by": {
+      "type": "string",
+      "description": "Email of the person who invited them"
+    },
+    "invite_expires_at": {
+      "type": "string",
+      "description": "Invitation expiry",
+      "format": "date-time"
+    },
+    "status": {
+      "type": "string",
+      "description": "Status",
+      "enum": [
+        "invited",
+        "active",
+        "revoked"
+      ],
+      "default": "invited"
+    }
+  },
+  "required": [
+    "tenant_id",
+    "user_email",
+    "role"
+  ]
+}

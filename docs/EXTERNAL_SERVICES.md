@@ -1,0 +1,19 @@
+# External services
+
+| Service | Code | Host | Status |
+|---|---|---|---|
+| Ledger service | `services/ledger` | Not chosen (needs a US-region container host) | Built and tested locally; **not deployed** |
+| PostgreSQL | `services/ledger/migrations` | Not chosen (managed PostgreSQL 16, US region, backups on) | Schema done; **not provisioned** |
+| Queue + workers | — | — | Wave 3 |
+| Object storage + CDN | — | — | Blocked (Appendix E #4) |
+
+## Running the ledger service
+
+```bash
+cd services/ledger
+npm ci
+DATABASE_URL=postgres://... npm run migrate
+DATABASE_URL=postgres://... LEDGER_SHARED_SECRET=... npm start
+```
+
+Health check: `GET /health` (unsigned). Every other route requires the HMAC headers described in `ARCHITECTURE.md`.

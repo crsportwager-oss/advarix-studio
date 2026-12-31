@@ -1,0 +1,69 @@
+{
+  "name": "Brief",
+  "type": "object",
+  "properties": {
+    "tenant_id": {
+      "type": "string",
+      "description": "Workspace this record belongs to. Every server query must filter by this."
+    },
+    "project_id": {
+      "type": "string",
+      "description": "Project id"
+    },
+    "version": {
+      "type": "number",
+      "description": "Brief version"
+    },
+    "goal": {
+      "type": "string",
+      "description": "Goal"
+    },
+    "audience": {
+      "type": "string",
+      "description": "Audience"
+    },
+    "formats": {
+      "type": "array",
+      "description": "Deliverable formats",
+      "items": {
+        "type": "string"
+      }
+    },
+    "duration_seconds": {
+      "type": "number",
+      "description": "Target duration"
+    },
+    "style": {
+      "type": "string",
+      "description": "Style and tone"
+    },
+    "deliverables": {
+      "type": "array",
+      "description": "Deliverables",
+      "items": {
+        "type": "object"
+      }
+    },
+    "checkpoints": {
+      "type": "array",
+      "description": "Approval checkpoints",
+      "items": {
+        "type": "string"
+      }
+    },
+    "approved_by": {
+      "type": "string",
+      "description": "Approver email"
+    },
+    "approved_at": {
+      "type": "string",
+      "description": "Approval time",
+      "format": "date-time"
+    }
+  },
+  "required": [
+    "tenant_id",
+    "project_id",
+    "goal"
+  ]
+}

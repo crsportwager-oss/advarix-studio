@@ -1,0 +1,46 @@
+{
+  "name": "Licence",
+  "type": "object",
+  "properties": {
+    "tenant_id": {
+      "type": "string",
+      "description": "Workspace this record belongs to. Every server query must filter by this."
+    },
+    "type": {
+      "type": "string",
+      "description": "Licence type"
+    },
+    "terms_text": {
+      "type": "string",
+      "description": "Licence terms"
+    },
+    "source": {
+      "type": "string",
+      "description": "Source",
+      "enum": [
+        "provider",
+        "marketplace",
+        "upload"
+      ]
+    },
+    "commercial_use": {
+      "type": "boolean",
+      "description": "Commercial use allowed"
+    },
+    "attribution_required": {
+      "type": "boolean",
+      "description": "Attribution required"
+    },
+    "expires_at": {
+      "type": "string",
+      "description": "Expiry",
+      "format": "date-time"
+    }
+  },
+  "required": [
+    "tenant_id",
+    "type",
+    "source",
+    "commercial_use"
+  ]
+}

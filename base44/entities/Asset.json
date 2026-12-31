@@ -1,0 +1,99 @@
+{
+  "name": "Asset",
+  "type": "object",
+  "properties": {
+    "tenant_id": {
+      "type": "string",
+      "description": "Workspace this record belongs to. Every server query must filter by this."
+    },
+    "project_id": {
+      "type": "string",
+      "description": "Project id"
+    },
+    "type": {
+      "type": "string",
+      "description": "Asset type",
+      "enum": [
+        "image",
+        "video",
+        "audio",
+        "text",
+        "font",
+        "other"
+      ]
+    },
+    "storage_key": {
+      "type": "string",
+      "description": "Object storage key. Files are served only through short-lived signed URLs."
+    },
+    "mime_type": {
+      "type": "string",
+      "description": "Verified MIME type"
+    },
+    "size_bytes": {
+      "type": "number",
+      "description": "Size in bytes"
+    },
+    "checksum": {
+      "type": "string",
+      "description": "SHA-256 checksum, used for deduplication"
+    },
+    "width": {
+      "type": "number",
+      "description": "Width in pixels"
+    },
+    "height": {
+      "type": "number",
+      "description": "Height in pixels"
+    },
+    "duration_seconds": {
+      "type": "number",
+      "description": "Duration"
+    },
+    "parent_asset_id": {
+      "type": "string",
+      "description": "Source asset (lineage)"
+    },
+    "licence_id": {
+      "type": "string",
+      "description": "Licence id"
+    },
+    "provenance": {
+      "type": "object",
+      "description": "Provider, model, job id, prompt hash, consent ids"
+    },
+    "status": {
+      "type": "string",
+      "description": "Status",
+      "enum": [
+        "uploading",
+        "scanning",
+        "ready",
+        "rejected",
+        "deleted"
+      ],
+      "default": "uploading"
+    },
+    "tags": {
+      "type": "array",
+      "description": "Tags",
+      "items": {
+        "type": "string"
+      }
+    },
+    "favourite": {
+      "type": "boolean",
+      "description": "Favourite",
+      "default": false
+    },
+    "deleted_at": {
+      "type": "string",
+      "description": "Deletion time",
+      "format": "date-time"
+    }
+  },
+  "required": [
+    "tenant_id",
+    "type"
+  ]
+}

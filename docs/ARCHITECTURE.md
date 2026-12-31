@@ -1,0 +1,51 @@
+# Architecture
+
+Status: **Wave 1–2 foundation.** Last updated 2026-12-31.
+
+## The split: Base44 vs. external services
+
+Advarix Studio is two layers (Section 4, Section 0.1):
+
+| Layer | Runs on | Responsible for |
+|---|---|---|
+| **App layer** | Base44 | UI, sign-in and MFA, app data (workspaces, brands, projects, briefs, assets metadata, consent, licences, capability registry, plans), short backend functions |
+| **Ledger service** | External Node.js service + PostgreSQL (US region) | Cost gateway, credit ledger, budgets, job state machine, circuit breakers, payment and provider callback de-duplication, audit log |
+| **Workers** *(Wave 3+)* | External containers + durable queue | Provider calls, polling, video assembly (FFmpeg), proxy media, renders |
+| **Storage** *(Wave 1, blocked)* | Object storage + CDN | Asset files, served only by short-lived signed URLs |
+
+**Why the ledger is outside Base44:** Section 11 requires reservations that stay correct under concurrent requests. That needs database transactions with row locks. Base44's entity guarantees for this are not verified (see `BASE44_LAYOUT.md`), so the ledger uses PostgreSQL, where the guarantee is proven by test C1 (100 simultaneous requests, exactly 10 succeed).
+
+## Diagram
+
+```mermaid
+flowchart LR
+  U[User browser] -->|UI, auth| B44[Base44 app<br/>pages + entities]
+  B44 -->|backend function<br/>HMAC-signed request| L[Ledger service<br/>Node.js]
+  L --> PG[(PostgreSQL<br/>ledger, jobs, budgets, audit)]
+  B44 -->|enqueue after reserve| Q[[Durable queue]]
+  Q --> W[Workers]
+  W -->|only via providers/ adapters| P[AI providers]
+  W -->|complete / fail / partial| L
+  W --> S[(Object storage + CDN)]
+  P -.->|signed callbacks| W
+  PAY[Payment provider] -.->|verified webhook| B44
+  B44 -->|creditFromPayment| L
+```
+
+## Flow of one image job
+
+1. **Estimate** — the Base44 backend function calls `POST /v1/jobs/estimate`. The ledger looks up the current price, snapshots it on the job, and returns expected and worst-case credits. Nothing is charged.
+2. **Approve** — the user sees the estimate and approves.
+3. **Reserve** — `POST /v1/jobs/:id/reserve`. In one transaction the ledger checks role, circuit breakers, balance and every budget (daily, monthly, team, project, user), then reserves the worst case.
+4. **Queue → run** — the job goes on the queue; a worker marks it `running` and calls the provider through an adapter in `services/ledger/src/providers/`.
+5. **Settle** — the worker reports `complete`, `partial`, `fail-technical` or `fail-policy` with the provider's event ID. The ledger charges actual usage at the approved price and releases the rest. Duplicate callbacks are ignored.
+6. **Reconcile** — a scheduled job fails anything stuck past its deadline, with no charge.
+
+A video job follows the same flow, with the worker polling the provider and assembly running on a render worker.
+
+## Security boundaries
+
+- Browsers never call the ledger. Only Base44 backend functions and workers can, using an HMAC signature over timestamp, method, path and body, with a 5-minute window.
+- Provider SDKs and API hosts are only allowed in `services/ledger/src/providers/` (enforced by test C14).
+- The ledger, audit log and job transitions are append-only at the database level (triggers).
+- Every job, ledger entry and audit event carries a correlation ID.

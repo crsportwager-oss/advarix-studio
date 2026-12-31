@@ -1,0 +1,25 @@
+{
+  "name": "Collection",
+  "type": "object",
+  "properties": {
+    "tenant_id": {
+      "type": "string",
+      "description": "Workspace this record belongs to. Every server query must filter by this."
+    },
+    "name": {
+      "type": "string",
+      "description": "Collection name"
+    },
+    "asset_ids": {
+      "type": "array",
+      "description": "Asset ids",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "required": [
+    "tenant_id",
+    "name"
+  ]
+}

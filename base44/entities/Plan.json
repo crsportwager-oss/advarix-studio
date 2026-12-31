@@ -1,0 +1,49 @@
+{
+  "name": "Plan",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string",
+      "description": "Plan name"
+    },
+    "monthly_price": {
+      "type": "number",
+      "description": "Monthly price in USD"
+    },
+    "yearly_price": {
+      "type": "number",
+      "description": "Yearly price in USD"
+    },
+    "included_credits": {
+      "type": "number",
+      "description": "Credits included per period"
+    },
+    "limits": {
+      "type": "object",
+      "description": "Daily/monthly limits and tiers allowed"
+    },
+    "features": {
+      "type": "object",
+      "description": "Feature switches"
+    },
+    "margin_target": {
+      "type": "number",
+      "description": "Target gross margin, 0 to 1",
+      "default": 0.7
+    },
+    "status": {
+      "type": "string",
+      "description": "Status",
+      "enum": [
+        "draft",
+        "active",
+        "retired"
+      ],
+      "default": "draft"
+    }
+  },
+  "required": [
+    "name",
+    "status"
+  ]
+}

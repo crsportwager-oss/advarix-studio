@@ -1,0 +1,27 @@
+{
+  "name": "@advarix/ledger",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Advarix Studio cost gateway and credit ledger (Sections 11, 13, 14, 15, 36; Appendices B, C, F).",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "migrate": "tsx src/migrate.ts",
+    "start": "tsx src/server.ts",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "pg": "^8.23.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "@types/pg": "^8.23.1",
+    "tsx": "^4.23.18",
+    "typescript": "^5.9.3",
+    "vitest": "^2.1.9"
+  }
+}

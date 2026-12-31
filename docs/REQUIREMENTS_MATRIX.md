@@ -1,0 +1,71 @@
+# Requirements matrix
+
+Every section of the master prompt, with where it is built, how it is tested and what is missing. Status values: **Done** (built, tested, verified in the running app), **In progress**, **Blocked**, **Not started**.
+
+No section is marked **Done** yet: even finished logic is not verified in a running Base44 app (Section 0.4).
+
+| § | Section | Wave | Status | What exists | Code | Tests | Missing / blockers |
+|---|---|---|---|---|---|---|---|
+| 1 | Master directive | 9 | Not started | — | — | — | Scheduled for wave 9 |
+| 2 | Product objectives | 9 | Not started | — | — | — | Scheduled for wave 9 |
+| 3 | Competitive differentiation | 9 | Not started | — | — | — | Scheduled for wave 9 |
+| 4 | Architecture | 1 | In progress | Base44 vs. external split decided and documented; ledger service built | `docs/ARCHITECTURE.md` | — | Queue, workers, storage, CDN, observability not built; Base44 not connected |
+| 5 | Onboarding | 6 | Not started | Onboarding answers field on Workspace | `base44/entities/Workspace.json` | — | Flow not built |
+| 6 | AI creative director | 6 | Not started | — | — | — | Scheduled for wave 6 |
+| 7 | Specialist agents | 6 | Not started | — | — | — | Scheduled for wave 6 |
+| 8 | Operating modes | 6 | Not started | — | — | — | Scheduled for wave 6 |
+| 9 | Multi-model gateway | 3 | Not started | ProviderModel (capability registry) schema | `base44/entities/ProviderModel.json` | Entity validator | No providers verified yet (Appendix E #3) |
+| 10 | Model routing | 3 | Not started | — | — | — | Scheduled for wave 3 |
+| 11 | Hard cost gateway | 2 | In progress | Estimate → atomic worst-case reserve → idempotent settle → release; role, breaker, balance and budget checks; no provider calls outside `providers/` | `services/ledger/src/gateway.ts` | C1–C5, C7, C10, C11, C14, C15, C19, C20 | Not connected to Base44 or deployed; no real provider adapters yet |
+| 12 | Token optimization | 3 | Not started | — | — | — | Scheduled for wave 3 |
+| 13 | Project budgets | 2 | In progress | Daily, monthly, lifetime limits for tenant, team, project, user; overrun approvals by owner/admin/billing | `gateway.ts` (holdBudgets, approveOverrun) | C4, C12, C12b, C13, C20 | Budget UI, estimate display, currency conversion not built |
+| 14 | Credit ledger | 2 | In progress | Append-only ledger (DB trigger), all entry types, idempotent restore, payment de-duplication, replay check | `migrations/001_init.sql`, `gateway.ts` | C2, C6, C8, C9, C18, C18b | User-facing ledger page, provider invoice reconciliation not built |
+| 15 | Margin protection | 2 | In progress | Approved price snapshot per job; price floor and margin functions; effective-dated cost config | `pricing.ts`, `cost_config` table | C16, units: pricing | Admin margin alerts and loss-making route disabling not built |
+| 16 | Image studio | 4 | Not started | — | — | — | Scheduled for wave 4 |
+| 17 | Image editing | 4 | Not started | — | — | — | Scheduled for wave 4 |
+| 18 | Product photography | 4 | Not started | — | — | — | Scheduled for wave 4 |
+| 19 | Video studio | 5 | Not started | — | — | — | Scheduled for wave 5 |
+| 20 | Long-form film engine | 5 | Not started | — | — | — | Scheduled for wave 5 |
+| 21 | Script studio | 4 | Not started | — | — | — | Scheduled for wave 4 |
+| 22 | Storyboard engine | 4 | Not started | — | — | — | Scheduled for wave 4 |
+| 23 | Character identity | 4 | Not started | — | — | — | Scheduled for wave 4 |
+| 24 | Virtual influencers | 7 | Not started | — | — | — | Scheduled for wave 7 |
+| 25 | Advertising studio | 7 | Not started | — | — | — | Scheduled for wave 7 |
+| 26 | Viral content engine | 7 | Not started | — | — | — | Scheduled for wave 7 |
+| 27 | Audio studio | 4 | Not started | — | — | — | Scheduled for wave 4 |
+| 28 | Music studio | 5 | Not started | — | — | — | Scheduled for wave 5 |
+| 29 | Multilingual production | 5 | Not started | — | — | — | Scheduled for wave 5 |
+| 30 | Professional editor | 5 | Not started | — | — | — | Scheduled for wave 5 |
+| 31 | Brand memory | 1 | In progress | Brand and ApprovedClaim entity schemas | `base44/entities/Brand.json`, `ApprovedClaim.json` | Entity validator | No UI or rule enforcement yet |
+| 32 | Asset management | 1 | In progress | Asset, AssetVersion, Collection, Licence, ConsentRecord schemas | `base44/entities/` | Entity validator | Storage, signed URLs, scanning, quotas, deletion blocked on storage provider |
+| 33 | Quality control | 5 | Not started | — | — | — | Scheduled for wave 5 |
+| 34 | Failure recovery | 3 | In progress | Idempotent job IDs, duplicate callback handling, crash resume, stuck-job reconciliation | `gateway.ts` (reconcileStuckJobs, firstCallback) | C7, C15, reconciliation test | Retries with backoff and provider switching need the worker layer (Wave 3) |
+| 35 | Model benchmarking | 3 | Not started | — | — | — | Scheduled for wave 3 |
+| 36 | Circuit breakers | 2 | In progress | Platform / provider / tenant breakers block new reservations; in-flight jobs can finish; changes audited | `gateway.ts` (setBreaker, assertBreakersClosed) | C17 | Automatic tripping on spikes and admin alerts not built |
+| 37 | No-code workflows | 7 | Not started | — | — | — | Scheduled for wave 7 |
+| 38 | Creator marketplace | 8 | Not started | — | — | — | Scheduled for wave 8 |
+| 39 | Collaboration | 7 | In progress | Roles and permission matrix enforced for spending | `permissions.ts` | units: permissions, C13 | Invitations, comments, review links, UI not built |
+| 40 | Enterprise API | 8 | Not started | — | — | — | Scheduled for wave 8 |
+| 41 | White label | 8 | Not started | — | — | — | Scheduled for wave 8 |
+| 42 | Subscriptions and payments | 2 | Not started | Plan entity schema only; payment de-duplication ready in ledger | `base44/entities/Plan.json`, `creditFromPayment` | C8 | Needs payment provider account (Appendix E #2) |
+| 43 | Customer support | 7 | Not started | — | — | — | Scheduled for wave 7 |
+| 44 | Rights, consent and safety | 7 | Not started | — | — | — | Scheduled for wave 7 |
+| 45 | Security and privacy | 1 | In progress | Tenant isolation and roles enforced in the ledger; HMAC-signed service calls; append-only audit; secrets only by name | `gateway.ts`, `server.ts`, `.env.example` | C13, C19, server signature tests | MFA, encryption at rest config, SSRF/upload protection, data export/deletion, privacy docs not done |
+| 46 | Admin control centre | 8 | Not started | — | — | — | Scheduled for wave 8 |
+| 47 | Advarix ecosystem | 8 | Not started | — | — | — | Scheduled for wave 8 |
+| 48 | UX and accessibility | 8 | Not started | — | — | — | Scheduled for wave 8 |
+| 49 | Infrastructure, data and testing | 1 | In progress | Ledger schema and migrations; Wave 1 entity schemas; CI with PostgreSQL; local test database | `services/ledger/migrations`, `base44/entities`, `.github/workflows/ci.yml` | CI: typecheck, 40 tests, entity validator | Backups, restore drill, staging, load testing beyond C1, monitoring not set up |
+| 50 | Release acceptance and delivery | 9 | Not started | — | — | — | Scheduled for wave 9 |
+
+## Appendices
+
+| Appendix | Status | Where |
+|---|---|---|
+| A — Data model | In progress | `DATA_MODEL.md`; ledger tables done; 13 of ~45 app entities defined |
+| B — Job state machine | Done in ledger (not yet in running app) | `services/ledger/src/stateMachine.ts`; transitions recorded in `job_transitions` |
+| C — Cost gateway tests | 20 of 20 passing locally (C14 as code scan) | `services/ledger/test/costGateway.test.ts`, `providerIsolation.test.ts` |
+| D — Pricing method | Formula done; plans not priced | `services/ledger/src/pricing.ts` |
+| E — Owner checklist | Sent | `OWNER_CHECKLIST.md` |
+| F — Error format | Done in ledger | `services/ledger/src/errors.ts`; HTTP tests |
+| G — Kickoff prompt | Followed | This set of documents |
+| H — Glossary | — | In the master prompt |
