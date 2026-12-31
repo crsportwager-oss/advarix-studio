@@ -20,13 +20,14 @@
         "assignment",
         "reply",
         "review_feedback",
-        "invitation"
+        "invitation",
+        "due_reminder"
       ],
       "description": "Which email"
     },
     "ref_id": {
       "type": "string",
-      "description": "What it was about (comment, thread, task, review link or membership id)"
+      "description": "What it was about (comment, thread, task, review link, membership id, or the local day for reminders)"
     },
     "status": {
       "type": "string",

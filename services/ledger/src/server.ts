@@ -127,4 +127,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
       .then((ids) => { if (ids.length) console.log(JSON.stringify({ level: 'warn', message: 'reconciled stuck jobs', ids })); })
       .catch((err) => console.error(JSON.stringify({ level: 'error', message: `reconciliation failed: ${String(err)}` })));
   }, 60_000).unref();
+  // Wake the Studio app every 15 minutes for due-date reminder emails (needs APP_URL).
+  const { startAppTicker } = await import('./appTicker.js');
+  startAppTicker(process.env);
 }

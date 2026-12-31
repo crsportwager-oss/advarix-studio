@@ -41,6 +41,8 @@ flowchart LR
 5. **Settle** — the worker reports `complete`, `partial`, `fail-technical` or `fail-policy` with the provider's event ID. The ledger charges actual usage at the approved price and releases the rest. Duplicate callbacks are ignored.
 6. **Reconcile** — a scheduled job fails anything stuck past its deadline, with no charge.
 
+The ledger also wakes the Studio app every 15 minutes (`POST /api/public-routes/tick/reminders`, signed with `LEDGER_SHARED_SECRET` the same way as the app's calls to the ledger) so the app can send due-date reminder emails. Base44 apps can't run timers of their own. This is off until `APP_URL` is set on the ledger.
+
 A video job follows the same flow, with the worker polling the provider and assembly running on a render worker.
 
 ## Security boundaries

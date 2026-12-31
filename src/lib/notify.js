@@ -7,13 +7,14 @@ export const EMAIL_KINDS = {
   assignment: { label: "Task assignments", help: "Someone assigns a task to you." },
   reply: { label: "Replies", help: "Someone replies in a thread you started or joined." },
   review_feedback: { label: "Reviewer feedback", help: "An outside reviewer comments on, approves or asks for changes on a review link you made." },
+  due_reminder: { label: "Due-date reminders", help: "Around 8:00 your time: the day before a task of yours is due, the day it's due, and the day after if it's still open." },
 };
 /** Sent whatever the settings say, because the person isn't a member yet. */
 export const TRANSACTIONAL = new Set(["invitation"]);
 
 export const LIMITS = {
   // Don't send the same kind of email about the same thing to the same person more often than this.
-  repeatMinutes: { mention: 0, assignment: 0, reply: 15, review_feedback: 30, invitation: 10 },
+  repeatMinutes: { mention: 0, assignment: 0, reply: 15, review_feedback: 30, invitation: 10, due_reminder: 0 },
   perDay: 50,
   excerpt: 500,
   subject: 150,
@@ -56,6 +57,43 @@ export function cleanAppUrl(value) {
     return null;
   }
 }
+
+// ---------- Due-date reminders ----------
+
+/** Reminders go out on the first wake-up after this local hour. */
+export const REMINDER_HOUR = 8;
+export const REMINDER_STAGES = { overdue: "Overdue since yesterday", today: "Due today", tomorrow: "Due tomorrow" };
+
+/** A real IANA time zone name, or null. */
+export function validTimeZone(tz) {
+  if (typeof tz !== "string" || !tz || tz.length > 64) return null;
+  try {
+    return new Intl.DateTimeFormat("en-US", { timeZone: tz }).resolvedOptions().timeZone;
+  } catch {
+    return null;
+  }
+}
+
+/** The calendar day (YYYY-MM-DD) and hour at `now` in a time zone. */
+export function localClock(now, tz) {
+  const parts = Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone: validTimeZone(tz) ?? "UTC", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", hourCycle: "h23" })
+    .formatToParts(new Date(now)).map((p) => [p.type, p.value]));
+  return { date: `${parts.year}-${parts.month}-${parts.day}`, hour: Number(parts.hour) };
+}
+
+export const addDays = (day, n) => new Date(Date.parse(`${day}T00:00:00Z`) + n * 864e5).toISOString().slice(0, 10);
+
+/** Which reminder a task gets today, if any: the day before, the day of, and the day after its due date. */
+export function reminderStage(dueDate, today) {
+  if (!dueDate) return null;
+  if (dueDate === addDays(today, 1)) return "tomorrow";
+  if (dueDate === today) return "today";
+  if (dueDate === addDays(today, -1)) return "overdue";
+  return null;
+}
+
+/** The key stored on a task once a reminder has gone, so each one is sent once per due date. */
+export const reminderKey = (dueDate, stage) => `${dueDate}:${stage}`;
 
 const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 /** One line, no control characters, capped: safe for a subject line or a name. */
@@ -111,6 +149,19 @@ export function renderEmail(kind, d, { appUrl = null, unsubscribeUrl = null } = 
       action = "Open the review";
       link = at(projectPath("review"));
       break;
+    case "due_reminder": {
+      const items = d.items ?? [];
+      const count = (stage) => items.filter((i) => i.stage === stage).length;
+      const summary = Object.keys(REMINDER_STAGES).filter(count).map((st) => `${count(st)} ${REMINDER_STAGES[st].toLowerCase()}`).join(", ");
+      subject = items.length === 1 ? `${REMINDER_STAGES[items[0].stage]}: ${oneLine(items[0].title, 80)}` : `${items.length} tasks need you: ${summary}`;
+      lead = items.length === 1
+        ? `A task assigned to you in ${ws} is ${REMINDER_STAGES[items[0].stage].toLowerCase()}.`
+        : `You have ${items.length} tasks in ${ws} that need attention: ${summary}.`;
+      quote = items.map((i) => `${REMINDER_STAGES[i.stage]}: ${oneLine(i.title, 120)} (${oneLine(i.projectName || "Project", 60)})`).join("\n");
+      action = "Open My work";
+      link = at(`/w/${encodeURIComponent(d.tenantId)}/work`);
+      break;
+    }
     case "invitation":
       subject = `${actor} invited you to ${ws} on Advarix Studio`;
       lead = `${actor} invited you to join ${ws} on Advarix Studio as ${d.roleLabel ? `${oneLine(d.roleLabel, 30)}` : "a member"}. Sign in with this email address to accept or decline. The invitation expires ${d.expires ?? "in 14 days"}.`;
