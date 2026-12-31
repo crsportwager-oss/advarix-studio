@@ -11,6 +11,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from 'node:ht
 import { fileURLToPath } from 'node:url';
 import { createPool, type Db } from './db.js';
 import { AdvarixError, toAdvarixError } from './errors.js';
+import { adminSetBreaker, claimBreakerAlerts, listBreakers } from './breakerWatch.js';
 import { CostGateway } from './gateway.js';
 
 const MAX_SKEW_SECONDS = 300;
@@ -78,6 +79,10 @@ route('POST', '/v1/audit/list', async (gw, _p, b) => gw.listAudit(b));
 route('POST', '/v1/budgets/list', async (gw, _p, b) => gw.listBudgets(b));
 route('POST', '/v1/jobs/list', async (gw, _p, b) => gw.listJobs(b));
 route('POST', '/v1/jobs/get', async (gw, _p, b) => gw.getTenantJob(b));
+// Section 36: platform admins see and change circuit breakers; the app claims new automatic trips to alert them.
+route('POST', '/v1/breakers/list', async (gw, _p, b) => listBreakers(gw.db, typeof b.limit === 'number' ? b.limit : 50));
+route('POST', '/v1/breakers/set', async (gw, _p, b) => adminSetBreaker(gw, b));
+route('POST', '/v1/breakers/alerts/claim', async (gw) => ({ alerts: await claimBreakerAlerts(gw.db) }));
 
 export function createApp(db: Db, secret: string) {
   if (!secret || secret.length < 32) throw new Error('LEDGER_SHARED_SECRET must be at least 32 characters');
@@ -126,6 +131,14 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
     gw.reconcileStuckJobs()
       .then((ids) => { if (ids.length) console.log(JSON.stringify({ level: 'warn', message: 'reconciled stuck jobs', ids })); })
       .catch((err) => console.error(JSON.stringify({ level: 'error', message: `reconciliation failed: ${String(err)}` })));
+  }, 60_000).unref();
+  // Trip circuit breakers on failure and spending spikes, once a minute (Section 36).
+  const { watchBreakers, watchConfig } = await import('./breakerWatch.js');
+  const watch = watchConfig();
+  setInterval(() => {
+    watchBreakers(db, gw, { config: watch })
+      .then((r) => { if (r.opened.length || r.halfOpened.length || r.closed.length) console.log(JSON.stringify({ level: 'warn', message: 'circuit breakers changed', ...r })); })
+      .catch((err) => console.error(JSON.stringify({ level: 'error', message: `breaker watch failed: ${String(err)}` })));
   }, 60_000).unref();
   // Wake the Studio app every 15 minutes for due-date reminder emails (needs APP_URL).
   const { startAppTicker } = await import('./appTicker.js');
