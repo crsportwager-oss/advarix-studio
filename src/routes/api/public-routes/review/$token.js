@@ -3,6 +3,7 @@
 // caller's proof: verifyCaller turns away anything that isn't shaped like a token, and the handler
 // then reads only the one link whose hash matches, with that link's assets and comments.
 import { createFileRoute } from "@tanstack/react-router";
+import { readCapped } from "@/lib/read-body";
 import { verifyCaller } from "@/lib/auth-middleware";
 import { isWellFormedToken } from "@/lib/review-links";
 import { handleReview, outagePage } from "@/lib/review-page.server";
@@ -22,9 +23,8 @@ async function respond({ request, context }) {
   const url = new URL(request.url);
   let form = null;
   if (request.method === "POST") {
-    const length = Number(request.headers.get("content-length") ?? 0);
-    if (length > MAX_FORM_BYTES) return new Response("Too large", { status: 413 });
-    const text = (await request.text()).slice(0, MAX_FORM_BYTES);
+    const text = await readCapped(request, MAX_FORM_BYTES);
+    if (text === null) return new Response("Too large", { status: 413 });
     form = new URLSearchParams(text);
   }
   let result;
