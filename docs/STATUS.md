@@ -84,6 +84,8 @@ Built on the Base44 TanStack Start starter (copied unchanged from the owner's ad
 
 Setup: platform admins have a **Setup status** page (account menu → Setup status) that checks live which secrets are set (never their values), whether the credit ledger answers and trusts the app, whether models have prices, and whether payments are connected, with the fix for each. The ledger ships with a Dockerfile that CI builds and starts on every change (`scripts/container-check.sh`), and `docs/DEPLOY.md` walks through deployment step by step; a start-up bug that stopped its 15-minute app wake-up from ever running is fixed.
 
+Upload brake: a workspace can upload at most 200 files in any rolling hour (generated images don't count). It's a safety limit against abuse or a stolen login, not a plan limit; storage limits per plan wait on pricing.
+
 Retries: when the image service has a brief problem, Studio tries again (up to 3 tries, about 1.5 s and 4 s apart, within 60 seconds). The generate call is repeated only for rate limiting, "temporarily unavailable" or a connection that never reached the service, because a timeout may already have made an image we'd pay for twice; a failed download of a finished image is retried on its own. Refusals are never retried.
 
 Admin overview: platform admins get one page (`/admin`, first in the account menu) listing what needs attention, most urgent first (setup problems, a late or failing background run, paused breakers, an offline ledger, support requests waiting over a day, more than 20% of jobs failing), plus the week's image jobs, 30 days of credit sales by currency, and links to every admin page.
@@ -106,7 +108,7 @@ Security guard rails: a test reads every server function (111) and fails CI if o
 
 Accessibility: an automated WCAG 2.1 A/AA check (axe-core) of all 29 signed-in screens and the sign-in, register and password pages found no violations on 2026-12-31, after fixes; so did the same screens at phone size and 39 open dialogs and menus. An automated keyboard walkthrough also passes: a skip link, focus moving to each new page's heading, dialogs returning focus to the button that opened them, and visible focus outlines. These checks now run in CI as browser tests (`e2e/`, `npm run test:e2e`, 83 tests): axe-core on every screen at desktop and phone size, the sign-in pages and key open dialogs and menus, plus the keyboard walkthrough, against the real app with sample server answers (`e2e/fixtures/server-answers.json`). Still to do: a person testing with a screen reader.
 
-How it was checked: the app builds and lints; 415 tests pass, including the RFC 8291 push encryption example, including the workspace access checks; every screen was rendered in a browser with sample data (the browser stood in for Base44, so no real sign-in or data was used). **Not yet tested against a real Base44 app**, because none is connected.
+How it was checked: the app builds and lints; 419 tests pass, including the RFC 8291 push encryption example, including the workspace access checks; every screen was rendered in a browser with sample data (the browser stood in for Base44, so no real sign-in or data was used). **Not yet tested against a real Base44 app**, because none is connected.
 
 Briefs and assets, how they work:
 - Approved brief versions are locked; revising creates a new version that needs approval again (owner, admin or reviewer). Saving checks the project's brand kit for banned words.
