@@ -79,8 +79,9 @@ Built on the Base44 TanStack Start starter (copied unchanged from the owner's ad
 | Team and roles | `/w/:id/team` | Built (invites are emailed when Base44 can reach the address, and always appear on sign-in) |
 | Credits and history | `/w/:id/credits` | Built; says "Billing isn't connected" until the ledger secrets are set |
 | Settings | `/w/:id/settings` | Built |
+| Workspace data export (owners): one JSON file with the workspace's projects, briefs, asset details, brand kits, consent records, licences, comments, tasks, review links and outside comments, teams and members, generations, purchases, subscriptions, escalations and the activity log. Secrets, storage keys and members' personal notification data are never included; up to 20,000 records per list; once every 10 minutes; recorded in the activity log | Settings → Export this workspace's data | Built |
 
-How it was checked: the app builds and lints; 299 tests pass, including the RFC 8291 push encryption example, including the workspace access checks; every screen was rendered in a browser with sample data (the browser stood in for Base44, so no real sign-in or data was used). **Not yet tested against a real Base44 app**, because none is connected.
+How it was checked: the app builds and lints; 302 tests pass, including the RFC 8291 push encryption example, including the workspace access checks; every screen was rendered in a browser with sample data (the browser stood in for Base44, so no real sign-in or data was used). **Not yet tested against a real Base44 app**, because none is connected.
 
 Briefs and assets, how they work:
 - Approved brief versions are locked; revising creates a new version that needs approval again (owner, admin or reviewer). Saving checks the project's brand kit for banned words.

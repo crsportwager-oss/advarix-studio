@@ -75,6 +75,8 @@ Escalation exports (`src/lib/escalation-export.js`, `exportEscalations` in `src/
 
 Escalation summary emails (`src/lib/escalation-digest.js`, `escalation-digest.server.js`) go to owners and admins who choose one on their membership (`escalation_digest`: off, daily or weekly). The 15-minute run calls `runEscalationDigests` after the other summaries: it reads each workspace's last 30 days of `EscalationEvent` records once, covers new escalations since the member's last summary (at most one period back) plus escalated tasks still open, and skips the email when there's nothing to report. Its unsubscribe link (`kind=escalation_digest`) turns only this email off; "stop all" turns it off too. Sends are recorded as `EmailNotification` kind `escalation_digest` and count toward the daily limit.
 
+Workspace data export (`src/lib/workspace-export.js`, `exportWorkspaceData` in `src/lib/workspace-export-fns.js`) is owner-only. `EXPORT_TABLES` lists each exported entity with the fields to keep or drop, and a fixed set of secret fields (tokens, password hashes, storage keys, device keys) is removed from every table. Members' personal notification records (`InboxItem`, `EmailNotification`, `PushSubscription`) are left out; a test fails if a new workspace entity is neither exported nor listed as left out.
+
 A video job follows the same flow, with the worker polling the provider and assembly running on a render worker.
 
 ## Security boundaries
