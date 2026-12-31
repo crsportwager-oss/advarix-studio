@@ -4,6 +4,7 @@ import { Bell, CheckCheck, Loader2 } from "lucide-react";
 import { useState } from "react";
 import { EmailSettingsButton } from "@/components/studio/EmailSettings";
 import { InboxRow, useMarkInbox } from "@/components/studio/Inbox";
+import { MyHistoryExport } from "@/components/studio/NotificationExport";
 import { EmptyState, ErrorState, Loading, PageHeader } from "@/components/studio/parts";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -29,7 +30,7 @@ function InboxPage() {
       <PageHeader
         title="Inbox"
         description={`Everything that needs you in this workspace. Read notifications are cleared after ${INBOX.KEEP_READ_DAYS} days.`}
-        actions={<EmailSettingsButton tenantId={tenantId} />}
+        actions={<div className="flex flex-wrap gap-2"><MyHistoryExport tenantId={tenantId} /><EmailSettingsButton tenantId={tenantId} /></div>}
       />
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Tabs value={show} onValueChange={setShow}>
