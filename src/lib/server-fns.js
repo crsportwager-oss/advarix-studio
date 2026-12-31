@@ -5,6 +5,7 @@
 //   3. checks the caller's workspace membership and role before reading or changing anything,
 //   4. only then uses the service role, scoped to that workspace.
 import { createServerFn } from "@tanstack/react-start";
+import { emailSender, sendNotifications } from "@/lib/notify.server";
 import { z } from "zod";
 import { logActivity } from "@/lib/activity.server";
 import { requireUser } from "@/lib/auth-middleware";
@@ -348,7 +349,7 @@ export const inviteMember = createServerFn({ method: "POST" })
       throw new AccessError("This person is already a member or has an invitation.", 409);
     }
     const expires = new Date(Date.now() + 14 * 24 * 3600 * 1000).toISOString();
-    await entities.Membership.create({
+    const invite = await entities.Membership.create({
       tenant_id: workspace.id,
       user_email: email,
       role: data.role,
@@ -356,9 +357,15 @@ export const inviteMember = createServerFn({ method: "POST" })
       invited_by: normalizeEmail(context.user.email),
       invite_expires_at: expires,
     });
-    // No email is sent yet (no email provider connected, Appendix E #9): the invitee sees it when they sign in.
     await logActivity({ context, entities, tenantId: workspace.id, action: "member.invite", target: { type: "member", name: email }, detail: { role: data.role } });
-    return { ok: true, expires };
+    // Base44 can always email people who already use the app; other addresses need a custom email
+    // domain on a paid plan. If the email can't go, the invitation still shows when they sign in.
+    const mail = await sendNotifications({
+      entities, send: emailSender(context), tenantId: workspace.id, kind: "invitation", recipients: [email], ref: invite.id,
+      actorEmail: context.user.email,
+      data: { actorName: context.user.full_name || normalizeEmail(context.user.email), workspaceName: workspace.name, roleLabel: data.role.replace(/^./, (c) => c.toUpperCase()), expires: new Date(expires).toUTCString().slice(5, 16) },
+    });
+    return { ok: true, expires, emailed: mail.sent > 0 };
   });
 
 /** Owners can't be demoted or removed if they are the last owner, so a workspace never loses its owner. */

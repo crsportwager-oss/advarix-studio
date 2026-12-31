@@ -12,7 +12,7 @@ const NOW = Date.parse('2027-03-01T12:00:00Z');
 
 async function world(linkOver: Rec = {}, password: string | null = null) {
   const token = newToken();
-  const tables: Record<string, Map<string, Rec>> = { ReviewLink: new Map(), ReviewComment: new Map(), Asset: new Map(), Workspace: new Map(), ActivityEvent: new Map() };
+  const tables: Record<string, Map<string, Rec>> = { ReviewLink: new Map(), ReviewComment: new Map(), Asset: new Map(), Workspace: new Map(), ActivityEvent: new Map(), Membership: new Map(), Project: new Map(), EmailNotification: new Map() };
   let n = 0;
   const entity = (name: string) => ({
     get: async (id: string) => { const r = tables[name]!.get(id); if (!r) throw new Error('not found'); return r; },
@@ -35,9 +35,10 @@ async function world(linkOver: Rec = {}, password: string | null = null) {
     token_hash: await hashToken(token), expires_at: '2027-03-08T12:00:00Z', allow_download: false,
     ...(pw ? { password_salt: pw.salt, password_hash: pw.hash } : {}), ...linkOver,
   });
-  const deps = { entities, signedUrl: async (a: Rec) => `https://files.example/${a.storage_key}?sig=x` };
+  const sent: Rec[] = [];
+  const deps: Rec = { entities, signedUrl: async (a: Rec) => `https://files.example/${a.storage_key}?sig=x` };
   const call = (o: Rec = {}) => handleReview({ method: o.method ?? 'GET', token: o.token ?? token, search: new URLSearchParams(o.query ?? ''), form: o.form ? new URLSearchParams(o.form) : null, cookieHeader: o.cookie ?? '', now: o.now ?? NOW, deps });
-  return { token, tables, call, link: () => tables.ReviewLink!.get('l1')! };
+  return { token, tables, call, deps, sent, link: () => tables.ReviewLink!.get('l1')! };
 }
 const cookieFrom = (res: Rec) => String(res.headers['Set-Cookie']).split(';')[0];
 
@@ -130,5 +131,21 @@ describe('review page', () => {
   it('offers downloads only when the link allows them', async () => {
     const w = await world({ allow_download: true });
     expect((await w.call()).body).toContain('Download');
+  });
+
+  it('emails the member who made the link when a reviewer leaves feedback', async () => {
+    const w = await world({ created_by_email: 'amara@example.com' });
+    w.tables.Membership!.set('m1', { id: 'm1', tenant_id: 'ws1', user_email: 'amara@example.com', status: 'active', role: 'editor' });
+    w.tables.Project!.set('p1', { id: 'p1', tenant_id: 'ws1', name: 'Spring glow' });
+    w.deps.sendEmail = async (m: Rec) => { w.sent.push(m); };
+    w.deps.appUrl = 'https://studio.example.com';
+    await w.call({ method: 'POST', form: { action: 'comment', asset_id: 'a1', name: 'Maya <i>', body: 'Approved!', decision: 'approved' } });
+    expect(w.sent).toHaveLength(1);
+    expect(w.sent[0]).toMatchObject({ to: 'amara@example.com', subject: 'Maya <i> approved an asset on "Spring launch"' });
+    expect(w.sent[0]!.html).toContain('Maya &lt;i&gt;');
+    expect(w.sent[0]!.html).toContain('https://studio.example.com/w/ws1/projects/p1?tab=review');
+    // A second comment soon after doesn't send another email.
+    await w.call({ method: 'POST', form: { action: 'comment', asset_id: 'a1', name: 'Maya', body: 'One more thing', decision: 'comment' } });
+    expect(w.sent).toHaveLength(1);
   });
 });

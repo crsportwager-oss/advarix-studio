@@ -6,6 +6,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { verifyCaller } from "@/lib/auth-middleware";
 import { isWellFormedToken } from "@/lib/review-links";
 import { handleReview, outagePage } from "@/lib/review-page.server";
+import { emailSender, readAppUrl } from "@/lib/notify.server";
 import { signedUrl } from "@/lib/uploads.server";
 import { serviceEntities } from "@/lib/workspace.server";
 
@@ -34,7 +35,7 @@ async function respond({ request, context }) {
     search: url.searchParams,
     form,
     cookieHeader: request.headers.get("cookie"),
-    deps: { entities: serviceEntities(context), signedUrl: (asset, seconds) => signedUrl(context, asset, seconds) },
+    deps: { entities: serviceEntities(context), signedUrl: (asset, seconds) => signedUrl(context, asset, seconds), sendEmail: emailSender(context), appUrl: readAppUrl() },
     });
   } catch (error) {
     console.error("review page failed", error?.status ?? "", String(error?.message ?? "").slice(0, 200));

@@ -2,6 +2,7 @@
 // no scripts. It runs for visitors without a login, so it only ever reads the one link the token
 // proves, and only the assets and comments of that link. Kept apart from the route so it can be tested.
 import { logActivity } from "@/lib/activity.server";
+import { sendNotifications } from "@/lib/notify.server";
 import { checkSession, hashToken, makeSession, verifyPassword } from "@/lib/review-crypto";
 import { DECISION_LABEL, REVIEW, afterFailedPassword, checkComment, isLocked, isWellFormedToken, latestDecisions, linkStatus } from "@/lib/review-links";
 import { isEvidence } from "@/lib/uploads.server";
@@ -109,6 +110,13 @@ export async function handleReview({ method, token, search, form, cookieHeader, 
       });
       const action = { approved: "review.approve", changes_requested: "review.changes" }[input.decision] ?? "review.comment";
       await logActivity({ entities, tenantId: link.tenant_id, action, actor: { type: "reviewer", name: input.name }, target: { type: "review_link", id: link.id, name: link.title }, detail: { asset_id: assetId } });
+      if (deps.sendEmail && link.created_by_email) {
+        const project = await entities.Project.get(link.project_id).catch(() => null);
+        await sendNotifications({
+          entities, send: deps.sendEmail, appUrl: deps.appUrl, tenantId: link.tenant_id, kind: "review_feedback", recipients: [link.created_by_email], ref: link.id,
+          data: { actorName: input.name, projectId: link.project_id, projectName: project?.name, linkTitle: link.title, decision: input.decision, body: input.body },
+        });
+      }
       return redirect(`${base}?ok=1${anchor}`, { "Set-Cookie": `${NAME_COOKIE}=${encodeURIComponent(input.name)}; ${cookieAttrs}; Max-Age=${30 * 86400}` });
     }
     return redirect(base);

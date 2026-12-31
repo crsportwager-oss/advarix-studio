@@ -105,7 +105,12 @@ function InviteForm({ tenantId, roles, onDone }) {
   const [role, setRole] = useState("editor");
   const invite = useMutation({
     mutationFn: () => inviteMember({ data: { tenantId, email: email.trim(), role } }),
-    onSuccess: () => { toast.success(`Invitation created for ${email.trim()}`, { description: "They'll see it on their Workspaces page when they sign in with this email." }); setEmail(""); onDone(); },
+    onSuccess: (r) => {
+      toast.success(r.emailed ? `Invitation emailed to ${email.trim()}` : `Invitation created for ${email.trim()}`, {
+        description: r.emailed ? "They can accept it after signing in with this email." : "We couldn't email it, so let them know. They'll see it on their Workspaces page when they sign in with this email.",
+      });
+      setEmail(""); onDone();
+    },
     onError: (e) => toast.error(friendlyError(e)),
   });
   return (
