@@ -2,7 +2,7 @@
 // every 15 minutes. Each assignee gets at most one email per sweep listing their tasks that are due
 // tomorrow, due today, or were due yesterday, once their local time has passed REMINDER_HOUR. Each
 // reminder is sent once per task and due date; moving the due date starts them again.
-import { REMINDER_HOUR, addDays, localClock, reminderKey, reminderStage } from "@/lib/notify";
+import { REMINDER_HOUR, addDays, isQuiet, localClock, reminderKey, reminderStage } from "@/lib/notify";
 import { pruneInbox } from "@/lib/inbox.server";
 import { readVapid, sendNotifications } from "@/lib/notify.server";
 import { normalizeEmail } from "@/lib/workspace.server";
@@ -48,6 +48,8 @@ export async function runReminderSweep({ entities, send, appUrl, now = Date.now(
       const member = members.find((m) => normalizeEmail(m.user_email) === email);
       // Everyone with due tasks gets the inbox item; email and push follow their choices.
       if (!member) continue;
+      // During quiet hours the reminder waits; a later sweep sends it once they end.
+      if (isQuiet(member, workspace.notification_policy, now)) continue;
       const clock = localClock(now, member.reminder_timezone);
       if (clock.hour < REMINDER_HOUR) continue;
       const due = theirs

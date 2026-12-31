@@ -55,6 +55,19 @@
       "format": "date-time",
       "description": "When the last summary email was sent; the next one lists what arrived after this"
     },
+    "quiet_hours": {
+      "type": "object",
+      "description": "The member's quiet hours: enabled, start and end (HH:MM in their time zone), weekends; missing means the workspace default"
+    },
+    "quiet_pending": {
+      "type": "boolean",
+      "description": "Emails were saved during quiet hours and a catch-up email is due when they end"
+    },
+    "quiet_pending_since": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When the first saved email arrived; the catch-up lists unread items from then"
+    },
     "email_unsubscribe_token": {
       "type": "string",
       "description": "Random value in the member's unsubscribe links. It can only turn this member's emails off"

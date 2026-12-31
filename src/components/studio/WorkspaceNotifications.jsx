@@ -3,6 +3,7 @@ import { BellRing, Loader2, Mail, Smartphone } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { ErrorState, Loading, friendlyError } from "@/components/studio/parts";
+import { QuietHoursEditor } from "@/components/studio/QuietHours";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
@@ -84,12 +85,17 @@ function Editor({ data, draft, setDraft, save }) {
             ))}
           </tbody>
         </table>
+        <div className="rounded-xl border border-border p-4">
+          <QuietHoursEditor id="def-quiet" label="Default quiet hours" value={draft.defaults.quiet}
+            onChange={(quiet) => setDraft((d) => ({ ...d, defaults: { ...d.defaults, quiet } }))}
+            help="In each member's own time zone. Push pauses and emails wait until quiet hours end, then arrive as one email." />
+        </div>
       </fieldset>
 
       <div className="rounded-xl bg-muted/40 p-4 text-sm" aria-label="Team overview">
         <p className="font-medium">Your team today</p>
         <p className="mt-1 text-muted-foreground">
-          {plural(o.members, "active member")} · {o.usingDefaults} using the defaults · {o.delivery.daily} on a daily summary · {o.delivery.weekly} on a weekly summary · {o.withPush} with push on a device
+          {plural(o.members, "active member")} · {o.usingDefaults} using the defaults · {o.delivery.daily} on a daily summary · {o.delivery.weekly} on a weekly summary · {o.quietHours ?? 0} with quiet hours · {o.withPush} with push on a device
         </p>
         {Object.entries(o.emailOff).some(([, n]) => n > 0) && (
           <p className="mt-1 text-muted-foreground">
@@ -100,7 +106,7 @@ function Editor({ data, draft, setDraft, save }) {
       </div>
 
       <div className="flex flex-wrap gap-2">
-        <Button type="submit" disabled={!dirty || save.isPending}>{save.isPending && <Loader2 className="mr-1 h-4 w-4 animate-spin" />}Save notification settings</Button>
+        <Button type="submit" disabled={!dirty || save.isPending || (draft.defaults.quiet.enabled && draft.defaults.quiet.start === draft.defaults.quiet.end && !draft.defaults.quiet.weekends)}>{save.isPending && <Loader2 className="mr-1 h-4 w-4 animate-spin" />}Save notification settings</Button>
         {dirty && <Button type="button" variant="ghost" disabled={save.isPending} onClick={() => setDraft(strip(data.policy))}>Discard changes</Button>}
       </div>
     </form>

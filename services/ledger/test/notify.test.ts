@@ -96,7 +96,7 @@ describe('sending', () => {
   it('emails active members who want it, never the actor, and records each email', async () => {
     const s = store();
     const r = await sendNotifications({ ...s, vapid: null, tenantId: 'ws1', kind: 'mention', recipients: ['ADA@example.com', 'kofi@example.com', 'gone@example.com', 'outsider@x.com', 'me@example.com'], actorEmail: 'me@example.com', ref: 'c1', data: { projectId: 'p1', projectName: 'Spring', actorName: 'Me' }, appUrl: APP, now: NOW });
-    expect(r).toEqual({ sent: 1, pushed: 0, inboxed: 2, digested: 0, skipped: 3, held: 0, failed: 0 });
+    expect(r).toEqual({ sent: 1, pushed: 0, inboxed: 2, digested: 0, quieted: 0, skipped: 3, held: 0, failed: 0 });
     // Kofi has mention emails off but still gets the inbox item; the actor and non-members get nothing.
     expect([...s.tables.InboxItem!.values()].map((i) => i.user_email).sort()).toEqual(['ada@example.com', 'kofi@example.com']);
     expect(s.sent.map((m) => m.to)).toEqual(['ada@example.com']);
@@ -127,10 +127,10 @@ describe('sending', () => {
   it('records a failure without the address in the reason, and never throws', async () => {
     const s = store();
     const r = await sendNotifications({ ...s, vapid: null, send: async () => { throw new Error('Cannot email new@example.com: no custom domain'); }, tenantId: 'ws1', kind: 'assignment', recipients: ['ada@example.com'], ref: 'k1', data: {}, appUrl: null, now: NOW });
-    expect(r).toEqual({ sent: 0, pushed: 0, inboxed: 1, digested: 0, skipped: 0, held: 0, failed: 1 });
+    expect(r).toEqual({ sent: 0, pushed: 0, inboxed: 1, digested: 0, quieted: 0, skipped: 0, held: 0, failed: 1 });
     expect([...s.tables.EmailNotification!.values()][0]).toMatchObject({ status: 'failed', error: 'Cannot email [address] no custom domain' });
     const broken = await sendNotifications({ entities: {}, vapid: null, send: s.send, tenantId: 'ws1', kind: 'mention', recipients: ['ada@example.com'], data: { workspaceName: 'x' }, now: NOW });
-    expect(broken).toEqual({ sent: 0, pushed: 0, inboxed: 0, digested: 0, skipped: 0, held: 0, failed: 0 });
+    expect(broken).toEqual({ sent: 0, pushed: 0, inboxed: 0, digested: 0, quieted: 0, skipped: 0, held: 0, failed: 0 });
   });
 });
 

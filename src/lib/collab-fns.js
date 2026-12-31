@@ -8,7 +8,7 @@ import { requireUser } from "@/lib/auth-middleware";
 import {
   COLLAB, COMMENT_ROLES, TASK_ROLES, checkCommentBody, checkTask, commentRights, extractMentions, sortTasks, taskRights, toThreads,
 } from "@/lib/collab";
-import { DELIVERY, EMAIL_KINDS, REMINDER_HOUR, deliveryOf, emailPrefs, normalizePolicy, oneLine, pushPrefs, usesDefaults, validTimeZone } from "@/lib/notify";
+import { DELIVERY, EMAIL_KINDS, REMINDER_HOUR, cleanQuiet, deliveryOf, emailPrefs, isQuiet, normalizePolicy, oneLine, pushPrefs, quietOf, usesDefaults, validTimeZone } from "@/lib/notify";
 import { updateCommentText } from "@/lib/inbox.server";
 import { readVapid } from "@/lib/notify.server";
 import { checkSubscription, sendWebPush } from "@/lib/webpush.server";
@@ -311,6 +311,7 @@ function deliveryChange(membership, policy, delivery) {
   const window = membership.digest_last_at ?? normalizePolicy(policy).delivery_since;
   return { email_delivery: delivery, ...(window ? { digest_last_at: window } : {}) };
 }
+const quietInput = z.object({ enabled: z.boolean(), start: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/), end: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/), weekends: z.boolean() });
 const kindFlags = z.object(Object.fromEntries(Object.keys(EMAIL_KINDS).map((k) => [k, z.boolean()])));
 /** The browser's time zone, if it's real and different from what's saved. */
 const zoneChange = (membership, tz) => {
@@ -343,7 +344,8 @@ export const getEmailSettings = createServerFn({ method: "GET" })
     return {
       prefs: emailPrefs(membership, policy), pushPrefs: pushPrefs(membership, policy), delivery: deliveryOf(membership, policy), email,
       // What the workspace's admins allow; the dialog shows switches as off and locked when not.
-      allowed: { email: normalizePolicy(policy).email, push: normalizePolicy(policy).push }, usesDefaults: usesDefaults(membership), timeZone: membership.reminder_timezone ?? null, reminderHour: REMINDER_HOUR,
+      allowed: { email: normalizePolicy(policy).email, push: normalizePolicy(policy).push }, usesDefaults: usesDefaults(membership),
+      quiet: quietOf(membership, policy), quietNow: isQuiet(membership, policy), timeZone: membership.reminder_timezone ?? null, reminderHour: REMINDER_HOUR,
       // The VAPID public key isn't secret: browsers need it to subscribe.
       push: { ready: Boolean(vapid), publicKey: vapid?.publicKey ?? null, devices: devices.map((d) => ({ id: d.id, label: d.label || "A browser", endpoint: d.endpoint, created_date: d.created_date, last_sent_at: d.last_sent_at ?? null })) },
     };
@@ -351,7 +353,7 @@ export const getEmailSettings = createServerFn({ method: "GET" })
 
 export const saveEmailSettings = createServerFn({ method: "POST" })
   .middleware([requireUser])
-  .validator(z.object({ tenantId: id, prefs: kindFlags, pushPrefs: kindFlags.optional(), delivery: z.enum(Object.keys(DELIVERY)).optional(), timeZone: timeZoneInput }))
+  .validator(z.object({ tenantId: id, prefs: kindFlags, pushPrefs: kindFlags.optional(), delivery: z.enum(Object.keys(DELIVERY)).optional(), quiet: quietInput.optional(), timeZone: timeZoneInput }))
   .handler(async ({ data, context }) => {
     const { entities, workspace, membership } = await requireWorkspaceRole(context, data.tenantId);
     const policy = workspace.notification_policy ?? null;
@@ -361,9 +363,11 @@ export const saveEmailSettings = createServerFn({ method: "POST" })
       ...(data.pushPrefs ? { push_prefs: data.pushPrefs } : {}),
       ...zoneChange(membership, data.timeZone),
       ...deliveryChange(membership, policy, delivery),
+      // Saving makes quiet hours the member's own too.
+      quiet_hours: data.quiet ? cleanQuiet(data.quiet) : quietOf(membership, policy),
     };
     await entities.Membership.update(membership.id, change);
-    return { prefs: data.prefs, pushPrefs: data.pushPrefs ?? pushPrefs(membership, policy), delivery, usesDefaults: false };
+    return { prefs: data.prefs, pushPrefs: data.pushPrefs ?? pushPrefs(membership, policy), delivery, quiet: data.quiet ? cleanQuiet(data.quiet) : quietOf(membership, policy), usesDefaults: false };
   });
 
 // ---------- Push devices ----------

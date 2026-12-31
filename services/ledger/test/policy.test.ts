@@ -110,7 +110,7 @@ describe('team overview', () => {
       { user_email: 'c@x.com', email_delivery: 'instant', email_prefs: ALL_ON },
     ];
     const o = N.policyOverview(members, [{ user_email: 'b@x.com' }, { user_email: 'b@x.com' }, { user_email: 'gone@x.com' }], policy);
-    expect(o).toEqual({ members: 3, usingDefaults: 1, delivery: { instant: 1, daily: 1, weekly: 1 }, emailOff: { mention: 1, assignment: 0, reply: 1, review_feedback: 0, due_reminder: 0 }, withPush: 1 });
+    expect(o).toEqual({ members: 3, usingDefaults: 1, delivery: { instant: 1, daily: 1, weekly: 1 }, emailOff: { mention: 1, assignment: 0, reply: 1, review_feedback: 0, due_reminder: 0 }, quietHours: 0, withPush: 1 });
     expect(JSON.stringify(o)).not.toContain('@');
   });
 });

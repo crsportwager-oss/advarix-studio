@@ -2,7 +2,7 @@
 // failure is recorded and reported, and never stops the action that caused it. Email addresses and
 // message text are never logged.
 import { secrets } from "base44:runtime";
-import { LIMITS, TRANSACTIONAL, allowedByLimits, cleanAppUrl, heldForDigest, renderEmail, renderPush, wants, wantsPush } from "@/lib/notify";
+import { LIMITS, TRANSACTIONAL, allowedByLimits, cleanAppUrl, heldForDigest, isQuiet, renderEmail, renderPush, wants, wantsPush } from "@/lib/notify";
 import { newToken } from "@/lib/review-crypto";
 import { addToInbox } from "@/lib/inbox.server";
 import { importVapidKey, sendWebPush } from "@/lib/webpush.server";
@@ -72,7 +72,8 @@ async function pushToMember({ entities, vapid, pushFetch, tenantId, email, kind,
 export async function sendNotifications({ entities, send, tenantId, kind, recipients, actorEmail = null, ref = null, data = {}, appUrl = readAppUrl(), now = Date.now(), vapid, pushFetch = fetch }) {
   // held: emails or pushes not sent because of the repeat or daily limits (tried again by reminders).
   // digested: emails left for the member's daily or weekly summary.
-  const result = { sent: 0, pushed: 0, inboxed: 0, digested: 0, skipped: 0, held: 0, failed: 0 };
+  // quieted: push skipped or email saved for later because it's the member's quiet hours.
+  const result = { sent: 0, pushed: 0, inboxed: 0, digested: 0, quieted: 0, skipped: 0, held: 0, failed: 0 };
   try {
     const actor = actorEmail ? normalizeEmail(actorEmail) : null;
     const wanted = [...new Set((recipients ?? []).filter(Boolean).map(normalizeEmail))].filter((e) => e && e !== actor);
@@ -91,7 +92,10 @@ export async function sendNotifications({ entities, send, tenantId, kind, recipi
       // The in-app inbox always gets it (members only; never invitations), whatever the email and push choices.
       if (membership && !TRANSACTIONAL.has(kind) && await addToInbox({ entities, tenantId, email, kind, ref, data: { ...base, ref }, now })) result.inboxed += 1;
       const byEmail = TRANSACTIONAL.has(kind) ? Boolean(membership) : Boolean(membership) && wants(membership, kind, policy);
-      const byPush = Boolean(membership && push) && wantsPush(membership, kind, policy);
+      // Quiet hours never apply to invitations: the person isn't a member yet.
+      const quiet = Boolean(membership) && !TRANSACTIONAL.has(kind) && isQuiet(membership, policy, now);
+      const byPush = Boolean(membership && push) && !quiet && wantsPush(membership, kind, policy);
+      if (quiet && push && wantsPush(membership, kind, policy)) result.quieted += 1;
       if (!byEmail && !byPush) { result.skipped += 1; return; }
       const history = await entities.EmailNotification.filter({ tenant_id: tenantId, recipient_email: email }, "-created_date", LIMITS.perDay * 2);
       const record = { tenant_id: tenantId, recipient_email: email, kind, ref_id: ref ?? null };
@@ -113,6 +117,17 @@ export async function sendNotifications({ entities, send, tenantId, kind, recipi
       if (!allowedByLimits({ kind, ref, history, now, channel: "email" }).ok) { result.skipped += 1; result.held += 1; return; }
       // Members on a daily or weekly summary get this in their next summary email instead.
       if (heldForDigest(membership, kind, policy)) { result.digested += 1; return; }
+      if (quiet) {
+        // Saved for the "while you were away" email sent when quiet hours end (runQuietCatchUp).
+        if (!membership.quiet_pending) {
+          const since = new Date(now - 1000).toISOString();
+          await entities.Membership.update(membership.id, { quiet_pending: true, quiet_pending_since: since });
+          membership.quiet_pending = true;
+          membership.quiet_pending_since = since;
+        }
+        result.quieted += 1;
+        return;
+      }
       const unsubscribeUrl = TRANSACTIONAL.has(kind) ? null : await unsubscribeLink(entities, membership, appUrl, kind);
       const { subject, html, text } = renderEmail(kind, base, { appUrl, unsubscribeUrl });
       try {
