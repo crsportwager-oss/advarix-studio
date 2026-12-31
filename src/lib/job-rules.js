@@ -1,0 +1,41 @@
+// Checks run before a generation is estimated, and again just before it is charged (consent can be
+// withdrawn and licences can expire in between). Pure functions, so they're tested directly.
+import { findBannedTerms } from "@/lib/brand-check";
+import { checkCommercialUse, checkConsent } from "@/lib/rights";
+
+export const PROMPT_MIN = 3;
+export const PROMPT_MAX = 2000;
+
+/**
+ * @returns {{code: string, message: string}[]} empty when the request may go ahead.
+ * references: [{ asset, licence }], person: null or { consent } when a real person will be shown.
+ */
+export function checkGenerationRequest({ model, prompt, count, brand, references = [], person = null }, now = Date.now()) {
+  const problems = [];
+  const add = (code, message) => problems.push({ code, message });
+  const text = String(prompt ?? "").trim();
+
+  if (!model) return [{ code: "VALIDATION_FAILED", message: "Choose what to make." }];
+  if (text.length < PROMPT_MIN) add("VALIDATION_FAILED", "Describe what you want to make.");
+  if (text.length > PROMPT_MAX) add("VALIDATION_FAILED", `Keep the description under ${PROMPT_MAX} characters.`);
+  if (!Number.isInteger(count) || count < 1 || count > model.maxCount) add("VALIDATION_FAILED", `You can make 1 to ${model.maxCount} at a time.`);
+  if (references.length > model.maxReferences) add("VALIDATION_FAILED", `Use up to ${model.maxReferences} reference images.`);
+
+  const banned = findBannedTerms([text], brand?.banned_terms);
+  if (banned.length) add("POLICY_BLOCKED", `The brand kit "${brand.name}" doesn't allow: ${banned.join(", ")}.`);
+
+  for (const { asset, licence } of references) {
+    if (asset.type !== "image" || asset.status !== "ready") {
+      add("VALIDATION_FAILED", `"${asset.name}" can't be used as a reference; only ready images can.`);
+      continue;
+    }
+    const rights = checkCommercialUse(asset, licence, now);
+    if (!rights.ok) add(rights.code, `"${asset.name}": ${rights.reason}`);
+  }
+
+  if (person) {
+    const c = checkConsent(person.consent, { use: "ai_likeness", kind: "likeness" }, now);
+    if (!c.ok) add(c.code, c.reason);
+  }
+  return problems;
+}

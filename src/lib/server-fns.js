@@ -195,8 +195,11 @@ export const createProject = createServerFn({ method: "POST" })
   .middleware([requireUser])
   .validator(z.object({ tenantId: id, project: projectInput }))
   .handler(async ({ data, context }) => {
-    const { entities, workspace } = await requireWorkspaceRole(context, data.tenantId, CAN.edit);
+    const { entities, workspace, membership } = await requireWorkspaceRole(context, data.tenantId, CAN.edit);
     if (data.project.brand_id) await getOwned(entities, "Brand", data.project.brand_id, workspace.id);
+    if (data.project.max_approved_spend != null && !CAN.manageWorkspace.includes(membership.role)) {
+      throw new AccessError("Only owners and admins can set a project's spending cap.");
+    }
     const p = await entities.Project.create({
       tenant_id: workspace.id,
       name: data.project.name,
@@ -223,6 +226,7 @@ export const getProject = createServerFn({ method: "GET" })
       brand: brand && brand.tenant_id === workspace.id ? { id: brand.id, name: brand.name } : null,
       brands: brands.map((b) => ({ id: b.id, name: b.name })),
       canEdit: CAN.edit.includes(membership.role),
+      canSetCap: CAN.manageWorkspace.includes(membership.role),
     };
   });
 
@@ -236,10 +240,17 @@ export const updateProject = createServerFn({ method: "POST" })
     }),
   )
   .handler(async ({ data, context }) => {
-    const { entities, workspace } = await requireWorkspaceRole(context, data.tenantId, CAN.edit);
-    await getOwned(entities, "Project", data.projectId, workspace.id);
+    const { entities, workspace, membership } = await requireWorkspaceRole(context, data.tenantId, CAN.edit);
+    const project = await getOwned(entities, "Project", data.projectId, workspace.id);
     if (data.changes.brand_id) await getOwned(entities, "Brand", data.changes.brand_id, workspace.id);
+    const capChanged = "max_approved_spend" in data.changes && (data.changes.max_approved_spend ?? null) !== (project.max_approved_spend ?? null);
+    if (capChanged && !CAN.manageWorkspace.includes(membership.role)) {
+      throw new AccessError("Only owners and admins can change a project's spending cap.");
+    }
     await entities.Project.update(data.projectId, data.changes);
+    // The ledger enforces the cap when credits are reserved; it is synced again before every job, so
+    // a sync that fails here (billing not connected yet) is caught up later.
+    if (capChanged) await syncLedger(() => ledger.setProjectCap(workspace.id, project.id, data.changes.max_approved_spend ?? null));
     return { ok: true };
   });
 

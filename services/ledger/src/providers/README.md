@@ -1,6 +1,6 @@
 # Provider adapters
 
-This is the **only** folder allowed to call AI provider APIs or SDKs (Section 11: "No agent has direct provider credentials").
+This folder and the app's `src/lib/providers/` are the **only** places allowed to call AI provider APIs, SDKs or Base44's AI calls (Section 11: "No agent has direct provider credentials").
 
 Rules for every adapter added here:
 

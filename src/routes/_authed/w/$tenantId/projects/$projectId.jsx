@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { AssetLibrary } from "@/components/studio/AssetLibrary";
 import { BriefPanel } from "@/components/studio/BriefPanel";
+import { GeneratePanel } from "@/components/studio/GeneratePanel";
 import { ProjectFields } from "@/components/studio/ProjectForm";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ErrorState, Loading, STATUS_LABELS, formatDate, friendlyError } from "@/components/studio/parts";
@@ -17,7 +18,7 @@ import { projectQuery } from "@/lib/studio-queries";
 
 export const Route = createFileRoute("/_authed/w/$tenantId/projects/$projectId")({
   head: () => ({ meta: [{ title: "Project · Advarix Studio" }] }),
-  validateSearch: z.object({ tab: z.enum(["details", "brief", "assets"]).catch("details").default("details") }),
+  validateSearch: z.object({ tab: z.enum(["details", "brief", "create", "assets"]).catch("details").default("details") }),
   component: ProjectPage,
 });
 
@@ -45,7 +46,7 @@ function ProjectPage() {
   });
 
   if (isPending || !form) return error ? <ErrorState error={error} onRetry={refetch} /> : <Loading />;
-  const { project, brands, canEdit } = data;
+  const { project, brands, canEdit, canSetCap } = data;
   const dirty = FIELDS.some((f) => (form[f] ?? null) !== (project[f] ?? null));
 
   return (
@@ -74,6 +75,7 @@ function ProjectPage() {
         <TabsList className="mb-6">
           <TabsTrigger value="details">Details</TabsTrigger>
           <TabsTrigger value="brief">Brief</TabsTrigger>
+          <TabsTrigger value="create">Create</TabsTrigger>
           <TabsTrigger value="assets">Assets</TabsTrigger>
         </TabsList>
         <TabsContent value="details">
@@ -81,7 +83,7 @@ function ProjectPage() {
             <section className="rounded-2xl border border-border bg-card p-6 lg:col-span-3" aria-labelledby="details-h">
               <h2 id="details-h" className="mb-5 font-medium">Details</h2>
               <form onSubmit={(e) => { e.preventDefault(); if (form.name?.trim()) save.mutate({ ...form, name: form.name.trim() }); }}>
-                <ProjectFields value={form} onChange={setForm} brands={brands} disabled={!canEdit} />
+                <ProjectFields value={form} onChange={setForm} brands={brands} disabled={!canEdit} canSetCap={canSetCap} />
                 {canEdit && (
                   <div className="mt-6 flex justify-end">
                     <Button type="submit" disabled={!dirty || !form.name?.trim() || save.isPending}>{save.isPending ? "Saving…" : "Save changes"}</Button>
@@ -106,6 +108,7 @@ function ProjectPage() {
           </div>
         </TabsContent>
         <TabsContent value="brief"><BriefPanel tenantId={tenantId} projectId={projectId} /></TabsContent>
+        <TabsContent value="create"><GeneratePanel tenantId={tenantId} projectId={projectId} /></TabsContent>
         <TabsContent value="assets"><AssetLibrary tenantId={tenantId} projectId={projectId} /></TabsContent>
       </Tabs>
     </>

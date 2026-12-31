@@ -13,6 +13,7 @@ import { randomUUID } from 'node:crypto';
 import { AdvarixError } from './errors.js';
 import { withTx, type Db, type Tx } from './db.js';
 import { roleAllows, type Action, type Role } from './permissions.js';
+import { priceFloor, PLANNING_MARGIN } from './pricing.js';
 import { assertTransition, type JobState } from './stateMachine.js';
 
 export type Channel = 'ui' | 'api' | 'agent' | 'workflow';
@@ -382,6 +383,87 @@ export class CostGateway {
   }
 
   /** A workspace's credit history, newest first, for the user-facing ledger (Section 14). */
+  /**
+   * Set a model's price from a date (Section 15). Operator-only: run from the command line, never exposed over HTTP.
+   * Refused when it would sell below the margin floor: credits_per_unit × lowest price paid per credit must cover
+   * direct cost ÷ (1 − margin target). Approved jobs keep their own price snapshot (C16).
+   */
+  async setPrice(p: {
+    providerModelId: string; unit: string; creditsPerUnit: number; directCostMicrosPerUnit: number;
+    lowestCreditPriceMicros: number; marginTarget?: number; effectiveFrom?: Date;
+  }): Promise<{ id: number; floorCreditsPerUnit: number }> {
+    if (!p.providerModelId?.trim() || !p.unit?.trim()) throw new AdvarixError('VALIDATION_FAILED', 'providerModelId and unit are required.');
+    assertPositiveInt('creditsPerUnit', p.creditsPerUnit);
+    assertPositiveInt('lowestCreditPriceMicros', p.lowestCreditPriceMicros);
+    assertNonNegativeInt('directCostMicrosPerUnit', p.directCostMicrosPerUnit);
+    const floorMicros = priceFloor(p.directCostMicrosPerUnit, p.marginTarget ?? PLANNING_MARGIN);
+    const floorCreditsPerUnit = Math.ceil(floorMicros / p.lowestCreditPriceMicros);
+    if (p.creditsPerUnit * p.lowestCreditPriceMicros < floorMicros) {
+      throw new AdvarixError('VALIDATION_FAILED', `This price is below the margin floor. Charge at least ${floorCreditsPerUnit} credits per ${p.unit}.`, {
+        details: { floor_credits_per_unit: floorCreditsPerUnit },
+      });
+    }
+    const r = await this.db.query(
+      `INSERT INTO cost_config (provider_model_id, unit, credits_per_unit, direct_cost_micros_per_unit, effective_from)
+       VALUES ($1, $2, $3, $4, $5) RETURNING id`,
+      [p.providerModelId, p.unit, p.creditsPerUnit, p.directCostMicrosPerUnit, p.effectiveFrom ?? this.clock()],
+    );
+    return { id: Number(r.rows[0].id), floorCreditsPerUnit };
+  }
+
+  /**
+   * Set or remove a spending limit, mirrored from the Base44 app (e.g. a project's spending cap). Trusted call:
+   * the app has already checked the member may change it. null switches the limit off. Idempotent.
+   */
+  async upsertBudgetLimit(p: { tenantId: string; scope: 'tenant' | 'team' | 'project' | 'user'; scopeId: string; period: 'daily' | 'monthly' | 'lifetime'; limitCredits: number | null }): Promise<{ ok: true }> {
+    if (!['tenant', 'team', 'project', 'user'].includes(p.scope) || !['daily', 'monthly', 'lifetime'].includes(p.period) || !p.scopeId?.trim()) {
+      throw new AdvarixError('VALIDATION_FAILED', 'A valid scope, scopeId and period are required.');
+    }
+    if (p.limitCredits === null) {
+      await this.db.query('UPDATE budget_limits SET active = false WHERE tenant_id = $1 AND scope = $2 AND scope_id = $3 AND period = $4', [p.tenantId, p.scope, p.scopeId, p.period]);
+      return { ok: true };
+    }
+    assertNonNegativeInt('limitCredits', p.limitCredits);
+    await this.db.query(
+      `INSERT INTO budget_limits (tenant_id, scope, scope_id, period, limit_credits) VALUES ($1,$2,$3,$4,$5)
+       ON CONFLICT (tenant_id, scope, scope_id, period) DO UPDATE SET limit_credits = EXCLUDED.limit_credits, active = true`,
+      [p.tenantId, p.scope, p.scopeId, p.period, p.limitCredits],
+    );
+    return { ok: true };
+  }
+
+  /** Current customer prices (credits per unit) for the given models. Our direct cost is never returned. */
+  async listPrices(p: { providerModelIds: string[] }): Promise<Array<{ provider_model_id: string; unit: string; credits_per_unit: number }>> {
+    const ids = (p.providerModelIds ?? []).slice(0, 50);
+    if (!ids.length) return [];
+    const r = await this.db.query(
+      `SELECT DISTINCT ON (provider_model_id) provider_model_id, unit, credits_per_unit
+         FROM cost_config WHERE provider_model_id = ANY($1) AND effective_from <= $2
+        ORDER BY provider_model_id, effective_from DESC, id DESC`,
+      [ids, this.clock()],
+    );
+    return r.rows.map((row) => ({ provider_model_id: row.provider_model_id, unit: row.unit, credits_per_unit: Number(row.credits_per_unit) }));
+  }
+
+  /** One job, only if it belongs to the workspace and the caller may view credits there. */
+  async getTenantJob(p: { tenantId: string; actorId: string; jobId: string }): Promise<Job> {
+    await this.requireRole(this.db, p.tenantId, p.actorId, 'credits.view');
+    const job = await this.getJob(p.jobId);
+    if (job.tenant_id !== p.tenantId) throw new AdvarixError('NOT_FOUND', 'Job not found.');
+    return job;
+  }
+
+  /** Recent jobs in a workspace, optionally for one project. */
+  async listJobs(p: { tenantId: string; actorId: string; projectId?: string; limit?: number }): Promise<Job[]> {
+    await this.requireRole(this.db, p.tenantId, p.actorId, 'credits.view');
+    const limit = Math.min(Math.max(Number(p.limit ?? 50), 1), 200);
+    const r = await this.db.query(
+      `SELECT * FROM jobs WHERE tenant_id = $1 AND ($2::text IS NULL OR project_id = $2) ORDER BY created_at DESC LIMIT $3`,
+      [p.tenantId, p.projectId ?? null, limit],
+    );
+    return r.rows.map(toJob);
+  }
+
   async listEntries(p: { tenantId: string; actorId: string; limit?: number }): Promise<Array<Record<string, unknown>>> {
     await this.requireRole(this.db, p.tenantId, p.actorId, 'credits.view');
     const limit = Math.min(Math.max(Number(p.limit ?? 50), 1), 200);
@@ -514,6 +596,8 @@ export class CostGateway {
           tenantId: job.tenant_id, type: 'reserve', amount: job.worst_case_credits, key: `reserve:${job.id}`,
           reason: 'job_reserve', actorId, correlationId: job.correlation_id, jobId: job.id,
         });
+        // The deadline counts from approval, not from the estimate, which may have sat unapproved for a while.
+        await tx.query('UPDATE jobs SET deadline_at = $2::timestamptz + (deadline_at - created_at) WHERE id = $1 AND deadline_at IS NOT NULL', [job.id, this.clock()]);
         const updated = await this.setState(tx, job, 'reserved', actorId, 'authorized', { reserved_credits: job.worst_case_credits });
         await this.audit(tx, {
           tenantId: job.tenant_id, actorId, action: 'job.reserve', targetType: 'job', targetId: job.id, outcome: 'allowed',
@@ -524,9 +608,16 @@ export class CostGateway {
     );
   }
 
-  async markQueued(jobId: string, actorId = 'system:queue'): Promise<Job> {
+  /**
+   * Move a reserved job to the queue. With exclusive, only the first caller succeeds and any other gets
+   * INVALID_STATE_TRANSITION, so two workers (or two clicks on Approve) never both call the provider.
+   */
+  async markQueued(jobId: string, actorId = 'system:queue', opts: { exclusive?: boolean } = {}): Promise<Job> {
     return withTx(this.db, async (tx) => {
       const job = await this.lockJob(tx, jobId);
+      if (opts.exclusive && job.state !== 'reserved') {
+        throw new AdvarixError('INVALID_STATE_TRANSITION', 'This job has already been started.', { details: { state: job.state } });
+      }
       if (job.state === 'queued') return job;
       return this.setState(tx, job, 'queued', actorId, 'queued');
     });
@@ -736,7 +827,7 @@ export class CostGateway {
   /** Find jobs stuck in queued or running past their deadline and fail them without charge (Section 34). */
   async reconcileStuckJobs(): Promise<string[]> {
     const r = await this.db.query(
-      `SELECT id FROM jobs WHERE state IN ('queued', 'running') AND deadline_at < $1 ORDER BY deadline_at LIMIT 500`,
+      `SELECT id FROM jobs WHERE state IN ('reserved', 'queued', 'running') AND deadline_at < $1 ORDER BY deadline_at LIMIT 500`,
       [this.clock()],
     );
     const failed: string[] = [];

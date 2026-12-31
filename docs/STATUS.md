@@ -47,11 +47,12 @@ Built on the Base44 TanStack Start starter (copied unchanged from the owner's ad
 | Brand kits | `/w/:id/brands` | Built |
 | Consent records (record with signed form, view, withdraw) | `/w/:id/rights` | Built |
 | Licences (add, edit, expiry warnings, link to assets) | `/w/:id/rights?tab=licences`, asset detail panel | Built |
+| Paid image generation (price → approve → generate → charge for what's delivered), history | `/w/:id/projects/:pid?tab=create` | Built; switched off until billing is connected and a price is set |
 | Team and roles | `/w/:id/team` | Built (invites appear on sign-in; no email provider yet) |
 | Credits and history | `/w/:id/credits` | Built; says "Billing isn't connected" until the ledger secrets are set |
 | Settings | `/w/:id/settings` | Built |
 
-How it was checked: the app builds and lints; 88 tests pass, including the workspace access checks; every screen was rendered in a browser with sample data (the browser stood in for Base44, so no real sign-in or data was used). **Not yet tested against a real Base44 app**, because none is connected.
+How it was checked: the app builds and lints; 109 tests pass, including the workspace access checks; every screen was rendered in a browser with sample data (the browser stood in for Base44, so no real sign-in or data was used). **Not yet tested against a real Base44 app**, because none is connected.
 
 Briefs and assets, how they work:
 - Approved brief versions are locked; revising creates a new version that needs approval again (owner, admin or reviewer). Saving checks the project's brand kit for banned words.
@@ -61,4 +62,12 @@ Consent and licences, how they work:
 - Consent records need a signed form (PDF or photo), are locked once saved, and can only be withdrawn (owners and admins, with the reason recorded). Minors need a named parent or guardian. Contact details and the signed form are visible to owners and admins only; the form is kept out of the asset library, and opening it checks that it hasn't changed since it was recorded.
 - `src/lib/rights.js` holds the rules the job flow will enforce: `checkConsent` (CONSENT_REQUIRED) and `checkCommercialUse` (RIGHTS_UNVERIFIED). Both are tested, including the Section 24 case that blocks a real person's likeness without consent.
 
-Next: connect the Base44 app; then the first paid job flow (estimate → approve → run), which will call these checks.
+Paid job flow, how it works:
+- **Get price**: the server checks the request (brand kit's banned words, a commercial licence for every reference image, active consent covering AI likeness when a real person is shown) and asks the ledger for an estimate. Nothing is charged.
+- **Approve**: the checks run again (consent may have been withdrawn since), the project's spending cap is synced to the ledger, credits for the worst case are reserved, and the job is claimed so a second click can't start it twice. Then the images are generated through `src/lib/providers/`, the only app folder allowed to call an AI model (test C14).
+- **Charge**: delivered images are charged at the approved price; the rest of the reservation is released. Outages and refusals are free. If the request is cut off, the ledger refunds the job once its 15-minute deadline passes (it checks every minute).
+- Generated images go to the project's assets with the prompt, model, job and consent recorded. They start with no licence, because the provider's commercial-use terms aren't confirmed.
+- Prices live only in the ledger. Set one with `npm run set-price` in `services/ledger`; it refuses prices below the 70% margin floor.
+- Project spending caps are now enforced by the ledger, and only owners and admins can change them.
+
+Next: connect the Base44 app and the ledger, confirm the image service's cost and terms, set its price, then try a real job.

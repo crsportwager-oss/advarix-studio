@@ -17,3 +17,5 @@ Each item stops one or more sections from being marked done. Steps to resolve ar
 | 11 | Deleted assets are hidden but their stored files are kept | 32, 47 | Claude | Base44's file-delete call needs its file-buckets preview; add permanent deletion and a retention period once available |
 | 12 | Base44 upload size and storage limits unverified | 32 | Owner | Confirm limits for your plan; uploads are capped at 25 MB until then |
 | 13 | No consent form template | 44 | Owner + counsel | Provide a lawyer-reviewed consent form (likeness, voice, AI uses, withdrawal) for people to sign; Studio records the signed copy |
+| 14 | Image generation has no price | 15 | Owner | Confirm what one Base44 image generation costs on your plan and the lowest price a customer pays per credit, then run `npm run set-price`; until then the Create tab can't be used |
+| 15 | Image service terms unconfirmed | 9, 44 | Owner | Check Base44's terms for commercial use of generated images; until confirmed, generated images start with no licence |

@@ -1,0 +1,132 @@
+// Access: platform admins only. Workspace members reach this data through server functions
+// that check their membership and role first (see docs/BASE44_LAYOUT.md, "Access rules").
+{
+  "name": "Generation",
+  "type": "object",
+  "description": "A request to generate content: the inputs and outputs of one ledger job",
+  "properties": {
+    "tenant_id": {
+      "type": "string",
+      "description": "Workspace this record belongs to. Every server query must filter by this."
+    },
+    "project_id": {
+      "type": "string",
+      "description": "Project the work is for"
+    },
+    "ledger_job_id": {
+      "type": "string",
+      "description": "Job id in the credit ledger, which holds the price, state and charges"
+    },
+    "idempotency_key": {
+      "type": "string",
+      "description": "Key that makes a repeated request create one job"
+    },
+    "model_id": {
+      "type": "string",
+      "description": "Model from the app's model registry (src/lib/models.js)"
+    },
+    "prompt": {
+      "type": "string",
+      "description": "What to make, after the user's edits"
+    },
+    "count": {
+      "type": "number",
+      "description": "Number of outputs requested"
+    },
+    "reference_asset_ids": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Assets sent to the model as references"
+    },
+    "consent_id": {
+      "type": "string",
+      "description": "Consent record for the real person shown, if any"
+    },
+    "state": {
+      "type": "string",
+      "description": "Last known job state, mirrored from the ledger",
+      "enum": [
+        "estimated",
+        "reserved",
+        "queued",
+        "running",
+        "succeeded",
+        "partially_succeeded",
+        "failed_technical",
+        "failed_policy",
+        "cancelled",
+        "reconciled"
+      ]
+    },
+    "output_asset_ids": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Assets created by this job"
+    },
+    "estimated_credits": {
+      "type": "number",
+      "description": "Credits quoted at estimate"
+    },
+    "charged_credits": {
+      "type": "number",
+      "description": "Credits actually charged"
+    },
+    "error_code": {
+      "type": "string",
+      "description": "Machine-readable error when the job failed"
+    },
+    "error_message": {
+      "type": "string",
+      "description": "Plain-language error shown to the user"
+    },
+    "requested_by": {
+      "type": "string",
+      "description": "Email of the member who asked for the estimate"
+    },
+    "approved_by": {
+      "type": "string",
+      "description": "Email of the member who approved the charge"
+    },
+    "finished_at": {
+      "type": "string",
+      "description": "When the job finished",
+      "format": "date-time"
+    }
+  },
+  "required": [
+    "tenant_id",
+    "project_id",
+    "ledger_job_id",
+    "idempotency_key",
+    "model_id",
+    "prompt",
+    "count",
+    "state"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

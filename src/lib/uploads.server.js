@@ -24,7 +24,7 @@ export async function signedUrl(context, asset, seconds) {
  * Checks the file (real type from its bytes, size), skips exact duplicates in the workspace,
  * stores it privately and creates the Asset. Returns { asset, duplicate }.
  */
-export async function storeUpload(context, entities, workspace, file, { projectId = null, dims = {}, source = "upload", allowDocuments = false } = {}) {
+export async function storeUpload(context, entities, workspace, file, { projectId = null, dims = {}, source = "upload", allowDocuments = false, provenance = {}, tags = [] } = {}) {
   const name = cleanFileName(file.name);
   if (file.size === 0) throw new AccessError(`"${name}" is empty.`, 400);
   if (file.size > MAX_UPLOAD_BYTES) throw new AccessError(`"${name}" is larger than ${MAX_UPLOAD_BYTES / 1024 / 1024} MB.`, 413);
@@ -58,9 +58,9 @@ export async function storeUpload(context, entities, workspace, file, { projectI
     duration_seconds: timed ? (dims.duration_seconds ?? null) : null,
     // No malware scanner is connected yet (docs/BLOCKERS.md); only checked file types are accepted.
     status: "ready",
-    tags: [],
+    tags,
     favourite: false,
-    provenance: { source, uploaded_by: normalizeEmail(context.user.email) },
+    provenance: { ...provenance, source, uploaded_by: normalizeEmail(context.user.email) },
   });
   return { asset, duplicate: false };
 }
