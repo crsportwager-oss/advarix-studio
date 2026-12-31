@@ -264,7 +264,7 @@ export class CostGateway {
       if (used + amount > limit) {
         throw new AdvarixError(
           'BUDGET_LIMIT_REACHED',
-          `This would go over the ${lim.period} ${lim.scope} limit of ${limit} credits (${limit - used} left).`,
+          `This would go over the ${lim.period === 'lifetime' ? 'total' : lim.period} ${lim.scope === 'tenant' ? 'workspace' : lim.scope} spending limit of ${limit} credits (${Math.max(0, limit - used)} left). Nothing was charged.`,
           { details: { scope: lim.scope, scope_id: lim.scope_id, period: lim.period, limit, used, needed: amount } },
         );
       }
@@ -412,24 +412,60 @@ export class CostGateway {
   }
 
   /**
-   * Set or remove a spending limit, mirrored from the Base44 app (e.g. a project's spending cap). Trusted call:
-   * the app has already checked the member may change it. null switches the limit off. Idempotent.
+   * Set or remove a spending limit (Section 13). Trusted call: the app has already checked the member may
+   * change it. null switches the limit off. Idempotent. Every change is written to the audit log.
+   * A new limit starts with the credits its scope already spent this period, so it can't be dodged by
+   * adding it late in the day or month. (Jobs still running when it's added are not counted against it.)
    */
-  async upsertBudgetLimit(p: { tenantId: string; scope: 'tenant' | 'team' | 'project' | 'user'; scopeId: string; period: 'daily' | 'monthly' | 'lifetime'; limitCredits: number | null }): Promise<{ ok: true }> {
+  async upsertBudgetLimit(p: { tenantId: string; scope: 'tenant' | 'team' | 'project' | 'user'; scopeId: string; period: 'daily' | 'monthly' | 'lifetime'; limitCredits: number | null; actorId?: string; correlationId?: string }): Promise<{ ok: true }> {
     if (!['tenant', 'team', 'project', 'user'].includes(p.scope) || !['daily', 'monthly', 'lifetime'].includes(p.period) || !p.scopeId?.trim()) {
       throw new AdvarixError('VALIDATION_FAILED', 'A valid scope, scopeId and period are required.');
     }
-    if (p.limitCredits === null) {
-      await this.db.query('UPDATE budget_limits SET active = false WHERE tenant_id = $1 AND scope = $2 AND scope_id = $3 AND period = $4', [p.tenantId, p.scope, p.scopeId, p.period]);
-      return { ok: true };
-    }
-    assertNonNegativeInt('limitCredits', p.limitCredits);
-    await this.db.query(
-      `INSERT INTO budget_limits (tenant_id, scope, scope_id, period, limit_credits) VALUES ($1,$2,$3,$4,$5)
-       ON CONFLICT (tenant_id, scope, scope_id, period) DO UPDATE SET limit_credits = EXCLUDED.limit_credits, active = true`,
-      [p.tenantId, p.scope, p.scopeId, p.period, p.limitCredits],
-    );
+    if (p.scope === 'tenant' && p.scopeId !== p.tenantId) throw new AdvarixError('VALIDATION_FAILED', 'A workspace limit must use the workspace id.');
+    if (p.limitCredits !== null) assertNonNegativeInt('limitCredits', p.limitCredits);
+    const audit = { tenantId: p.tenantId, actorId: p.actorId ?? 'system:app', action: p.limitCredits === null ? 'budget.remove' : 'budget.set', targetType: 'budget', targetId: `${p.scope}:${p.scopeId}:${p.period}`, outcome: 'done' as const, detail: { limit_credits: p.limitCredits }, correlationId: p.correlationId ?? randomUUID() };
+    await withTx(this.db, async (tx) => {
+      if (p.limitCredits === null) {
+        const r = await tx.query('UPDATE budget_limits SET active = false WHERE tenant_id = $1 AND scope = $2 AND scope_id = $3 AND period = $4 AND active', [p.tenantId, p.scope, p.scopeId, p.period]);
+        if (r.rowCount) await this.audit(tx, audit);
+        return;
+      }
+      const r = await tx.query(
+        `INSERT INTO budget_limits (tenant_id, scope, scope_id, period, limit_credits) VALUES ($1,$2,$3,$4,$5)
+         ON CONFLICT (tenant_id, scope, scope_id, period) DO UPDATE SET limit_credits = EXCLUDED.limit_credits, active = true
+         RETURNING id`,
+        [p.tenantId, p.scope, p.scopeId, p.period, p.limitCredits],
+      );
+      const start = periodStart(p.period, this.clock());
+      const col = { tenant: 'tenant_id', team: 'team_id', project: 'project_id', user: 'user_id' }[p.scope];
+      await tx.query(
+        `INSERT INTO budget_usage (limit_id, period_start, spent_credits)
+         SELECT $1, $2::date, COALESCE(SUM(consumed_credits - restored_credits), 0) FROM jobs
+          WHERE tenant_id = $3 AND ${col} = $4 AND created_at >= ($2::date)::timestamp AT TIME ZONE 'UTC'
+            AND NOT EXISTS (SELECT 1 FROM job_budget_holds h WHERE h.job_id = jobs.id AND h.limit_id = $1)
+         ON CONFLICT DO NOTHING`,
+        [r.rows[0].id, start, p.tenantId, p.scopeId],
+      );
+      await this.audit(tx, audit);
+    });
     return { ok: true };
+  }
+
+  /** A workspace's active limits, each with what's spent and reserved in the current period. */
+  async listBudgets(p: { tenantId: string }): Promise<{ limits: Array<{ scope: string; scope_id: string; period: string; limit_credits: number; spent_credits: number; reserved_credits: number; period_start: string }> }> {
+    if (!p.tenantId) throw new AdvarixError('VALIDATION_FAILED', 'tenantId is required.');
+    const r = await this.db.query('SELECT id, scope, scope_id, period, limit_credits FROM budget_limits WHERE tenant_id = $1 AND active ORDER BY scope, scope_id, period', [p.tenantId]);
+    const now = this.clock();
+    const limits = [];
+    for (const row of r.rows) {
+      const start = periodStart(row.period, now);
+      const u = await this.db.query('SELECT spent_credits, reserved_credits FROM budget_usage WHERE limit_id = $1 AND period_start = $2', [row.id, start]);
+      limits.push({
+        scope: row.scope, scope_id: row.scope_id, period: row.period, limit_credits: Number(row.limit_credits),
+        spent_credits: Number(u.rows[0]?.spent_credits ?? 0), reserved_credits: Number(u.rows[0]?.reserved_credits ?? 0), period_start: start,
+      });
+    }
+    return { limits };
   }
 
   /**
@@ -542,6 +578,8 @@ export class CostGateway {
       { tenantId: input.tenantId, actorId: input.userId, action: 'job.estimate', targetType: 'job', targetId: input.idempotencyKey, correlationId },
       async (tx) => {
         await this.requireRole(tx, input.tenantId, input.userId, 'job.estimate');
+        // A job counts against the member's team limits; the team comes from the synced membership unless given.
+        const team = input.teamId ?? (await tx.query('SELECT team_id FROM memberships WHERE tenant_id = $1 AND user_id = $2', [input.tenantId, input.userId])).rows[0]?.team_id ?? null;
         const existing = await tx.query('SELECT * FROM jobs WHERE tenant_id = $1 AND idempotency_key = $2', [input.tenantId, input.idempotencyKey]);
         if (existing.rowCount) {
           const job = toJob(existing.rows[0]);
@@ -570,7 +608,7 @@ export class CostGateway {
            VALUES ($1,$2,$3,$4,$5,$6,$7,$8,'estimated',$9,$10,$11,$12,$13,$14,$15,$16)
            ON CONFLICT (tenant_id, idempotency_key) DO NOTHING
            RETURNING *`,
-          [id, input.tenantId, input.projectId, input.userId, input.teamId ?? null, input.channel ?? 'ui', input.providerModelId,
+          [id, input.tenantId, input.projectId, input.userId, team, input.channel ?? 'ui', input.providerModelId,
             input.idempotencyKey, price.rows[0].unit, input.unitsWorstCase, input.unitsExpected, perUnit,
             perUnit * input.unitsExpected, perUnit * input.unitsWorstCase, deadline, correlationId],
         );
