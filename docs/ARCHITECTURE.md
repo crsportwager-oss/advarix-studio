@@ -59,6 +59,8 @@ Sound and vibration are per push device (`PushSubscription.sound_kinds` and `vib
 
 Notification exports (`src/lib/notify-export-fns.js`, CSV layout in `src/lib/notification-export.js`) are built on the server from `InboxItem` and `EmailNotification`, read a page at a time, and returned as text for the browser to save. A member's export is limited to their own records; the admin export is counted before it leaves the server, so it never holds names or addresses.
 
+Notification analytics (`getNotificationAnalytics` in `src/lib/notify-analytics-fns.js`) read up to 20,000 of the workspace's delivery records and inbox items in the range with `readAll` (`src/lib/entity-pages.server.js`) and reduce them on the server with `notificationAnalytics` (`src/lib/notification-analytics.js`), which looks only at kind, channel, status and times. The page draws its charts as plain SVG (`src/components/studio/NotificationCharts.jsx`); the two series colours are validated for colour-blind separation and contrast on the card surface, and every chart has a table view.
+
 A video job follows the same flow, with the worker polling the provider and assembly running on a render worker.
 
 ## Security boundaries

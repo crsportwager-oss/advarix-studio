@@ -7,6 +7,7 @@ import { getReview, listReviews } from "@/lib/review-fns";
 import { getActivity, getSpendingAudit } from "@/lib/activity-fns";
 import { getComments, getEmailSettings, getMyWork, getTasks } from "@/lib/collab-fns";
 import { INBOX } from "@/lib/inbox";
+import { getNotificationAnalytics } from "@/lib/notify-analytics-fns";
 import { getInbox, getInboxSummary } from "@/lib/inbox-fns";
 import { getNotificationPolicy } from "@/lib/notify-admin-fns";
 import { getBriefs, listAssets } from "@/lib/library-fns";
@@ -76,6 +77,8 @@ export const tasksQuery = (tenantId, projectId) =>
   queryOptions({ queryKey: ["ws", tenantId, "project", projectId, "tasks"], queryFn: () => getTasks({ data: { tenantId, projectId } }) });
 export const myWorkQuery = (tenantId) =>
   queryOptions({ queryKey: ["ws", tenantId, "my-work"], queryFn: () => getMyWork({ data: { tenantId } }) });
+export const notificationAnalyticsQuery = (tenantId, days) =>
+  queryOptions({ queryKey: ["ws", tenantId, "notification-analytics", days], queryFn: () => getNotificationAnalytics({ data: { tenantId, days } }) });
 export const inboxSummaryQuery = (tenantId) =>
   queryOptions({ queryKey: ["ws", tenantId, "inbox", "summary"], queryFn: () => getInboxSummary({ data: { tenantId } }), refetchInterval: INBOX.POLL_MS, refetchOnWindowFocus: true });
 export const inboxQuery = (tenantId, unreadOnly) =>
