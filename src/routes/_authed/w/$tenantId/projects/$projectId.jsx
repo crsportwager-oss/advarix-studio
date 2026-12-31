@@ -1,9 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link, createFileRoute } from "@tanstack/react-router";
+import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
+import { z } from "zod";
 import { ArrowLeft, Clapperboard, Image as ImageIcon, Mic, Music } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
+import { AssetLibrary } from "@/components/studio/AssetLibrary";
+import { BriefPanel } from "@/components/studio/BriefPanel";
 import { ProjectFields } from "@/components/studio/ProjectForm";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ErrorState, Loading, STATUS_LABELS, formatDate, friendlyError } from "@/components/studio/parts";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -13,6 +17,7 @@ import { projectQuery } from "@/lib/studio-queries";
 
 export const Route = createFileRoute("/_authed/w/$tenantId/projects/$projectId")({
   head: () => ({ meta: [{ title: "Project · Advarix Studio" }] }),
+  validateSearch: z.object({ tab: z.enum(["details", "brief", "assets"]).catch("details").default("details") }),
   component: ProjectPage,
 });
 
@@ -20,6 +25,8 @@ const FIELDS = ["name", "brand_id", "mode", "tier", "max_approved_spend"];
 
 function ProjectPage() {
   const { tenantId, projectId } = Route.useParams();
+  const { tab } = Route.useSearch();
+  const navigate = useNavigate({ from: Route.fullPath });
   const { data, error, isPending, refetch } = useQuery(projectQuery(tenantId, projectId));
   const queryClient = useQueryClient();
   const [form, setForm] = useState(null);
@@ -63,33 +70,44 @@ function ProjectPage() {
         )}
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-5">
-        <section className="rounded-2xl border border-border bg-card p-6 lg:col-span-3" aria-labelledby="details-h">
-          <h2 id="details-h" className="mb-5 font-medium">Details</h2>
-          <form onSubmit={(e) => { e.preventDefault(); if (form.name?.trim()) save.mutate({ ...form, name: form.name.trim() }); }}>
-            <ProjectFields value={form} onChange={setForm} brands={brands} disabled={!canEdit} />
-            {canEdit && (
-              <div className="mt-6 flex justify-end">
-                <Button type="submit" disabled={!dirty || !form.name?.trim() || save.isPending}>{save.isPending ? "Saving…" : "Save changes"}</Button>
-              </div>
-            )}
-          </form>
-        </section>
+      <Tabs value={tab} onValueChange={(t) => navigate({ search: { tab: t }, replace: true })}>
+        <TabsList className="mb-6">
+          <TabsTrigger value="details">Details</TabsTrigger>
+          <TabsTrigger value="brief">Brief</TabsTrigger>
+          <TabsTrigger value="assets">Assets</TabsTrigger>
+        </TabsList>
+        <TabsContent value="details">
+          <div className="grid gap-6 lg:grid-cols-5">
+            <section className="rounded-2xl border border-border bg-card p-6 lg:col-span-3" aria-labelledby="details-h">
+              <h2 id="details-h" className="mb-5 font-medium">Details</h2>
+              <form onSubmit={(e) => { e.preventDefault(); if (form.name?.trim()) save.mutate({ ...form, name: form.name.trim() }); }}>
+                <ProjectFields value={form} onChange={setForm} brands={brands} disabled={!canEdit} />
+                {canEdit && (
+                  <div className="mt-6 flex justify-end">
+                    <Button type="submit" disabled={!dirty || !form.name?.trim() || save.isPending}>{save.isPending ? "Saving…" : "Save changes"}</Button>
+                  </div>
+                )}
+              </form>
+            </section>
 
-        <section className="rounded-2xl border border-border bg-card p-6 lg:col-span-2" aria-labelledby="create-h">
-          <h2 id="create-h" className="font-medium">Create</h2>
-          <p className="mt-1 text-sm text-muted-foreground">Generation is being connected. When it's ready you'll see the price of each job here before anything is charged.</p>
-          <ul className="mt-5 grid grid-cols-2 gap-3">
-            {[[ImageIcon, "Images"], [Clapperboard, "Video"], [Mic, "Voice-over"], [Music, "Music"]].map(([Icon, label]) => (
-              <li key={label} className="flex flex-col items-start gap-2 rounded-xl border border-dashed border-border p-4 text-sm text-muted-foreground">
-                <Icon className="h-5 w-5" aria-hidden="true" />
-                {label}
-                <span className="text-[10px] uppercase tracking-wider">Coming soon</span>
-              </li>
-            ))}
-          </ul>
-        </section>
-      </div>
+            <section className="rounded-2xl border border-border bg-card p-6 lg:col-span-2" aria-labelledby="create-h">
+              <h2 id="create-h" className="font-medium">Create</h2>
+              <p className="mt-1 text-sm text-muted-foreground">Generation is being connected. When it's ready you'll see the price of each job here before anything is charged.</p>
+              <ul className="mt-5 grid grid-cols-2 gap-3">
+                {[[ImageIcon, "Images"], [Clapperboard, "Video"], [Mic, "Voice-over"], [Music, "Music"]].map(([Icon, label]) => (
+                  <li key={label} className="flex flex-col items-start gap-2 rounded-xl border border-dashed border-border p-4 text-sm text-muted-foreground">
+                    <Icon className="h-5 w-5" aria-hidden="true" />
+                    {label}
+                    <span className="text-[10px] uppercase tracking-wider">Coming soon</span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          </div>
+        </TabsContent>
+        <TabsContent value="brief"><BriefPanel tenantId={tenantId} projectId={projectId} /></TabsContent>
+        <TabsContent value="assets"><AssetLibrary tenantId={tenantId} projectId={projectId} /></TabsContent>
+      </Tabs>
     </>
   );
 }

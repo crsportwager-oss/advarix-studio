@@ -42,11 +42,17 @@ Built on the Base44 TanStack Start starter (copied unchanged from the owner's ad
 | Workspace overview | `/w/:id` | Built |
 | Onboarding (Section 5, five questions, skippable) | `/w/:id/onboarding` | Built |
 | Projects list and detail | `/w/:id/projects`, `/w/:id/projects/:projectId` | Built (generation shows "coming soon") |
+| Briefs (per project: write, revise, approve, versions, banned-word warnings) | `/w/:id/projects/:projectId?tab=brief` | Built |
+| Asset library (upload, previews, search, filters, favourites, tags, collections, download) | `/w/:id/assets`, project Assets tab | Built |
 | Brand kits | `/w/:id/brands` | Built |
 | Team and roles | `/w/:id/team` | Built (invites appear on sign-in; no email provider yet) |
 | Credits and history | `/w/:id/credits` | Built; says "Billing isn't connected" until the ledger secrets are set |
 | Settings | `/w/:id/settings` | Built |
 
-How it was checked: the app builds and lints; 53 tests pass, including the workspace access checks; every screen was rendered in a browser with sample data (the browser stood in for Base44, so no real sign-in or data was used). **Not yet tested against a real Base44 app**, because none is connected.
+How it was checked: the app builds and lints; 77 tests pass, including the workspace access checks; every screen was rendered in a browser with sample data (the browser stood in for Base44, so no real sign-in or data was used). **Not yet tested against a real Base44 app**, because none is connected.
 
-Next: connect the Base44 app; then briefs, asset library, consent records and the first paid job flow (estimate → approve → run).
+Briefs and assets, how they work:
+- Approved brief versions are locked; revising creates a new version that needs approval again (owner, admin or reviewer). Saving checks the project's brand kit for banned words.
+- Uploads go through the server, which checks the real file type from the file's bytes (images, video, audio, fonts only; no SVG, documents or programs), refuses files over 25 MB, skips exact duplicates and stores files privately. Files open only through links that expire (1 hour for previews, 5 minutes for downloads).
+
+Next: connect the Base44 app; then consent records, licences and the first paid job flow (estimate → approve → run).
