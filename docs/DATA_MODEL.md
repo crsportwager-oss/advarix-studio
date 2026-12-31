@@ -22,11 +22,11 @@ Defined in `services/ledger/migrations/001_init.sql`. All amounts are whole cred
 
 ## Base44 entities — app data
 
-Defined in `base44/entities/`. Base44 adds its own `id`, `created_date`, `updated_date` and `created_by` (unverified).
+Defined in `base44/entities/*.jsonc` (Base44's verified format). Base44 adds its own `id`, `created_date`, `updated_date` and `created_by`. Every entity's `rls` is admin-only for all four operations; members reach data through server functions (see `BASE44_LAYOUT.md`).
 
 Workspace, Membership, Brand, ApprovedClaim, Project, Brief, Asset, AssetVersion, Collection, ConsentRecord, Licence, ProviderModel, Plan.
 
-Every workspace-owned entity requires `tenant_id` (checked by `scripts/validate-entities.mjs`).
+Every workspace-owned entity requires `tenant_id`, and no access rule may be open to everyone (both checked by `scripts/validate-entities.mjs`).
 
 ## Not yet created (later waves)
 

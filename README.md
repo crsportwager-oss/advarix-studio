@@ -9,10 +9,10 @@ The full specification is in [`ADVARIX_STUDIO_MASTER_PROMPT.md`](ADVARIX_STUDIO_
 | Path | Contents |
 |---|---|
 | `services/ledger/` | Cost gateway and credit ledger (Node.js + PostgreSQL). Every paid AI call must pass through it. |
-| `base44/entities/` | Base44 entity schemas for app data (format provisional until a Base44 app is connected) |
-| `base44/functions/` | Base44 backend function template for calling the ledger |
+| `base44/entities/*.jsonc` | Base44 entities for app data, in Base44's format, with admin-only access rules |
+| `src/lib/ledger.server.js` | Server-only helper the Base44 app uses to call the ledger (plain JS, `secrets.get`) |
 | `docs/` | Architecture, data model, decisions, status, blockers, owner checklist |
-| `scripts/validate-entities.mjs` | Checks entity schemas, including tenant isolation |
+| `scripts/validate-entities.mjs` | Checks entity schemas: Base44 format, tenant isolation and access rules |
 
 ## Run the tests
 

@@ -7,8 +7,8 @@ Last updated 2026-12-31. Nothing is marked **Done**: under Section 0.4 a section
 | Wave | Status | Evidence |
 |---|---|---|
 | Planning (Appendix G) | Done | `ARCHITECTURE.md`, `DATA_MODEL.md`, `DECISIONS.md`, `BLOCKERS.md`, `REQUIREMENTS_MATRIX.md`, `OWNER_CHECKLIST.md` |
-| 1. Foundation (4, 31, 32, 45, 49) | In progress | Architecture decided; 13 Base44 entity schemas; ledger schema and migrations; CI. Storage, auth/MFA config and Base44 connection blocked |
-| 2. Money safety (11, 13, 14, 15, 36, 42) | In progress | Cost gateway and ledger built; **all 20 Appendix C tests pass** against PostgreSQL (40 tests total, 6 consecutive clean runs). Payments blocked on a payment provider account |
+| 1. Foundation (4, 31, 32, 45, 49) | In progress | Architecture decided; 13 Base44 entities in Base44's real `.jsonc` format with admin-only access rules; Base44 ledger helper; ledger schema and migrations; CI. Storage and Base44 connection blocked |
+| 2. Money safety (11, 13, 14, 15, 36, 42) | In progress | Cost gateway and ledger built; **all 20 Appendix C tests pass** against PostgreSQL (44 tests total, including the Base44 helper calling the real ledger). Payments blocked on a payment provider account |
 | 3–9 | Not started | — |
 
 ## What works today (verified by tests, locally)
@@ -24,6 +24,7 @@ Last updated 2026-12-31. Nothing is marked **Done**: under Section 0.4 a section
 - Circuit breakers (C17), stuck-job reconciliation, full transition history.
 - Ledger, audit and transitions are append-only at the database level; ledger replay matches every balance (C18).
 - Signed HTTP API with Appendix F errors.
+- The Base44-side helper (`src/lib/ledger.server.js`) signs requests the ledger accepts, reports errors with the charged flag, and switches paid features off without charging when billing isn't connected.
 
 ## Not done yet
 

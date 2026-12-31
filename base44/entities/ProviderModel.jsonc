@@ -1,6 +1,9 @@
+// Access: platform admins only. Workspace members reach this data through server functions
+// that check their membership and role first (see docs/BASE44_LAYOUT.md, "Access rules").
 {
   "name": "ProviderModel",
   "type": "object",
+  "description": "Capability registry entry for one AI model (Section 9)",
   "properties": {
     "provider": {
       "type": "string",
@@ -57,5 +60,27 @@
     "provider",
     "model_key",
     "status"
-  ]
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
 }

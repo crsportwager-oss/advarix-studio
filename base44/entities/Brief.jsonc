@@ -1,6 +1,9 @@
+// Access: platform admins only. Workspace members reach this data through server functions
+// that check their membership and role first (see docs/BASE44_LAYOUT.md, "Access rules").
 {
   "name": "Brief",
   "type": "object",
+  "description": "The structured brief the creative director produces (Section 6)",
   "properties": {
     "tenant_id": {
       "type": "string",
@@ -65,5 +68,27 @@
     "tenant_id",
     "project_id",
     "goal"
-  ]
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
 }

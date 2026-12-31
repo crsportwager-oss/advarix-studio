@@ -1,6 +1,9 @@
+// Access: platform admins only. Workspace members reach this data through server functions
+// that check their membership and role first (see docs/BASE44_LAYOUT.md, "Access rules").
 {
   "name": "ConsentRecord",
   "type": "object",
+  "description": "Recorded consent to use a person's likeness or voice (Section 44)",
   "properties": {
     "tenant_id": {
       "type": "string",
@@ -56,5 +59,27 @@
     "scope",
     "evidence_asset_id",
     "granted_at"
-  ]
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
 }

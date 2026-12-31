@@ -10,11 +10,11 @@ No section is marked **Done** yet: even finished logic is not verified in a runn
 | 2 | Product objectives | 9 | Not started | — | — | — | Scheduled for wave 9 |
 | 3 | Competitive differentiation | 9 | Not started | — | — | — | Scheduled for wave 9 |
 | 4 | Architecture | 1 | In progress | Base44 vs. external split decided and documented; ledger service built | `docs/ARCHITECTURE.md` | — | Queue, workers, storage, CDN, observability not built; Base44 not connected |
-| 5 | Onboarding | 6 | Not started | Onboarding answers field on Workspace | `base44/entities/Workspace.json` | — | Flow not built |
+| 5 | Onboarding | 6 | Not started | Onboarding answers field on Workspace | `base44/entities/Workspace.jsonc` | — | Flow not built |
 | 6 | AI creative director | 6 | Not started | — | — | — | Scheduled for wave 6 |
 | 7 | Specialist agents | 6 | Not started | — | — | — | Scheduled for wave 6 |
 | 8 | Operating modes | 6 | Not started | — | — | — | Scheduled for wave 6 |
-| 9 | Multi-model gateway | 3 | Not started | ProviderModel (capability registry) schema | `base44/entities/ProviderModel.json` | Entity validator | No providers verified yet (Appendix E #3) |
+| 9 | Multi-model gateway | 3 | Not started | ProviderModel (capability registry) schema | `base44/entities/ProviderModel.jsonc` | Entity validator | No providers verified yet (Appendix E #3) |
 | 10 | Model routing | 3 | Not started | — | — | — | Scheduled for wave 3 |
 | 11 | Hard cost gateway | 2 | In progress | Estimate → atomic worst-case reserve → idempotent settle → release; role, breaker, balance and budget checks; no provider calls outside `providers/` | `services/ledger/src/gateway.ts` | C1–C5, C7, C10, C11, C14, C15, C19, C20 | Not connected to Base44 or deployed; no real provider adapters yet |
 | 12 | Token optimization | 3 | Not started | — | — | — | Scheduled for wave 3 |
@@ -36,7 +36,7 @@ No section is marked **Done** yet: even finished logic is not verified in a runn
 | 28 | Music studio | 5 | Not started | — | — | — | Scheduled for wave 5 |
 | 29 | Multilingual production | 5 | Not started | — | — | — | Scheduled for wave 5 |
 | 30 | Professional editor | 5 | Not started | — | — | — | Scheduled for wave 5 |
-| 31 | Brand memory | 1 | In progress | Brand and ApprovedClaim entity schemas | `base44/entities/Brand.json`, `ApprovedClaim.json` | Entity validator | No UI or rule enforcement yet |
+| 31 | Brand memory | 1 | In progress | Brand and ApprovedClaim entity schemas | `base44/entities/Brand.jsonc`, `ApprovedClaim.jsonc` | Entity validator | No UI or rule enforcement yet |
 | 32 | Asset management | 1 | In progress | Asset, AssetVersion, Collection, Licence, ConsentRecord schemas | `base44/entities/` | Entity validator | Storage, signed URLs, scanning, quotas, deletion blocked on storage provider |
 | 33 | Quality control | 5 | Not started | — | — | — | Scheduled for wave 5 |
 | 34 | Failure recovery | 3 | In progress | Idempotent job IDs, duplicate callback handling, crash resume, stuck-job reconciliation | `gateway.ts` (reconcileStuckJobs, firstCallback) | C7, C15, reconciliation test | Retries with backoff and provider switching need the worker layer (Wave 3) |
@@ -47,14 +47,14 @@ No section is marked **Done** yet: even finished logic is not verified in a runn
 | 39 | Collaboration | 7 | In progress | Roles and permission matrix enforced for spending | `permissions.ts` | units: permissions, C13 | Invitations, comments, review links, UI not built |
 | 40 | Enterprise API | 8 | Not started | — | — | — | Scheduled for wave 8 |
 | 41 | White label | 8 | Not started | — | — | — | Scheduled for wave 8 |
-| 42 | Subscriptions and payments | 2 | Not started | Plan entity schema only; payment de-duplication ready in ledger | `base44/entities/Plan.json`, `creditFromPayment` | C8 | Needs payment provider account (Appendix E #2) |
+| 42 | Subscriptions and payments | 2 | Not started | Plan entity schema only; payment de-duplication ready in ledger | `base44/entities/Plan.jsonc`, `creditFromPayment` | C8 | Needs payment provider account (Appendix E #2) |
 | 43 | Customer support | 7 | Not started | — | — | — | Scheduled for wave 7 |
 | 44 | Rights, consent and safety | 7 | Not started | — | — | — | Scheduled for wave 7 |
-| 45 | Security and privacy | 1 | In progress | Tenant isolation and roles enforced in the ledger; HMAC-signed service calls; append-only audit; secrets only by name | `gateway.ts`, `server.ts`, `.env.example` | C13, C19, server signature tests | MFA, encryption at rest config, SSRF/upload protection, data export/deletion, privacy docs not done |
+| 45 | Security and privacy | 1 | In progress | Tenant isolation and roles enforced in the ledger; admin-only entity access rules; HMAC-signed service calls; append-only audit; secrets only via `secrets.get` | `gateway.ts`, `server.ts`, `src/lib/ledger.server.js`, `base44/entities/` | C13, C19, server signature tests, Base44 helper tests, entity validator | MFA, encryption at rest config, SSRF/upload protection, data export/deletion, privacy docs not done |
 | 46 | Admin control centre | 8 | Not started | — | — | — | Scheduled for wave 8 |
 | 47 | Advarix ecosystem | 8 | Not started | — | — | — | Scheduled for wave 8 |
 | 48 | UX and accessibility | 8 | Not started | — | — | — | Scheduled for wave 8 |
-| 49 | Infrastructure, data and testing | 1 | In progress | Ledger schema and migrations; Wave 1 entity schemas; CI with PostgreSQL; local test database | `services/ledger/migrations`, `base44/entities`, `.github/workflows/ci.yml` | CI: typecheck, 40 tests, entity validator | Backups, restore drill, staging, load testing beyond C1, monitoring not set up |
+| 49 | Infrastructure, data and testing | 1 | In progress | Ledger schema and migrations; Wave 1 entity schemas; CI with PostgreSQL; local test database | `services/ledger/migrations`, `base44/entities`, `.github/workflows/ci.yml` | CI: typecheck, 44 tests, entity validator | Backups, restore drill, staging, load testing beyond C1, monitoring not set up |
 | 50 | Release acceptance and delivery | 9 | Not started | — | — | — | Scheduled for wave 9 |
 
 ## Appendices
