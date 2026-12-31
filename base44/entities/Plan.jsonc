@@ -11,15 +11,15 @@
     },
     "monthly_price": {
       "type": "number",
-      "description": "Monthly price in USD"
+      "description": "Monthly price in USD; leave empty if not sold monthly"
     },
     "yearly_price": {
       "type": "number",
-      "description": "Yearly price in USD"
+      "description": "Yearly price in USD; leave empty if not sold yearly"
     },
     "included_credits": {
       "type": "number",
-      "description": "Credits included per period"
+      "description": "Credits added each month while subscribed (yearly plans too)"
     },
     "limits": {
       "type": "object",
@@ -43,6 +43,14 @@
         "retired"
       ],
       "default": "draft"
+    },
+    "description": {
+      "type": "string",
+      "description": "Short description shown to buyers"
+    },
+    "sort_order": {
+      "type": "number",
+      "description": "Display order, lowest first"
     }
   },
   "required": [

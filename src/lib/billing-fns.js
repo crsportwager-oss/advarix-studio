@@ -9,35 +9,21 @@ import { requireUser } from "@/lib/auth-middleware";
 import { BILLING_ROLES, checkPack, checkProviderPurchase, creditPriceMicros } from "@/lib/billing";
 import { sha256Hex } from "@/lib/file-types";
 import { isLedgerOffline, ledger } from "@/lib/ledger.server";
-import { AccessError, getOwned, normalizeEmail, requireWorkspaceRole, serviceEntities } from "@/lib/workspace.server";
+import { PAYMENTS_PROVIDER as PROVIDER, findPurchase, paymentsError, requirePlatformAdmin } from "@/lib/payments.server";
+import { AccessError, getOwned, normalizeEmail, requireWorkspaceRole } from "@/lib/workspace.server";
 
 const id = z.string().min(1).max(100);
-const PROVIDER = "base44_payments";
 const OPEN = new Set(["started", "pending"]);
 const RECHECK_DAYS = 7;
 
 const packView = (p) => ({ id: p.id, name: p.name, description: p.description ?? "", credits: p.credits, price_minor: p.price_minor, currency: p.currency, status: p.status, sort_order: p.sort_order ?? 0 });
 const purchaseView = (p) => ({ id: p.id, pack_name: p.pack_name, credits: p.credits, amount_minor: p.amount_minor, currency: p.currency, status: p.status, buyer_email: p.buyer_email, created_date: p.created_date, credited_at: p.credited_at ?? null });
 
-function paymentsError(error) {
-  const code = error?.data?.code ?? error?.code;
-  if (code === "payments_not_connected") return new AccessError("Payments aren't connected yet, so credits can't be bought. Nothing was charged.", 503);
-  if (code === "presentation_not_supported" || code === "embedded_checkout_unavailable") return new AccessError("The connected payment provider doesn't support this checkout yet. Nothing was charged.", 503);
-  console.error("payments error", code ?? error?.status ?? "", String(error?.message ?? "").slice(0, 200));
-  return new AccessError("The payment service didn't respond. Nothing was charged; please try again.", 502);
-}
-
 /** Look the checkout up with the provider and, if it's paid and matches, add the credits (once). */
 async function settle(context, entities, record) {
   if (!OPEN.has(record.status) || !record.checkout_id) return record;
-  let found;
-  try {
-    const { items } = await context.getBase44().asServiceRole.payments.listPurchases({ checkout_id: record.checkout_id, limit: 1 });
-    found = items?.[0] ?? null;
-  } catch (error) {
-    console.error("listPurchases failed", error?.status ?? "", String(error?.message ?? "").slice(0, 200));
-    return record;
-  }
+  const found = await findPurchase(context, { checkout_id: record.checkout_id });
+  if (found === undefined) return record;
   const verdict = checkProviderPurchase(record, found);
   if (verdict.problem) console.error("purchase not credited", record.id, verdict.problem);
   if (!verdict.credit) {
@@ -121,12 +107,6 @@ export const confirmCreditPurchase = createServerFn({ method: "POST" })
   });
 
 // ───────────────────── platform admin: credit packs ─────────────────────
-
-/** Base44's app-level admin role, for the people who run Advarix Studio, not workspace roles. */
-function requirePlatformAdmin(context) {
-  if (context.user?.role !== "admin") throw new AccessError("Only Advarix Studio administrators can do this.");
-  return serviceEntities(context);
-}
 
 export const listCreditPacks = createServerFn({ method: "GET" })
   .middleware([requireUser])
