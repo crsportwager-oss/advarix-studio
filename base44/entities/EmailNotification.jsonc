@@ -1,0 +1,72 @@
+// Access: platform admins only. Workspace members reach this data through server functions
+// that check their membership and role first (see docs/BASE44_LAYOUT.md, "Access rules").
+{
+  "name": "EmailNotification",
+  "type": "object",
+  "description": "One notification email the app sent or tried to send. Used for flood limits and troubleshooting; holds no message text",
+  "properties": {
+    "tenant_id": {
+      "type": "string",
+      "description": "Workspace this record belongs to. Every server query must filter by this."
+    },
+    "recipient_email": {
+      "type": "string",
+      "description": "Who it was for"
+    },
+    "kind": {
+      "type": "string",
+      "enum": [
+        "mention",
+        "assignment",
+        "reply",
+        "review_feedback",
+        "invitation"
+      ],
+      "description": "Which email"
+    },
+    "ref_id": {
+      "type": "string",
+      "description": "What it was about (comment, thread, task, review link or membership id)"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "sent",
+        "failed"
+      ],
+      "description": "Whether the email service accepted it"
+    },
+    "error": {
+      "type": "string",
+      "description": "Short reason when it failed"
+    }
+  },
+  "required": [
+    "tenant_id",
+    "recipient_email",
+    "kind",
+    "status"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

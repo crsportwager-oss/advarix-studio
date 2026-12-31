@@ -12,7 +12,7 @@ Items marked **Needed first** block the next wave. Never paste a secret into cha
 | 6 | Object storage and CDN (if Base44 storage isn't enough) | Wave 1 | Bucket credentials |
 | 7 | Worker hosting and queue | Wave 3 | — |
 | 8 | Error tracking and logging accounts | Wave 3 | DSN / token |
-| 9 | Transactional email provider and sending domain | Wave 7 | API key |
+| 9 | Email: notifications now use Base44's built-in email. Set the app's public address so emails can link back to it. To email people who don't use the app yet (invitations), add a custom email domain on a paid Base44 plan | Before launch | `APP_URL` (the app's https address, not secret; set with `base44 secrets set APP_URL`) |
 | 10 | Production domain and DNS access | Before launch | — |
 | 11 | Legal documents and legal review sign-off | Before launch | — |
 | 12 | Final brand files: logo, colours, fonts; name spelled **Advarix** | Wave 4 | — |

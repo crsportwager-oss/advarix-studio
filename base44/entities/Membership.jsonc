@@ -29,6 +29,14 @@
       "type": "string",
       "description": "Team inside the workspace"
     },
+    "email_prefs": {
+      "type": "object",
+      "description": "Which notification emails the member wants from this workspace (mention, assignment, reply, review_feedback); missing means on"
+    },
+    "email_unsubscribe_token": {
+      "type": "string",
+      "description": "Random value in the member's unsubscribe links. It can only turn this member's emails off"
+    },
     "inbox_seen_at": {
       "type": "string",
       "format": "date-time",

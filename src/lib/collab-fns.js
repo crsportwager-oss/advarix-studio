@@ -1,12 +1,14 @@
 // Server functions for in-app comments and assignments (Section 39). Every member can read a
 // project's comments and tasks; commenting, task management and moderation follow src/lib/collab.js.
 import { createServerFn } from "@tanstack/react-start";
+import { emailSender, sendNotifications } from "@/lib/notify.server";
 import { z } from "zod";
 import { logActivity } from "@/lib/activity.server";
 import { requireUser } from "@/lib/auth-middleware";
 import {
   COLLAB, COMMENT_ROLES, TASK_ROLES, checkCommentBody, checkTask, commentRights, extractMentions, sortTasks, taskRights, toThreads,
 } from "@/lib/collab";
+import { EMAIL_KINDS, emailPrefs } from "@/lib/notify";
 import { isEvidence } from "@/lib/uploads.server";
 import { AccessError, getOwned, normalizeEmail, requireWorkspaceRole } from "@/lib/workspace.server";
 
@@ -94,6 +96,17 @@ export const addComment = createServerFn({ method: "POST" })
     });
     // A reply reopens a resolved thread, so new feedback isn't hidden.
     if (parent?.resolved_at) await entities.Comment.update(parent.id, { resolved_at: null, resolved_by: null });
+
+    // Emails: mentioned members, then everyone else already in the thread (once each).
+    const send = emailSender(context);
+    const mailData = { actorName: context.user.full_name || email, actorEmail: email, projectId: project.id, projectName: project.name, workspaceName: workspace.name, body: comment.body };
+    const mailing = [sendNotifications({ entities, send, tenantId: workspace.id, kind: "mention", recipients: mentions, actorEmail: email, ref: comment.id, data: mailData })];
+    if (parent) {
+      const earlier = await entities.Comment.filter({ tenant_id: workspace.id, parent_id: parent.id }, "created_date", 200);
+      const inThread = [parent, ...earlier].filter((c) => !c.deleted_at).map((c) => c.author_email).filter((e) => !mentions.includes(e));
+      mailing.push(sendNotifications({ entities, send, tenantId: workspace.id, kind: "reply", recipients: inThread, actorEmail: email, ref: parent.id, data: mailData }));
+    }
+    await Promise.all(mailing);
     await logActivity({
       context, entities, tenantId: workspace.id, action: "comment.add", target: { type: "project", id: project.id, name: project.name },
       detail: { reply: Boolean(parent), mentions: mentions.length, asset: asset?.name ?? null },
@@ -154,6 +167,12 @@ export const setThreadResolved = createServerFn({ method: "POST" })
 
 // ---------- Tasks ----------
 
+const emailAssignee = (context, entities, workspace, project, task, taskId) => sendNotifications({
+  entities, send: emailSender(context), tenantId: workspace.id, kind: "assignment", recipients: [task.assignee_email], ref: taskId,
+  actorEmail: context.user.email,
+  data: { actorName: context.user.full_name || normalizeEmail(context.user.email), projectId: project.id, projectName: project.name, workspaceName: workspace.name, taskTitle: task.title, dueDate: task.due_date || null },
+});
+
 /** A project's tasks, the members they can be assigned to and the assets they can be about. */
 export const getTasks = createServerFn({ method: "GET" })
   .middleware([requireUser])
@@ -204,6 +223,7 @@ export const saveTask = createServerFn({ method: "POST" })
       if (existing.project_id !== project.id) throw new AccessError("Not found.", 404);
       const updated = await entities.Task.update(existing.id, fields);
       const reassigned = (existing.assignee_email || null) !== assignee;
+      if (reassigned && assignee) await emailAssignee(context, entities, workspace, project, { ...existing, ...fields }, existing.id);
       await logActivity({
         context, entities, tenantId: workspace.id, action: reassigned ? "task.assign" : "task.update", target: { ...target, id: existing.id },
         detail: reassigned ? { to: assignee ?? "nobody", from: existing.assignee_email || "nobody" } : { project: project.name },
@@ -211,6 +231,7 @@ export const saveTask = createServerFn({ method: "POST" })
       return { task: taskView({ ...existing, ...updated }, membership.role, email) };
     }
     const created = await entities.Task.create({ tenant_id: workspace.id, project_id: project.id, ...fields, status: "open", created_by_email: email });
+    if (assignee) await emailAssignee(context, entities, workspace, project, fields, created.id);
     await logActivity({
       context, entities, tenantId: workspace.id, action: "task.create", target: { ...target, id: created.id },
       detail: { project: project.name, assigned_to: assignee, due: fields.due_date },
@@ -280,4 +301,24 @@ export const markWorkSeen = createServerFn({ method: "POST" })
     const { entities, membership } = await requireWorkspaceRole(context, data.tenantId);
     await entities.Membership.update(membership.id, { inbox_seen_at: nowIso() });
     return { ok: true };
+  });
+
+// ---------- Email settings ----------
+
+/** Which notification emails the caller gets from this workspace. */
+export const getEmailSettings = createServerFn({ method: "GET" })
+  .middleware([requireUser])
+  .validator(z.object({ tenantId: id }))
+  .handler(async ({ data, context }) => {
+    const { membership } = await requireWorkspaceRole(context, data.tenantId);
+    return { prefs: emailPrefs(membership), email: normalizeEmail(context.user.email) };
+  });
+
+export const saveEmailSettings = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .validator(z.object({ tenantId: id, prefs: z.object(Object.fromEntries(Object.keys(EMAIL_KINDS).map((k) => [k, z.boolean()]))) }))
+  .handler(async ({ data, context }) => {
+    const { entities, membership } = await requireWorkspaceRole(context, data.tenantId);
+    await entities.Membership.update(membership.id, { email_prefs: data.prefs });
+    return { prefs: data.prefs };
   });

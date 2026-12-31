@@ -1,0 +1,150 @@
+// Email notifications: which emails exist, members' choices, flood limits and the email text.
+// Pure, shared by the server (src/lib/notify.server.js) and the settings screen.
+
+/** Emails a member can turn on or off, per workspace. All start on. */
+export const EMAIL_KINDS = {
+  mention: { label: "Mentions", help: "Someone @mentions you in a comment." },
+  assignment: { label: "Task assignments", help: "Someone assigns a task to you." },
+  reply: { label: "Replies", help: "Someone replies in a thread you started or joined." },
+  review_feedback: { label: "Reviewer feedback", help: "An outside reviewer comments on, approves or asks for changes on a review link you made." },
+};
+/** Sent whatever the settings say, because the person isn't a member yet. */
+export const TRANSACTIONAL = new Set(["invitation"]);
+
+export const LIMITS = {
+  // Don't send the same kind of email about the same thing to the same person more often than this.
+  repeatMinutes: { mention: 0, assignment: 0, reply: 15, review_feedback: 30, invitation: 10 },
+  perDay: 50,
+  excerpt: 500,
+  subject: 150,
+};
+
+/** A member's choices with defaults filled in. */
+export function emailPrefs(membership) {
+  const saved = membership?.email_prefs ?? {};
+  return Object.fromEntries(Object.keys(EMAIL_KINDS).map((k) => [k, saved[k] !== false]));
+}
+
+/** Whether a member wants this kind of email. */
+export const wants = (membership, kind) => TRANSACTIONAL.has(kind) || (EMAIL_KINDS[kind] ? emailPrefs(membership)[kind] : false);
+
+/**
+ * Whether the flood limits allow another email. `history` is this person's earlier emails in the
+ * workspace, newest first, each { kind, ref_id, created_date, status }.
+ */
+export function allowedByLimits({ kind, ref, history, now = Date.now() }) {
+  const sent = (history ?? []).filter((h) => h.status === "sent");
+  const dayAgo = now - 864e5;
+  if (sent.filter((h) => Date.parse(h.created_date) > dayAgo).length >= LIMITS.perDay) return { ok: false, reason: "daily_limit" };
+  const minutes = LIMITS.repeatMinutes[kind] ?? 0;
+  if (minutes > 0) {
+    const since = now - minutes * 60_000;
+    if (sent.some((h) => h.kind === kind && h.ref_id === ref && Date.parse(h.created_date) > since)) return { ok: false, reason: "repeat" };
+  }
+  return { ok: true };
+}
+
+/** The app's address from configuration: an https origin (http only for localhost), or null. */
+export function cleanAppUrl(value) {
+  try {
+    const url = new URL(String(value ?? "").trim());
+    const local = url.hostname === "localhost" || url.hostname === "127.0.0.1";
+    if (url.protocol !== "https:" && !(local && url.protocol === "http:")) return null;
+    if (url.username || url.password) return null;
+    return url.origin;
+  } catch {
+    return null;
+  }
+}
+
+const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+/** One line, no control characters, capped: safe for a subject line or a name. */
+export const oneLine = (v, max = 80) => {
+  // Control characters (code points below 32, and 127) become spaces, so nothing can start a new header line.
+  const s = [...String(v ?? "")].map((c) => { const n = c.codePointAt(0); return n < 32 || n === 127 || n === 0x2028 || n === 0x2029 ? " " : c; }).join("").replace(/\s+/g, " ").trim();
+  return s.length > max ? `${s.slice(0, max - 1)}…` : s;
+};
+const excerpt = (v) => {
+  const s = String(v ?? "").trim();
+  return s.length > LIMITS.excerpt ? `${s.slice(0, LIMITS.excerpt - 1)}…` : s;
+};
+
+const DECISION = { approved: "approved an asset on", changes_requested: "asked for changes on", comment: "commented on" };
+
+/**
+ * Subject, HTML and plain text for one email. Everything people typed is escaped; links are built
+ * only from the configured app address and ids, never from anything in a request.
+ */
+export function renderEmail(kind, d, { appUrl = null, unsubscribeUrl = null } = {}) {
+  const actor = oneLine(d.actorName || d.actorEmail || "Someone");
+  const ws = oneLine(d.workspaceName || "your workspace");
+  const project = oneLine(d.projectName || "a project");
+  const at = (path) => (appUrl ? `${appUrl}${path}` : null);
+  const projectPath = (tab) => `/w/${encodeURIComponent(d.tenantId)}/projects/${encodeURIComponent(d.projectId)}?tab=${tab}`;
+  let subject, lead, quote = null, action, link;
+  switch (kind) {
+    case "mention":
+      subject = `${actor} mentioned you in ${project}`;
+      lead = `${actor} mentioned you in a comment on ${project} in ${ws}.`;
+      quote = excerpt(d.body);
+      action = "Open the comments";
+      link = at(projectPath("comments"));
+      break;
+    case "reply":
+      subject = `${actor} replied in ${project}`;
+      lead = `${actor} replied in a thread you're part of on ${project} in ${ws}.`;
+      quote = excerpt(d.body);
+      action = "Open the comments";
+      link = at(projectPath("comments"));
+      break;
+    case "assignment":
+      subject = `${actor} assigned you "${oneLine(d.taskTitle, 60)}"`;
+      lead = `${actor} assigned you a task on ${project} in ${ws}${d.dueDate ? `, due ${d.dueDate}` : ""}.`;
+      quote = oneLine(d.taskTitle, 200);
+      action = "Open your tasks";
+      link = at(`/w/${encodeURIComponent(d.tenantId)}/work`);
+      break;
+    case "review_feedback":
+      subject = `${actor} ${DECISION[d.decision] ?? DECISION.comment} "${oneLine(d.linkTitle, 60)}"`;
+      lead = `${actor}, an outside reviewer, ${DECISION[d.decision] ?? DECISION.comment} the review link "${oneLine(d.linkTitle, 100)}" for ${project} in ${ws}.`;
+      quote = excerpt(d.body) || null;
+      action = "Open the review";
+      link = at(projectPath("review"));
+      break;
+    case "invitation":
+      subject = `${actor} invited you to ${ws} on Advarix Studio`;
+      lead = `${actor} invited you to join ${ws} on Advarix Studio as ${d.roleLabel ? `${oneLine(d.roleLabel, 30)}` : "a member"}. Sign in with this email address to accept or decline. The invitation expires ${d.expires ?? "in 14 days"}.`;
+      action = "Sign in to Advarix Studio";
+      link = at("/");
+      break;
+    default:
+      throw new Error(`Unknown email kind: ${kind}`);
+  }
+  subject = oneLine(subject, LIMITS.subject);
+  const why = TRANSACTIONAL.has(kind)
+    ? "You're getting this because someone invited this address. If you weren't expecting it, you can ignore this email."
+    : `You're getting this because emails about ${EMAIL_KINDS[kind].label.toLowerCase()} are on for ${ws}.`;
+  const manage = TRANSACTIONAL.has(kind) ? null : unsubscribeUrl ? "unsubscribe" : "Change this in Advarix Studio under My work → Email settings.";
+
+  const text = [
+    lead,
+    quote ? `\n"${quote}"` : null,
+    link ? `\n${action}: ${link}` : `\nOpen Advarix Studio to see it.`,
+    `\n—\n${why}`,
+    manage === "unsubscribe" ? `Stop these emails: ${unsubscribeUrl}` : manage,
+  ].filter(Boolean).join("\n");
+
+  const html = `<!DOCTYPE html><html><body style="margin:0;background:#f4f5f8;padding:24px;font:15px/1.5 -apple-system,'Segoe UI',Roboto,Arial,sans-serif;color:#141826">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border-radius:12px;border:1px solid #e3e5ec">
+<tr><td style="padding:24px 28px 8px;font-weight:700;font-size:16px;color:#4f46e5">Advarix Studio</td></tr>
+<tr><td style="padding:8px 28px">
+<p style="margin:0 0 12px">${esc(lead)}</p>
+${quote ? `<p style="margin:0 0 16px;padding:12px 14px;background:#f4f5f8;border-left:3px solid #06b6d4;border-radius:6px;white-space:pre-wrap">${esc(quote)}</p>` : ""}
+${link ? `<p style="margin:16px 0 24px"><a href="${esc(link)}" style="display:inline-block;background:#06b6d4;color:#04121a;text-decoration:none;font-weight:600;padding:10px 18px;border-radius:8px">${esc(action)}</a></p>` : `<p style="margin:16px 0 24px">Open Advarix Studio to see it.</p>`}
+</td></tr>
+<tr><td style="padding:16px 28px 24px;border-top:1px solid #e3e5ec;font-size:12px;color:#6b7083">
+${esc(why)}${manage === "unsubscribe" ? ` <a href="${esc(unsubscribeUrl)}" style="color:#6b7083">Stop these emails</a>.` : manage ? ` ${esc(manage)}` : ""}
+</td></tr></table></td></tr></table></body></html>`;
+  return { subject, html, text };
+}

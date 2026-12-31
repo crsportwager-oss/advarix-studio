@@ -3,6 +3,7 @@ import { Link, createFileRoute } from "@tanstack/react-router";
 import { AtSign, CalendarDays, CheckCircle2, FileImage, ListChecks } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { CommentBody } from "@/components/studio/CommentsPanel";
+import { EmailSettingsButton } from "@/components/studio/EmailSettings";
 import { DUE_STYLE, TaskStatusControl, dueLabel, localToday, useTaskStatus } from "@/components/studio/TasksPanel";
 import { EmptyState, ErrorState, Loading, PageHeader } from "@/components/studio/parts";
 import { Badge } from "@/components/ui/badge";
@@ -50,7 +51,7 @@ function MyWorkPage() {
 
   return (
     <>
-      <PageHeader title="My work" description="Tasks assigned to you and comments that mention you, across every project in this workspace." />
+      <PageHeader title="My work" description="Tasks assigned to you and comments that mention you, across every project in this workspace." actions={<EmailSettingsButton tenantId={tenantId} />} />
       <div className="grid gap-8 xl:grid-cols-[minmax(0,1fr)_minmax(0,26rem)]">
         <section aria-labelledby="tasks-h">
           <h2 id="tasks-h" className="mb-3 flex items-center gap-2 text-lg font-semibold"><ListChecks className="h-5 w-5 text-primary" /> Assigned to you <Badge variant="secondary">{open} open</Badge></h2>
@@ -112,7 +113,7 @@ function MyWorkPage() {
           )}
         </section>
       </div>
-      <p className="mt-8 text-xs text-muted-foreground">There are no email or push notifications yet, so check here for new assignments and mentions.</p>
+      <p className="mt-8 text-xs text-muted-foreground">You also get an email for new mentions, assignments and replies unless you turn them off in Email settings.</p>
     </>
   );
 }

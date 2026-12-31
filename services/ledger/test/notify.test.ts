@@ -1,0 +1,152 @@
+/** Email notifications (src/lib/notify.js, notify.server.js, unsubscribe-page.server.js). */
+import { describe, expect, it } from 'vitest';
+// @ts-expect-error plain JavaScript module from the Base44 app
+import * as N from '../../../src/lib/notify.js';
+// @ts-expect-error plain JavaScript module from the Base44 app
+import { sendNotifications } from '../../../src/lib/notify.server.js';
+// @ts-expect-error plain JavaScript module from the Base44 app
+import { handleUnsubscribe } from '../../../src/lib/unsubscribe-page.server.js';
+
+type Rec = Record<string, any>;
+const NOW = Date.parse('2027-01-10T12:00:00Z');
+const APP = 'https://studio.example.com';
+
+function store() {
+  const tables: Record<string, Map<string, Rec>> = { Workspace: new Map(), Membership: new Map(), EmailNotification: new Map() };
+  let n = 0;
+  const entity = (name: string) => ({
+    get: async (id: string) => { const r = tables[name]!.get(id); if (!r) throw new Error('not found'); return r; },
+    update: async (id: string, c: Rec) => { const r = { ...tables[name]!.get(id), ...c }; tables[name]!.set(id, r); return r; },
+    create: async (d: Rec) => { n += 1; const r = { id: `${name}-${n}`, created_date: new Date(NOW - 1000 + n).toISOString(), ...d }; tables[name]!.set(r.id, r); return r; },
+    filter: async (q: Rec) => [...tables[name]!.values()].filter((r) => Object.entries(q).every(([k, v]) => r[k] === v)).reverse(),
+  });
+  const entities = Object.fromEntries(Object.keys(tables).map((k) => [k, entity(k)]));
+  tables.Workspace!.set('ws1', { id: 'ws1', name: 'Golden Touch' });
+  const member = (id: string, email: string, o: Rec = {}) => tables.Membership!.set(id, { id, tenant_id: 'ws1', user_email: email, status: 'active', role: 'editor', ...o });
+  member('m1', 'ada@example.com');
+  member('m2', 'kofi@example.com', { email_prefs: { mention: false } });
+  member('m3', 'gone@example.com', { status: 'removed' });
+  member('m4', 'new@example.com', { status: 'invited' });
+  const sent: Rec[] = [];
+  return { tables, entities, sent, send: async (m: Rec) => { sent.push(m); } };
+}
+
+describe('settings and limits', () => {
+  it('every kind starts on; invitations ignore settings', () => {
+    expect(N.emailPrefs({})).toEqual({ mention: true, assignment: true, reply: true, review_feedback: true });
+    expect(N.emailPrefs({ email_prefs: { reply: false } }).reply).toBe(false);
+    expect(N.wants({ email_prefs: { mention: false } }, 'mention')).toBe(false);
+    expect(N.wants({}, 'invitation')).toBe(true);
+    expect(N.wants({}, 'unknown')).toBe(false);
+  });
+  it('holds back repeats about the same thing and caps the day', () => {
+    const h = (kind: string, ref: string, minsAgo: number, status = 'sent') => ({ kind, ref_id: ref, status, created_date: new Date(NOW - minsAgo * 60_000).toISOString() });
+    expect(N.allowedByLimits({ kind: 'reply', ref: 't1', history: [h('reply', 't1', 5)], now: NOW })).toEqual({ ok: false, reason: 'repeat' });
+    expect(N.allowedByLimits({ kind: 'reply', ref: 't1', history: [h('reply', 't1', 20)], now: NOW }).ok).toBe(true);
+    expect(N.allowedByLimits({ kind: 'reply', ref: 't2', history: [h('reply', 't1', 5)], now: NOW }).ok).toBe(true);
+    expect(N.allowedByLimits({ kind: 'reply', ref: 't1', history: [h('reply', 't1', 5, 'failed')], now: NOW }).ok).toBe(true);
+    expect(N.allowedByLimits({ kind: 'mention', ref: 'c9', history: [h('mention', 'c9', 1)], now: NOW }).ok).toBe(true);
+    const day = Array.from({ length: 50 }, (_, i) => h('mention', `c${i}`, i));
+    expect(N.allowedByLimits({ kind: 'mention', ref: 'x', history: day, now: NOW })).toEqual({ ok: false, reason: 'daily_limit' });
+  });
+  it('accepts only a clean https app address', () => {
+    expect(N.cleanAppUrl('https://studio.example.com/some/path?x=1')).toBe('https://studio.example.com');
+    expect(N.cleanAppUrl('http://studio.example.com')).toBeNull();
+    expect(N.cleanAppUrl('http://localhost:5173')).toBe('http://localhost:5173');
+    expect(N.cleanAppUrl('https://user:pw@studio.example.com')).toBeNull();
+    expect(N.cleanAppUrl('javascript:alert(1)')).toBeNull();
+    expect(N.cleanAppUrl(undefined)).toBeNull();
+  });
+});
+
+describe('email text', () => {
+  const d = { tenantId: 'ws1', projectId: 'p/1', actorName: 'Ada\r\nBcc: x@evil.com', workspaceName: 'Golden <Touch>', projectName: 'Spring', body: '<img src=x onerror=alert(1)> look' };
+  it('escapes what people typed and keeps the subject on one line', () => {
+    const e = N.renderEmail('mention', d, { appUrl: APP, unsubscribeUrl: `${APP}/api/public-routes/email/T?kind=mention` });
+    expect(e.subject).toBe('Ada Bcc: x@evil.com mentioned you in Spring');
+    expect(e.subject).not.toMatch(/[\r\n]/);
+    expect(e.html).not.toContain('<img');
+    expect(e.html).toContain('&lt;img src=x onerror=alert(1)&gt;');
+    expect(e.html).toContain('Golden &lt;Touch&gt;');
+    expect(e.html).toContain(`${APP}/w/ws1/projects/p%2F1?tab=comments`);
+    expect(e.text).toContain('Stop these emails:');
+  });
+  it('without an app address there are no links, and the footer says where to change settings', () => {
+    const e = N.renderEmail('assignment', { ...d, taskTitle: 'Retouch', dueDate: '2027-01-12' });
+    expect(e.html).not.toContain('href=');
+    expect(e.text).toContain('My work → Email settings');
+    expect(e.text).toContain('due 2027-01-12');
+  });
+  it('invitations have no unsubscribe line', () => {
+    const e = N.renderEmail('invitation', { ...d, roleLabel: 'Editor', expires: '24 Jan 2027' }, { appUrl: APP, unsubscribeUrl: 'x' });
+    expect(e.text).not.toContain('Stop these emails');
+    expect(e.text).toContain('ignore this email');
+  });
+});
+
+describe('sending', () => {
+  it('emails active members who want it, never the actor, and records each email', async () => {
+    const s = store();
+    const r = await sendNotifications({ ...s, tenantId: 'ws1', kind: 'mention', recipients: ['ADA@example.com', 'kofi@example.com', 'gone@example.com', 'outsider@x.com', 'me@example.com'], actorEmail: 'me@example.com', ref: 'c1', data: { projectId: 'p1', projectName: 'Spring', actorName: 'Me' }, appUrl: APP, now: NOW });
+    expect(r).toEqual({ sent: 1, skipped: 3, failed: 0 });
+    expect(s.sent.map((m) => m.to)).toEqual(['ada@example.com']);
+    expect(s.sent[0]!.from_name).toBe('Advarix Studio');
+    const token = s.tables.Membership!.get('m1')!.email_unsubscribe_token;
+    expect(token).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    expect(s.sent[0]!.text).toContain(`${APP}/api/public-routes/email/${token}?kind=mention`);
+    expect([...s.tables.EmailNotification!.values()]).toEqual([expect.objectContaining({ tenant_id: 'ws1', recipient_email: 'ada@example.com', kind: 'mention', ref_id: 'c1', status: 'sent' })]);
+    // The token is made once and reused.
+    await sendNotifications({ ...s, tenantId: 'ws1', kind: 'mention', recipients: ['ada@example.com'], ref: 'c2', data: {}, appUrl: APP, now: NOW });
+    expect(s.tables.Membership!.get('m1')!.email_unsubscribe_token).toBe(token);
+  });
+  it('holds back a second reply email about the same thread', async () => {
+    const s = store();
+    await sendNotifications({ ...s, tenantId: 'ws1', kind: 'reply', recipients: ['ada@example.com'], ref: 't1', data: {}, appUrl: APP, now: NOW });
+    const second = await sendNotifications({ ...s, tenantId: 'ws1', kind: 'reply', recipients: ['ada@example.com'], ref: 't1', data: {}, appUrl: APP, now: NOW + 60_000 });
+    expect(second.skipped).toBe(1);
+    expect(s.sent).toHaveLength(1);
+  });
+  it('sends invitations to invited addresses only', async () => {
+    const s = store();
+    const r = await sendNotifications({ ...s, tenantId: 'ws1', kind: 'invitation', recipients: ['new@example.com', 'ada@example.com'], ref: 'm4', data: {}, appUrl: APP, now: NOW });
+    expect(r.sent).toBe(1);
+    expect(s.sent[0]!.to).toBe('new@example.com');
+    expect(s.tables.Membership!.get('m4')!.email_unsubscribe_token).toBeUndefined();
+  });
+  it('records a failure without the address in the reason, and never throws', async () => {
+    const s = store();
+    const r = await sendNotifications({ ...s, send: async () => { throw new Error('Cannot email new@example.com: no custom domain'); }, tenantId: 'ws1', kind: 'assignment', recipients: ['ada@example.com'], ref: 'k1', data: {}, appUrl: null, now: NOW });
+    expect(r).toEqual({ sent: 0, skipped: 0, failed: 1 });
+    expect([...s.tables.EmailNotification!.values()][0]).toMatchObject({ status: 'failed', error: 'Cannot email [address] no custom domain' });
+    const broken = await sendNotifications({ entities: {}, send: s.send, tenantId: 'ws1', kind: 'mention', recipients: ['ada@example.com'], data: { workspaceName: 'x' }, now: NOW });
+    expect(broken).toEqual({ sent: 0, skipped: 0, failed: 0 });
+  });
+});
+
+describe('unsubscribe page', () => {
+  const setup = () => {
+    const s = store();
+    s.tables.Membership!.set('m1', { ...s.tables.Membership!.get('m1')!, email_unsubscribe_token: 'a'.repeat(43) });
+    s.tables.Membership!.set('m3', { ...s.tables.Membership!.get('m3')!, email_unsubscribe_token: 'b'.repeat(43) });
+    const call = (method: string, token: string, o: Rec = {}) => handleUnsubscribe({ method, token, search: new URLSearchParams(o.query ?? ''), form: o.form ? new URLSearchParams(o.form) : null, deps: { entities: s.entities } });
+    return { s, call };
+  };
+  it('opening the link changes nothing; confirming turns off one kind or all', async () => {
+    const { s, call } = setup();
+    const page = await call('GET', 'a'.repeat(43), { query: 'kind=reply' });
+    expect(page.status).toBe(200);
+    expect(page.body).toContain('Stop emails about replies');
+    expect(page.headers['Content-Security-Policy']).toContain("default-src 'none'");
+    expect(s.tables.Membership!.get('m1')!.email_prefs).toBeUndefined();
+    await call('POST', 'a'.repeat(43), { form: { kind: 'reply' } });
+    expect(N.emailPrefs(s.tables.Membership!.get('m1'))).toEqual({ mention: true, assignment: true, reply: false, review_feedback: true });
+    await call('POST', 'a'.repeat(43), { form: { kind: 'all' } });
+    expect(Object.values(N.emailPrefs(s.tables.Membership!.get('m1')))).toEqual([false, false, false, false]);
+  });
+  it('refuses unknown tokens, ended memberships and unknown kinds', async () => {
+    const { call } = setup();
+    expect((await call('GET', 'c'.repeat(43))).status).toBe(404);
+    expect((await call('GET', 'b'.repeat(43))).status).toBe(404);
+    expect((await call('POST', 'a'.repeat(43), { form: { kind: 'billing' } })).status).toBe(404);
+  });
+});
