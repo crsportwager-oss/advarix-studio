@@ -165,6 +165,12 @@ describe('wake-up calls', () => {
     const sig = createHmac('sha256', o.secret ?? SECRET).update(`${ts}.POST.${o.signPath ?? TICK_PATH}.${o.signBody ?? body}`).digest('hex');
     return new Request(`https://studio.example.com${o.path ?? TICK_PATH}`, { method: o.method ?? 'POST', headers: { 'x-advarix-timestamp': ts, 'x-advarix-signature': sig }, body: (o.method ?? 'POST') === 'POST' ? body : undefined });
   };
+  it('refuses an oversized body unread, even when correctly signed', async () => {
+    const now = 1_800_000_000;
+    const big = 'x'.repeat(5000);
+    expect(await verifyTick({ request: signed({ body: big }), secret: SECRET, nowSeconds: now })).toBeNull();
+    expect(await verifyTick({ request: signed({ body: '{"pad":"' + 'y'.repeat(900) + '"}' }), secret: SECRET, nowSeconds: now })).toEqual({ source: 'ledger' });
+  });
   it('the app accepts only fresh calls signed with the shared secret', async () => {
     const now = 1_800_000_000;
     expect(await verifyTick({ request: signed(), secret: SECRET, nowSeconds: now })).toEqual({ source: 'ledger' });

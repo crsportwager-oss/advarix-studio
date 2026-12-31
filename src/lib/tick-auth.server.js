@@ -1,6 +1,8 @@
 // Checks that a wake-up call really came from the ledger: an HMAC-SHA256 signature over
 // `${timestamp}.POST.${path}.${body}` with LEDGER_SHARED_SECRET, at most five minutes old.
 // The headers are read only to check the signature; they are never stored, logged or returned.
+import { readCapped } from "@/lib/read-body";
+
 const enc = new TextEncoder();
 const MAX_SKEW_SECONDS = 300;
 
@@ -21,7 +23,8 @@ export async function verifyTick({ request, secret, nowSeconds = Math.floor(Date
   const ts = request.headers.get("x-advarix-timestamp");
   const given = request.headers.get("x-advarix-signature");
   if (!ts || !given || !/^\d{1,12}$/.test(ts) || Math.abs(nowSeconds - Number(ts)) > MAX_SKEW_SECONDS) return null;
-  const body = (await request.text()).slice(0, 1000);
+  const body = await readCapped(request, 1000); // the ledger sends "{}"; anything larger is refused unread
+  if (body === null) return null;
   const path = new URL(request.url).pathname;
   return sameHex(await hmacHex(secret, `${ts}.POST.${path}.${body}`), given.toLowerCase()) ? { source: "ledger" } : null;
 }
