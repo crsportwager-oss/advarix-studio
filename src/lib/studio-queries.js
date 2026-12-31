@@ -1,9 +1,10 @@
-import { queryOptions } from "@tanstack/react-query";
+import { infiniteQueryOptions, queryOptions } from "@tanstack/react-query";
 import { getBilling, listCreditPacks } from "@/lib/billing-fns";
 import { getCreateOptions, listGenerations } from "@/lib/job-fns";
 import { getPlans, listPlansAdmin } from "@/lib/plan-fns";
 import { getBudgets } from "@/lib/budget-fns";
 import { getReview, listReviews } from "@/lib/review-fns";
+import { getActivity, getSpendingAudit } from "@/lib/activity-fns";
 import { getBriefs, listAssets } from "@/lib/library-fns";
 import { listConsents, listLicences } from "@/lib/rights-fns";
 import { getCredits, getMyWorkspaces, getProject, getWorkspace, listBrands, listMembers, listProjects } from "@/lib/server-fns";
@@ -50,3 +51,18 @@ export const reviewsQuery = (tenantId, projectId) =>
   queryOptions({ queryKey: ["ws", tenantId, "reviews", projectId], queryFn: () => listReviews({ data: { tenantId, projectId } }) });
 export const reviewQuery = (tenantId, linkId) =>
   queryOptions({ queryKey: ["ws", tenantId, "review", linkId], queryFn: () => getReview({ data: { tenantId, linkId } }) });
+export const activityQuery = (tenantId, filters) =>
+  infiniteQueryOptions({
+    queryKey: ["ws", tenantId, "activity", filters],
+    queryFn: ({ pageParam }) => getActivity({ data: { tenantId, ...filters, cursor: pageParam } }),
+    initialPageParam: null,
+    getNextPageParam: (last) => last.nextCursor ?? undefined,
+  });
+export const spendingAuditQuery = (tenantId, enabled) =>
+  infiniteQueryOptions({
+    queryKey: ["ws", tenantId, "spending-audit"],
+    queryFn: ({ pageParam }) => getSpendingAudit({ data: { tenantId, beforeId: pageParam } }),
+    initialPageParam: null,
+    getNextPageParam: (last) => last.nextBeforeId ?? undefined,
+    enabled,
+  });

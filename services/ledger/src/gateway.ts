@@ -535,6 +535,25 @@ export class CostGateway {
     return r.rows.map((row) => ({ ...row, id: Number(row.id), amount: Number(row.amount), available_after: Number(row.available_after), reserved_after: Number(row.reserved_after) }));
   }
 
+  /**
+   * A workspace's spending audit trail (newest first), for owners, admins and billing members.
+   * Pages backwards with beforeId. Denied attempts are included: they matter most in an audit.
+   */
+  async listAudit(p: { tenantId: string; actorId: string; limit?: number; beforeId?: number | null }): Promise<{ events: Array<Record<string, unknown>>; nextBeforeId: number | null }> {
+    await this.requireRole(this.db, p.tenantId, p.actorId, 'audit.view');
+    const limit = Math.min(Math.max(Math.trunc(Number(p.limit ?? 50)) || 50, 1), 200);
+    const before = p.beforeId != null && Number.isSafeInteger(Number(p.beforeId)) ? Number(p.beforeId) : null;
+    const r = await this.db.query(
+      `SELECT id, actor_id, actor_type, action, target_type, target_id, outcome, detail, created_at
+         FROM audit_events
+        WHERE tenant_id = $1 AND ($2::bigint IS NULL OR id < $2)
+        ORDER BY id DESC LIMIT $3`,
+      [p.tenantId, before, limit + 1],
+    );
+    const rows = r.rows.slice(0, limit).map((row) => ({ ...row, id: Number(row.id) }));
+    return { events: rows, nextBeforeId: r.rows.length > limit ? rows[rows.length - 1]!.id : null };
+  }
+
   /** Grant credits (admin or system). Idempotent on key. */
   async grant(p: { tenantId: string; credits: number; reason: string; key: string; actorId: string }): Promise<Balance> {
     assertPositiveInt('credits', p.credits);

@@ -52,13 +52,14 @@ Built on the Base44 TanStack Start starter (copied unchanged from the owner's ad
 | Plans and subscriptions: subscribe, upgrade, cancel at period end, monthly credits, history | `/w/:id/plan` | Built; switched off until payments and billing are connected |
 | Budgets: workspace, team and member daily/monthly limits with this period's usage; teams; project caps overview | `/w/:id/budgets` | Built; needs the ledger connected |
 | Review links: share chosen assets with outside reviewers (expiry, optional password, revoke, downloads on/off); comments, approvals and change requests; team replies and resolve | Project → Review tab; reviewer page at `/api/public-routes/review/:token` | Built |
+| Activity log: workspace activity (members, projects, assets, rights, creation, billing, budgets, reviews) with filters and CSV, and the ledger's spending audit | `/w/:id/activity` | Built |
 | Plan admin (platform admins) | `/admin/plans` | Built |
 | Paid image generation (price → approve → generate → charge for what's delivered), history | `/w/:id/projects/:pid?tab=create` | Built; switched off until billing is connected and a price is set |
 | Team and roles | `/w/:id/team` | Built (invites appear on sign-in; no email provider yet) |
 | Credits and history | `/w/:id/credits` | Built; says "Billing isn't connected" until the ledger secrets are set |
 | Settings | `/w/:id/settings` | Built |
 
-How it was checked: the app builds and lints; 155 tests pass, including the workspace access checks; every screen was rendered in a browser with sample data (the browser stood in for Base44, so no real sign-in or data was used). **Not yet tested against a real Base44 app**, because none is connected.
+How it was checked: the app builds and lints; 164 tests pass, including the workspace access checks; every screen was rendered in a browser with sample data (the browser stood in for Base44, so no real sign-in or data was used). **Not yet tested against a real Base44 app**, because none is connected.
 
 Briefs and assets, how they work:
 - Approved brief versions are locked; revising creates a new version that needs approval again (owner, admin or reviewer). Saving checks the project's brand kit for banned words.

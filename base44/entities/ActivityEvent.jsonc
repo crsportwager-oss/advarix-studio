@@ -1,0 +1,93 @@
+// Access: platform admins only. Workspace members reach this data through server functions
+// that check their membership and role first (see docs/BASE44_LAYOUT.md, "Access rules").
+{
+  "name": "ActivityEvent",
+  "type": "object",
+  "description": "One recorded action in a workspace (Section 39). Append-only: the app creates events and never changes or deletes them.",
+  "properties": {
+    "tenant_id": {
+      "type": "string",
+      "description": "Workspace this record belongs to. Every server query must filter by this."
+    },
+    "actor_type": {
+      "type": "string",
+      "description": "Who did it",
+      "enum": [
+        "member",
+        "reviewer",
+        "system"
+      ]
+    },
+    "actor_email": {
+      "type": "string",
+      "description": "Member's email; empty for outside reviewers"
+    },
+    "actor_name": {
+      "type": "string",
+      "description": "Name at the time"
+    },
+    "action": {
+      "type": "string",
+      "description": "What happened, e.g. member.invite"
+    },
+    "category": {
+      "type": "string",
+      "description": "Group for filtering",
+      "enum": [
+        "workspace",
+        "members",
+        "projects",
+        "assets",
+        "rights",
+        "creation",
+        "billing",
+        "budgets",
+        "reviews"
+      ]
+    },
+    "target_type": {
+      "type": "string",
+      "description": "Kind of record acted on"
+    },
+    "target_id": {
+      "type": "string",
+      "description": "Id of the record acted on"
+    },
+    "target_name": {
+      "type": "string",
+      "description": "Name of the record at the time"
+    },
+    "detail": {
+      "type": "object",
+      "description": "A few short, non-secret facts about the action"
+    }
+  },
+  "required": [
+    "tenant_id",
+    "actor_type",
+    "action",
+    "category"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

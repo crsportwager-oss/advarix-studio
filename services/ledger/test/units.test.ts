@@ -26,6 +26,11 @@ describe('Section 39 — spending permissions', () => {
     expect(roleAllows('viewer', 'job.reserve')).toBe(false);
   });
 
+  it('only owner, admin and billing can read the spending audit', () => {
+    expect(PERMISSION_MATRIX['audit.view']).toEqual(['owner', 'admin', 'billing']);
+    for (const role of ['editor', 'reviewer', 'viewer'] as const) expect(roleAllows(role, 'audit.view')).toBe(false);
+  });
+
   it('only owner, admin and billing can approve overruns', () => {
     expect(roleAllows('billing', 'overrun.approve')).toBe(true);
     expect(roleAllows('editor', 'overrun.approve')).toBe(false);

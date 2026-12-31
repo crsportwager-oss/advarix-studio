@@ -4,6 +4,7 @@
 // the provider and it matches what was ordered; the ledger records each checkout once, so confirming
 // twice never adds credits twice.
 import { createServerFn } from "@tanstack/react-start";
+import { logActivity } from "@/lib/activity.server";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth-middleware";
 import { BILLING_ROLES, checkPack, checkProviderPurchase, creditPriceMicros } from "@/lib/billing";
@@ -34,7 +35,9 @@ async function settle(context, entities, record) {
     checkout_id: found.checkout_id, amount_total: found.amount_total ?? null, currency: found.currency ?? null, purchase_id: record.id, credits: record.credits,
   })));
   await ledger.creditFromPayment({ provider: PROVIDER, eventId: record.checkout_id, type: "credit_pack", tenantId: record.tenant_id, credits: record.credits, payloadHash });
-  return entities.CreditPurchase.update(record.id, { status: "paid", provider_status: found.status, credited_at: new Date().toISOString() });
+  const paid = await entities.CreditPurchase.update(record.id, { status: "paid", provider_status: found.status, credited_at: new Date().toISOString() });
+  await logActivity({ entities, tenantId: record.tenant_id, action: "credits.purchase_paid", actor: { type: "member", email: record.buyer_email }, target: { type: "credit_purchase", id: record.id, name: `${record.credits.toLocaleString("en-US")} credits (${record.pack_name})` }, detail: { amount_minor: record.amount_minor, currency: record.currency } });
+  return paid;
 }
 
 /** Packs for sale, this workspace's purchases (unfinished ones re-checked), and whether you can buy. */
@@ -93,6 +96,7 @@ export const startCreditPurchase = createServerFn({ method: "POST" })
       throw new AccessError("The connected payment provider doesn't support this checkout yet. Nothing was charged.", 503);
     }
     await entities.CreditPurchase.update(record.id, { checkout_id: checkout.checkout_id, status: "pending" });
+    await logActivity({ context, entities, tenantId: workspace.id, action: "credits.purchase_start", target: { type: "credit_purchase", id: record.id, name: `${pack.credits.toLocaleString("en-US")} credits (${pack.name})` }, detail: { amount_minor: pack.price_minor, currency: pack.currency } });
     return { url: checkout.redirect_url };
   });
 

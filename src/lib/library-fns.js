@@ -2,6 +2,7 @@
 // sign-in required, input validated, workspace role checked, every record confirmed to belong
 // to the workspace before the service role touches it.
 import { createServerFn } from "@tanstack/react-start";
+import { logActivity } from "@/lib/activity.server";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth-middleware";
 import { findBannedTerms } from "@/lib/brand-check";
@@ -95,6 +96,7 @@ export const saveBrief = createServerFn({ method: "POST" })
         approved_at: null,
       });
     }
+    await logActivity({ context, entities, tenantId: workspace.id, action: "brief.save", target: { type: "project", id: project.id, name: project.name }, detail: { version: saved.version ?? currentVersion + 1 } });
     const brand = await brandRules(entities, project);
     return { id: saved.id, version: saved.version ?? currentVersion + 1, warnings: brand ? findBannedTerms(briefTexts(data.brief), brand.banned_terms) : [] };
   });
@@ -110,6 +112,8 @@ export const approveBrief = createServerFn({ method: "POST" })
     const [latest] = await entities.Brief.filter({ tenant_id: workspace.id, project_id: brief.project_id }, "-version", 1);
     if (latest?.id !== brief.id) throw new AccessError("Only the newest version can be approved.", 409);
     await entities.Brief.update(brief.id, { approved_by: normalizeEmail(context.user.email), approved_at: new Date().toISOString() });
+    const project = await entities.Project.get(brief.project_id).catch(() => null);
+    await logActivity({ context, entities, tenantId: workspace.id, action: "brief.approve", target: { type: "project", id: brief.project_id, name: project?.name }, detail: { version: brief.version } });
     return { ok: true };
   });
 
@@ -210,6 +214,7 @@ export const uploadAsset = createServerFn({ method: "POST" })
       projectId: data.projectId ?? null,
       dims: { width: data.width, height: data.height, duration_seconds: data.duration_seconds },
     });
+    if (!duplicate) await logActivity({ context, entities, tenantId: workspace.id, action: "asset.upload", target: { type: "asset", id: asset.id, name: asset.name }, detail: { type: asset.type, size_bytes: asset.size_bytes } });
     return { id: asset.id, duplicate, name: asset.name };
   });
 
@@ -241,6 +246,8 @@ export const updateAsset = createServerFn({ method: "POST" })
     const changes = { ...data.changes };
     if (changes.tags) changes.tags = [...new Set(changes.tags.map((t) => t.toLowerCase()))];
     await entities.Asset.update(asset.id, changes);
+    const changed = Object.keys(changes).filter((k) => k !== "favourite" && JSON.stringify(changes[k]) !== JSON.stringify(asset[k] ?? null));
+    if (changed.length) await logActivity({ context, entities, tenantId: workspace.id, action: "asset.update", target: { type: "asset", id: asset.id, name: changes.name ?? asset.name }, detail: { changed: changed.join(", ") } });
     return { ok: true };
   });
 
@@ -259,6 +266,7 @@ export const deleteAsset = createServerFn({ method: "POST" })
         .filter((c) => (c.asset_ids ?? []).includes(asset.id))
         .map((c) => entities.Collection.update(c.id, { asset_ids: c.asset_ids.filter((x) => x !== asset.id) })),
     );
+    await logActivity({ context, entities, tenantId: workspace.id, action: "asset.delete", target: { type: "asset", id: asset.id, name: asset.name } });
     return { ok: true };
   });
 
@@ -286,6 +294,7 @@ export const createCollection = createServerFn({ method: "POST" })
     if (existing.length >= 200) throw new AccessError("A workspace can have up to 200 collections.");
     if (existing.some((c) => c.name.toLowerCase() === data.name.toLowerCase())) throw new AccessError("A collection with this name already exists.", 409);
     const c = await entities.Collection.create({ tenant_id: workspace.id, name: data.name, asset_ids: [] });
+    await logActivity({ context, entities, tenantId: workspace.id, action: "collection.create", target: { type: "collection", id: c.id, name: c.name } });
     return { id: c.id };
   });
 
@@ -294,8 +303,9 @@ export const deleteCollection = createServerFn({ method: "POST" })
   .validator(z.object({ tenantId: id, collectionId: id }))
   .handler(async ({ data, context }) => {
     const { entities, workspace } = await requireWorkspaceRole(context, data.tenantId, CAN.edit);
-    await getOwned(entities, "Collection", data.collectionId, workspace.id);
+    const collection = await getOwned(entities, "Collection", data.collectionId, workspace.id);
     await entities.Collection.delete(data.collectionId);
+    await logActivity({ context, entities, tenantId: workspace.id, action: "collection.delete", target: { type: "collection", id: collection.id, name: collection.name } });
     return { ok: true };
   });
 

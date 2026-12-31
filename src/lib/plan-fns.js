@@ -3,6 +3,7 @@
 // only after this server confirms the payment with the provider. Credits are added month by month for
 // months confirmed as paid (src/lib/subscriptions.js); each month is recorded once in the ledger.
 import { createServerFn } from "@tanstack/react-start";
+import { logActivity } from "@/lib/activity.server";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth-middleware";
 import { BILLING_ROLES } from "@/lib/billing";
@@ -123,6 +124,7 @@ export const startSubscription = createServerFn({ method: "POST" })
       throw new AccessError("The connected payment provider doesn't support this checkout yet. Nothing was charged.", 503);
     }
     await entities.Subscription.update(record.id, { checkout_id: checkout.checkout_id, status: "pending" });
+    await logActivity({ context, entities, tenantId: workspace.id, action: "plan.subscribe_start", target: { type: "subscription", id: record.id, name: plan.name }, detail: { interval: data.interval, amount_minor: amount, upgrade: Boolean(current) } });
     return { url: checkout.redirect_url };
   });
 
@@ -152,6 +154,7 @@ export const cancelPlan = createServerFn({ method: "POST" })
     }
     const endsAt = (current.paid_until ? new Date(current.paid_until) : confirmedUntil(current, null)).toISOString();
     const updated = await entities.Subscription.update(current.id, { status: "canceling", ended_at: endsAt, canceled_by: normalizeEmail(context.user.email) });
+    await logActivity({ context, entities, tenantId: workspace.id, action: "plan.cancel", target: { type: "subscription", id: current.id, name: current.plan_name }, detail: { ends_at: endsAt } });
     return { subscription: subView(updated) };
   });
 

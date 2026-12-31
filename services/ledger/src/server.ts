@@ -74,6 +74,7 @@ route('POST', '/v1/ledger/entries', async (gw, _p, b) => gw.listEntries(b));
 route('POST', '/v1/prices', async (gw, _p, b) => gw.listPrices(b));
 route('POST', '/v1/prices/check-credit-price', async (gw, _p, b) => gw.checkCreditPrice(b));
 route('POST', '/v1/budgets', async (gw, _p, b) => gw.upsertBudgetLimit(b));
+route('POST', '/v1/audit/list', async (gw, _p, b) => gw.listAudit(b));
 route('POST', '/v1/budgets/list', async (gw, _p, b) => gw.listBudgets(b));
 route('POST', '/v1/jobs/list', async (gw, _p, b) => gw.listJobs(b));
 route('POST', '/v1/jobs/get', async (gw, _p, b) => gw.getTenantJob(b));

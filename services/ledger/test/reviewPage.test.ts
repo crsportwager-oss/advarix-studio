@@ -12,7 +12,7 @@ const NOW = Date.parse('2027-03-01T12:00:00Z');
 
 async function world(linkOver: Rec = {}, password: string | null = null) {
   const token = newToken();
-  const tables: Record<string, Map<string, Rec>> = { ReviewLink: new Map(), ReviewComment: new Map(), Asset: new Map(), Workspace: new Map() };
+  const tables: Record<string, Map<string, Rec>> = { ReviewLink: new Map(), ReviewComment: new Map(), Asset: new Map(), Workspace: new Map(), ActivityEvent: new Map() };
   let n = 0;
   const entity = (name: string) => ({
     get: async (id: string) => { const r = tables[name]!.get(id); if (!r) throw new Error('not found'); return r; },
@@ -111,6 +111,7 @@ describe('review page', () => {
     let res = await w.call({ method: 'POST', form: { action: 'comment', asset_id: 'a1', name: 'Ada', body: 'Make the <b>logo</b> bigger', decision: 'changes_requested' } });
     expect(res.headers.Location).toContain('ok=1');
     expect([...w.tables.ReviewComment!.values()][0]).toMatchObject({ tenant_id: 'ws1', review_link_id: 'l1', project_id: 'p1', asset_id: 'a1', author_type: 'reviewer', decision: 'changes_requested' });
+    expect([...w.tables.ActivityEvent!.values()]).toEqual([expect.objectContaining({ tenant_id: 'ws1', actor_type: 'reviewer', actor_name: 'Ada', action: 'review.changes', target_name: 'Spring launch' })]);
     for (const asset_id of ['a2', 'a3', 'a4']) {
       res = await w.call({ method: 'POST', form: { action: 'comment', asset_id, name: 'Ada', body: 'x', decision: 'comment' } });
       expect(res.headers.Location).toContain('e=asset');

@@ -1,0 +1,94 @@
+// Activity log (Section 39): what each recorded action means and how it reads. Pure, shared by the
+// server and the Activity page. Events are written by src/lib/activity.server.js and never edited.
+
+export const CATEGORIES = {
+  workspace: "Workspace",
+  members: "Members",
+  projects: "Projects",
+  assets: "Assets",
+  rights: "Rights",
+  creation: "Creation",
+  billing: "Billing",
+  budgets: "Budgets",
+  reviews: "Reviews",
+};
+
+// action → [category, past-tense phrase]. The phrase is followed by the target's name.
+export const ACTIONS = {
+  "workspace.create": ["workspace", "created the workspace"],
+  "workspace.rename": ["workspace", "renamed the workspace to"],
+  "workspace.onboarding": ["workspace", "finished setting up"],
+  "member.invite": ["members", "invited"],
+  "member.join": ["members", "joined the workspace"],
+  "member.decline": ["members", "declined the invitation"],
+  "member.role": ["members", "changed the role of"],
+  "member.remove": ["members", "removed"],
+  "member.leave": ["members", "left the workspace"],
+  "project.create": ["projects", "created the project"],
+  "project.update": ["projects", "updated the project"],
+  "project.cap": ["budgets", "changed the spending cap of"],
+  "brand.save": ["projects", "saved the brand kit"],
+  "brand.delete": ["projects", "deleted the brand kit"],
+  "brief.save": ["projects", "saved a brief for"],
+  "brief.approve": ["projects", "approved a brief for"],
+  "asset.upload": ["assets", "uploaded"],
+  "asset.update": ["assets", "edited"],
+  "asset.delete": ["assets", "deleted"],
+  "collection.create": ["assets", "created the collection"],
+  "collection.delete": ["assets", "deleted the collection"],
+  "consent.record": ["rights", "recorded a consent"],
+  "consent.withdraw": ["rights", "recorded a consent withdrawal"],
+  "licence.save": ["rights", "saved the licence"],
+  "licence.delete": ["rights", "deleted the licence"],
+  "generation.approve": ["creation", "approved a generation in"],
+  "generation.cancel": ["creation", "declined an estimate in"],
+  "credits.purchase_start": ["billing", "started buying"],
+  "credits.purchase_paid": ["billing", "bought"],
+  "plan.subscribe_start": ["billing", "started subscribing to"],
+  "plan.active": ["billing", "subscribed to"],
+  "plan.cancel": ["billing", "cancelled"],
+  "budget.set": ["budgets", "set a spending limit for"],
+  "budget.remove": ["budgets", "removed a spending limit for"],
+  "team.save": ["budgets", "saved the team"],
+  "team.archive": ["budgets", "archived the team"],
+  "team.member": ["budgets", "moved"],
+  "review.create": ["reviews", "created the review link"],
+  "review.revoke": ["reviews", "turned off the review link"],
+  "review.reply": ["reviews", "replied on"],
+  "review.resolve": ["reviews", "resolved a comment on"],
+  "review.comment": ["reviews", "commented on"],
+  "review.approve": ["reviews", "approved an asset on"],
+  "review.changes": ["reviews", "asked for changes on"],
+};
+
+export const categoryOf = (action) => ACTIONS[action]?.[0] ?? "workspace";
+export const actionsIn = (category) => Object.keys(ACTIONS).filter((a) => ACTIONS[a][0] === category);
+
+/** "Ada invited sam@example.com" — the target name is shown as given, never as HTML. */
+export function describe(event) {
+  const phrase = ACTIONS[event.action]?.[1] ?? event.action;
+  const who = event.actor_name || event.actor_email || (event.actor_type === "system" ? "Advarix Studio" : "Someone");
+  return { who, phrase, target: event.target_name ?? "" };
+}
+
+const DETAIL_MAX_KEYS = 12;
+const DETAIL_MAX_STRING = 200;
+/** Keep event details small and plain: a few short strings, numbers and booleans. */
+export function cleanDetail(detail) {
+  const out = {};
+  for (const [k, v] of Object.entries(detail ?? {}).slice(0, DETAIL_MAX_KEYS)) {
+    if (v == null) out[k] = null;
+    else if (typeof v === "number" || typeof v === "boolean") out[k] = v;
+    else out[k] = String(v).slice(0, DETAIL_MAX_STRING);
+  }
+  return out;
+}
+
+const DANGEROUS_START = /^[=+\-@\t\r]/;
+/** One CSV cell, quoted, with spreadsheet formulas defused (a leading = + - @ becomes text). */
+export function csvCell(value) {
+  let s = value == null ? "" : String(value);
+  if (DANGEROUS_START.test(s)) s = `'${s}`;
+  return `"${s.replace(/"/g, '""')}"`;
+}
+export const toCsv = (rows) => rows.map((r) => r.map(csvCell).join(",")).join("\r\n");

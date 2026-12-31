@@ -1,6 +1,7 @@
 // Server functions for the team's side of review links (Section 39). Members make, watch and revoke
 // links and answer reviewers; the outside reviewer page is src/lib/review-page.server.js.
 import { createServerFn } from "@tanstack/react-start";
+import { logActivity } from "@/lib/activity.server";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth-middleware";
 import { hashPassword, hashToken, newToken } from "@/lib/review-crypto";
@@ -94,6 +95,7 @@ export const createReviewLink = createServerFn({ method: "POST" })
       expires_at: new Date(Date.now() + data.expiresInDays * 864e5).toISOString(), allow_download: data.allowDownload,
       created_by_email: normalizeEmail(context.user.email), view_count: 0, failed_attempts: 0,
     });
+    await logActivity({ context, entities, tenantId: workspace.id, action: "review.create", target: { type: "review_link", id: link.id, name: link.title }, detail: { assets: assetIds.length, expires_in_days: data.expiresInDays, password: Boolean(pw), downloads: data.allowDownload } });
     return { id: link.id, token };
   });
 
@@ -104,7 +106,10 @@ export const revokeReviewLink = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { entities, workspace } = await requireWorkspaceRole(context, data.tenantId, CAN.edit);
     const link = await getOwned(entities, "ReviewLink", data.linkId, workspace.id);
-    if (!link.revoked_at) await entities.ReviewLink.update(link.id, { revoked_at: new Date().toISOString(), revoked_by: normalizeEmail(context.user.email) });
+    if (!link.revoked_at) {
+      await entities.ReviewLink.update(link.id, { revoked_at: new Date().toISOString(), revoked_by: normalizeEmail(context.user.email) });
+      await logActivity({ context, entities, tenantId: workspace.id, action: "review.revoke", target: { type: "review_link", id: link.id, name: link.title } });
+    }
     return { ok: true };
   });
 
@@ -126,6 +131,7 @@ export const replyToReview = createServerFn({ method: "POST" })
       tenant_id: workspace.id, review_link_id: link.id, project_id: link.project_id, asset_id: data.assetId,
       author_type: "member", author_name: name, member_email: normalizeEmail(context.user.email), body: data.body, decision: "comment",
     });
+    await logActivity({ context, entities, tenantId: workspace.id, action: "review.reply", target: { type: "review_link", id: link.id, name: link.title } });
     return { comment: commentView(c) };
   });
 
@@ -136,6 +142,10 @@ export const resolveReviewComment = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { entities, workspace } = await requireWorkspaceRole(context, data.tenantId, CAN.edit);
     const c = await getOwned(entities, "ReviewComment", data.commentId, workspace.id);
+    if (data.resolved && !c.resolved_at) {
+      const link = await entities.ReviewLink.get(c.review_link_id).catch(() => null);
+      await logActivity({ context, entities, tenantId: workspace.id, action: "review.resolve", target: { type: "review_link", id: c.review_link_id, name: link?.title } });
+    }
     await entities.ReviewComment.update(c.id, data.resolved ? { resolved_at: new Date().toISOString(), resolved_by: normalizeEmail(context.user.email) } : { resolved_at: null, resolved_by: null });
     return { ok: true };
   });

@@ -6,6 +6,7 @@
 // shown only to owners and admins.
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { logActivity } from "@/lib/activity.server";
 import { requireUser } from "@/lib/auth-middleware";
 import { CONSENT_USES, consentStatus, licenceStatus } from "@/lib/rights";
 import { EVIDENCE_SOURCE, isEvidence, signedUrl, storeUpload } from "@/lib/uploads.server";
@@ -94,6 +95,8 @@ export const recordConsent = createServerFn({ method: "POST" })
       recorded_by: normalizeEmail(context.user.email),
       withdrawn_at: null,
     });
+    // The person's name stays on the consent record only: activity events can't be edited or erased.
+    await logActivity({ context, entities, tenantId: workspace.id, action: "consent.record", target: { type: "consent", id: record.id }, detail: { subject_type: c.subject_type } });
     return { id: record.id };
   });
 
@@ -110,6 +113,7 @@ export const withdrawConsent = createServerFn({ method: "POST" })
       withdrawn_by: normalizeEmail(context.user.email),
       withdrawal_reason: data.reason,
     });
+    await logActivity({ context, entities, tenantId: workspace.id, action: "consent.withdraw", target: { type: "consent", id: record.id } });
     return { ok: true };
   });
 
@@ -173,9 +177,11 @@ export const saveLicence = createServerFn({ method: "POST" })
     if (data.licenceId) {
       await getOwned(entities, "Licence", data.licenceId, workspace.id);
       await entities.Licence.update(data.licenceId, licence);
+      await logActivity({ context, entities, tenantId: workspace.id, action: "licence.save", target: { type: "licence", id: data.licenceId, name: licence.name || licence.type } });
       return { id: data.licenceId };
     }
     const created = await entities.Licence.create({ tenant_id: workspace.id, ...licence });
+    await logActivity({ context, entities, tenantId: workspace.id, action: "licence.save", target: { type: "licence", id: created.id, name: licence.name || licence.type }, detail: { created: true, commercial_use: !!licence.commercial_use } });
     return { id: created.id };
   });
 
@@ -184,9 +190,10 @@ export const deleteLicence = createServerFn({ method: "POST" })
   .validator(z.object({ tenantId: id, licenceId: id }))
   .handler(async ({ data, context }) => {
     const { entities, workspace } = await requireWorkspaceRole(context, data.tenantId, CAN.edit);
-    await getOwned(entities, "Licence", data.licenceId, workspace.id);
+    const existing = await getOwned(entities, "Licence", data.licenceId, workspace.id);
     const inUse = await entities.Asset.filter({ tenant_id: workspace.id, licence_id: data.licenceId, status: "ready" }, "-created_date", 1);
     if (inUse.length) throw new AccessError("Assets still use this licence. Change their licence first.", 409);
     await entities.Licence.delete(data.licenceId);
+    await logActivity({ context, entities, tenantId: workspace.id, action: "licence.delete", target: { type: "licence", id: existing.id, name: existing.name || existing.type } });
     return { ok: true };
   });

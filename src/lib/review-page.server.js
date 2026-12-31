@@ -1,6 +1,7 @@
 // Server-only: the outside reviewer's page for a review link (Section 39), rendered as plain HTML with
 // no scripts. It runs for visitors without a login, so it only ever reads the one link the token
 // proves, and only the assets and comments of that link. Kept apart from the route so it can be tested.
+import { logActivity } from "@/lib/activity.server";
 import { checkSession, hashToken, makeSession, verifyPassword } from "@/lib/review-crypto";
 import { DECISION_LABEL, REVIEW, afterFailedPassword, checkComment, isLocked, isWellFormedToken, latestDecisions, linkStatus } from "@/lib/review-links";
 import { isEvidence } from "@/lib/uploads.server";
@@ -106,6 +107,8 @@ export async function handleReview({ method, token, search, form, cookieHeader, 
         tenant_id: link.tenant_id, review_link_id: link.id, project_id: link.project_id, asset_id: assetId,
         author_type: "reviewer", author_name: input.name, body: input.body, decision: input.decision,
       });
+      const action = { approved: "review.approve", changes_requested: "review.changes" }[input.decision] ?? "review.comment";
+      await logActivity({ entities, tenantId: link.tenant_id, action, actor: { type: "reviewer", name: input.name }, target: { type: "review_link", id: link.id, name: link.title }, detail: { asset_id: assetId } });
       return redirect(`${base}?ok=1${anchor}`, { "Set-Cookie": `${NAME_COOKIE}=${encodeURIComponent(input.name)}; ${cookieAttrs}; Max-Age=${30 * 86400}` });
     }
     return redirect(base);
