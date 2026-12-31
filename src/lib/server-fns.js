@@ -103,7 +103,7 @@ export const answerInvitation = createServerFn({ method: "POST" })
       const ws = await entities.Workspace.get(m.tenant_id);
       await syncLedger(async () => {
         await ledger.syncTenant(ws.id, ws.name);
-        await ledger.syncMember(ws.id, normalizeEmail(m.user_email), m.role);
+        await ledger.syncMember(ws.id, normalizeEmail(m.user_email), m.role, "active", m.team_id ?? null);
       });
     }
     return { tenantId: data.accept ? m.tenant_id : null };
@@ -365,7 +365,7 @@ export const changeMemberRole = createServerFn({ method: "POST" })
     }
     if (data.role !== "owner") await assertNotLastOwner(entities, workspace.id, target);
     await entities.Membership.update(target.id, { role: data.role });
-    if (target.status === "active") await syncLedger(() => ledger.syncMember(workspace.id, normalizeEmail(target.user_email), data.role));
+    if (target.status === "active") await syncLedger(() => ledger.syncMember(workspace.id, normalizeEmail(target.user_email), data.role, "active", target.team_id ?? null));
     return { ok: true };
   });
 
@@ -381,7 +381,7 @@ export const removeMember = createServerFn({ method: "POST" })
     await assertNotLastOwner(entities, workspace.id, target);
     await entities.Membership.update(target.id, { status: "revoked" });
     if (target.status === "active") {
-      await syncLedger(() => ledger.syncMember(workspace.id, normalizeEmail(target.user_email), target.role, "revoked"));
+      await syncLedger(() => ledger.syncMember(workspace.id, normalizeEmail(target.user_email), target.role, "revoked", target.team_id ?? null));
     }
     return { ok: true, leftWorkspace: isSelf };
   });
@@ -402,7 +402,7 @@ export const getCredits = createServerFn({ method: "GET" })
       // Keep the ledger's copy of the workspace and its members current (idempotent).
       await ledger.syncTenant(workspace.id, workspace.name);
       const members = await entities.Membership.filter({ tenant_id: workspace.id, status: "active" }, "-created_date", 500);
-      await Promise.all(members.map((m) => ledger.syncMember(workspace.id, normalizeEmail(m.user_email), m.role)));
+      await Promise.all(members.map((m) => ledger.syncMember(workspace.id, normalizeEmail(m.user_email), m.role, "active", m.team_id ?? null)));
       const [balance, entries] = await Promise.all([ledger.balance(workspace.id, email), ledger.entries(workspace.id, email, 50)]);
       return { connected: true, balance, entries };
     } catch (error) {

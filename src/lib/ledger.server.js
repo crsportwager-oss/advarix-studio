@@ -77,11 +77,14 @@ export const ledger = {
   getJob: (tenantId, actorId, jobId) => callLedger("/v1/jobs/get", { tenantId, actorId, jobId }),
   listJobs: (tenantId, actorId, projectId, limit = 50) => callLedger("/v1/jobs/list", { tenantId, actorId, projectId, limit }),
   setProjectCap: (tenantId, projectId, limitCredits) => callLedger("/v1/budgets", { tenantId, scope: "project", scopeId: projectId, period: "lifetime", limitCredits }),
+  setBudget: ({ tenantId, scope, scopeId, period, limitCredits, actorId }) => callLedger("/v1/budgets", { tenantId, scope, scopeId, period, limitCredits, actorId }),
+  budgets: (tenantId) => callLedger("/v1/budgets/list", { tenantId }),
   creditFromPayment: (input) => callLedger("/v1/payments/credit", input),
   checkCreditPrice: (creditPriceMicros) => callLedger("/v1/prices/check-credit-price", { creditPriceMicros }),
   prices: (providerModelIds) => callLedger("/v1/prices", { providerModelIds }),
   syncTenant: (tenantId, name) => callLedger("/v1/tenants", { tenantId, name }),
-  syncMember: (tenantId, userId, role, status = "active") => callLedger("/v1/memberships", { tenantId, userId, role, status }),
+  // teamId must always be sent: the ledger replaces the stored team with it, and team limits depend on it.
+  syncMember: (tenantId, userId, role, status = "active", teamId = null) => callLedger("/v1/memberships", { tenantId, userId, role, status, teamId }),
 };
 
 /** True when the error means billing is simply not connected yet (no secrets set). */

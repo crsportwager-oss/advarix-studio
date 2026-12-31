@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link, Outlet, createFileRoute } from "@tanstack/react-router";
-import { BadgeCheck, Coins, FolderKanban, Images, LayoutDashboard, Menu, Palette, Settings, ShieldCheck, Users } from "lucide-react";
+import { BadgeCheck, Coins, Gauge, FolderKanban, Images, LayoutDashboard, Menu, Palette, Settings, ShieldCheck, Users } from "lucide-react";
 import { useState } from "react";
 import { AccountMenu } from "@/components/studio/AccountMenu";
 import { AdvarixLogo } from "@/components/studio/Brand";
@@ -19,6 +19,7 @@ const NAV = [
   { to: "/w/$tenantId/rights", label: "Rights", icon: ShieldCheck },
   { to: "/w/$tenantId/team", label: "Team", icon: Users },
   { to: "/w/$tenantId/credits", label: "Credits", icon: Coins },
+  { to: "/w/$tenantId/budgets", label: "Budgets", icon: Gauge },
   { to: "/w/$tenantId/plan", label: "Plan", icon: BadgeCheck },
   { to: "/w/$tenantId/settings", label: "Settings", icon: Settings },
 ];
