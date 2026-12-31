@@ -56,7 +56,7 @@ function Overview() {
         <section className="rounded-2xl border border-border bg-card p-6 lg:col-span-2" aria-labelledby="recent-h">
           <div className="mb-4 flex items-center justify-between">
             <h2 id="recent-h" className="font-medium">Recent projects</h2>
-            <Link to="/w/$tenantId/projects" params={{ tenantId }} className="text-sm text-primary hover:underline">
+            <Link to="/w/$tenantId/projects" params={{ tenantId }} className="text-sm text-primary underline underline-offset-2 hover:decoration-2">
               View all
             </Link>
           </div>

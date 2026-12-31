@@ -120,7 +120,7 @@ function InviteForm({ tenantId, roles, onDone }) {
       <div className="space-y-2">
         <Label>Role</Label>
         <Select value={role} onValueChange={setRole}>
-          <SelectTrigger className="w-full sm:w-36"><SelectValue /></SelectTrigger>
+          <SelectTrigger aria-label="Role" className="w-full sm:w-36"><SelectValue /></SelectTrigger>
           <SelectContent>{roles.map((r) => <SelectItem key={r} value={r}>{ROLE_LABELS[r]}</SelectItem>)}</SelectContent>
         </Select>
       </div>

@@ -55,7 +55,7 @@ export function ResetPasswordPage() {
         title="Invalid reset link"
         subtitle="This password reset link is missing or invalid"
         footer={
-          <Link to="/forgot-password" className="font-medium text-primary hover:underline">
+          <Link to="/forgot-password" className="font-medium text-primary underline underline-offset-2 hover:decoration-2">
             Request a new link
           </Link>
         }

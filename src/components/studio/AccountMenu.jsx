@@ -17,10 +17,11 @@ export function AccountMenu() {
   const initials = label.split(/[\s@.]+/).filter(Boolean).slice(0, 2).map((s) => s[0]?.toUpperCase()).join("");
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger className="rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" aria-label="Account menu">
+      <DropdownMenuTrigger className="rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
         <Avatar className="h-8 w-8">
           <AvatarFallback className="bg-accent text-xs text-accent-foreground">{initials || "A"}</AvatarFallback>
         </Avatar>
+        <span className="sr-only"> account menu for {label}</span>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-60">
         <DropdownMenuLabel className="font-normal">

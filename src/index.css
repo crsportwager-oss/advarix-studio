@@ -19,8 +19,9 @@
     --muted-foreground: 218 18% 68%;
     --accent: 262 70% 22%;
     --accent-foreground: 262 100% 92%;
-    --destructive: 0 72% 55%;
-    --destructive-foreground: 0 0% 100%;
+    /* Light enough for red text on the dark background (5.8:1) and dark text on red buttons (5.6:1). */
+    --destructive: 0 90% 64%;
+    --destructive-foreground: 228 45% 8%;
     --border: 228 26% 18%;
     --input: 228 26% 20%;
     --ring: 184 90% 52%;

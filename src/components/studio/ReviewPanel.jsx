@@ -128,7 +128,7 @@ function CreateDialog({ tenantId, projectId, onClose, onCreated }) {
               <div className="space-y-2">
                 <Label>Link expires after</Label>
                 <Select value={String(form.expiresInDays)} onValueChange={(v) => set("expiresInDays")(Number(v))}>
-                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectTrigger aria-label="Link expires after"><SelectValue /></SelectTrigger>
                   <SelectContent>{REVIEW.EXPIRY_DAYS.map((d) => <SelectItem key={d} value={String(d)}>{d} day{d === 1 ? "" : "s"}</SelectItem>)}</SelectContent>
                 </Select>
               </div>

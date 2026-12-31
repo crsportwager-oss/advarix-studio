@@ -128,7 +128,7 @@ export function GeneratePanel({ tenantId, projectId }) {
                   })}
                 </div>
               )}
-              {references.some((r) => !r.usable) && <p className="text-xs text-muted-foreground">Faded images have no licence allowing commercial use. Set one in the <Link to="/w/$tenantId/assets" params={{ tenantId }} className="text-primary hover:underline">asset library</Link>.</p>}
+              {references.some((r) => !r.usable) && <p className="text-xs text-muted-foreground">Faded images have no licence allowing commercial use. Set one in the <Link to="/w/$tenantId/assets" params={{ tenantId }} className="text-primary underline underline-offset-2 hover:decoration-2">asset library</Link>.</p>}
             </div>
 
             <div className="space-y-3 rounded-lg border border-border p-3">
@@ -142,7 +142,7 @@ export function GeneratePanel({ tenantId, projectId }) {
                   <SelectContent>{consents.map((c) => <SelectItem key={c.id} value={c.id}>{c.subject_name}{c.expires_at ? ` (until ${formatDate(c.expires_at)})` : ""}</SelectItem>)}</SelectContent>
                 </Select>
               ) : (
-                <p className="text-xs text-amber-400">No one has active consent for AI-generated images of them. <Link to="/w/$tenantId/rights" params={{ tenantId }} className="text-primary hover:underline">Record consent</Link> first.</p>
+                <p className="text-xs text-amber-400">No one has active consent for AI-generated images of them. <Link to="/w/$tenantId/rights" params={{ tenantId }} className="text-primary underline underline-offset-2 hover:decoration-2">Record consent</Link> first.</p>
               ))}
             </div>
           </fieldset>
@@ -165,7 +165,7 @@ export function GeneratePanel({ tenantId, projectId }) {
             </dl>
             <p className="mt-3 text-xs text-muted-foreground">You're charged only for images that are delivered. If the service fails or refuses the request, you aren't charged.</p>
             {balance && balance.available < pending.estimated_credits && (
-              <p className="mt-2 text-sm text-amber-400">Your balance is too low for this job. <Link to="/w/$tenantId/credits" params={{ tenantId }} className="text-primary hover:underline">Add credits</Link> or make fewer images.</p>
+              <p className="mt-2 text-sm text-amber-400">Your balance is too low for this job. <Link to="/w/$tenantId/credits" params={{ tenantId }} className="text-primary underline underline-offset-2 hover:decoration-2">Add credits</Link> or make fewer images.</p>
             )}
             <div className="mt-4 flex flex-wrap gap-2">
               <Button disabled={approve.isPending || (balance && balance.available < pending.estimated_credits)} onClick={() => approve.mutate()}><Sparkles className="mr-1 h-4 w-4" /> Approve and generate</Button>
