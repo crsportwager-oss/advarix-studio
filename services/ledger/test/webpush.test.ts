@@ -70,6 +70,22 @@ describe('VAPID', () => {
   });
 });
 
+describe('VAPID keys', () => {
+  it('accepts a private key whose leading zero bytes were dropped', async () => {
+    // Find a key starting with a zero byte, as Node's getPrivateKey() then returns 31 bytes.
+    let kp = createECDH('prime256v1');
+    for (let i = 0; i < 5000; i += 1) { kp = createECDH('prime256v1'); kp.generateKeys(); if (kp.getPrivateKey().length < 32) break; }
+    const short = kp.getPrivateKey();
+    expect(short.length).toBeLessThan(32);
+    const key = await W.importVapidKey(kp.getPublicKey().toString('base64url'), short.toString('base64url'));
+    const sig = await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, key, new TextEncoder().encode('x'));
+    const raw = kp.getPublicKey();
+    const pub = createPublicKey({ key: { kty: 'EC', crv: 'P-256', x: raw.subarray(1, 33).toString('base64url'), y: raw.subarray(33).toString('base64url') }, format: 'jwk' });
+    expect(verifySig('sha256', Buffer.from('x'), { key: pub, dsaEncoding: 'ieee-p1363' }, Buffer.from(sig))).toBe(true);
+    await expect(W.importVapidKey(kp.getPublicKey().toString('base64url'), Buffer.alloc(33, 1).toString('base64url'))).rejects.toThrow('malformed');
+  });
+});
+
 describe('subscriptions', () => {
   const ua = createECDH('prime256v1');
   ua.generateKeys();

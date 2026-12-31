@@ -37,6 +37,24 @@
       "type": "object",
       "description": "Which push notifications the member wants from this workspace, by the same kinds as email; missing means on"
     },
+    "email_delivery": {
+      "type": "string",
+      "enum": [
+        "instant",
+        "daily",
+        "weekly"
+      ],
+      "description": "How notification emails arrive: one by one, or as a daily or weekly summary; missing means one by one"
+    },
+    "digest_last_date": {
+      "type": "string",
+      "description": "Local date (YYYY-MM-DD) of the last summary check, so it runs once a day"
+    },
+    "digest_last_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When the last summary email was sent; the next one lists what arrived after this"
+    },
     "email_unsubscribe_token": {
       "type": "string",
       "description": "Random value in the member's unsubscribe links. It can only turn this member's emails off"

@@ -1,10 +1,11 @@
-// Wake-up call from the ledger, every 15 minutes, to send due-date reminder emails. Public (under
+// Wake-up call from the ledger, every 15 minutes, to send due-date reminders and daily or weekly summary emails. Public (under
 // /api/public-routes/) because no user is signed in; verifyCaller accepts only calls signed with
 // LEDGER_SHARED_SECRET. The reply holds counts only, never names or addresses.
 import { createFileRoute } from "@tanstack/react-router";
 import { secrets } from "base44:runtime";
 import { verifyCaller } from "@/lib/auth-middleware";
 import { emailSender, readAppUrl } from "@/lib/notify.server";
+import { runDigestSweep } from "@/lib/digest.server";
 import { runReminderSweep } from "@/lib/reminders.server";
 import { verifyTick } from "@/lib/tick-auth.server";
 import { serviceEntities } from "@/lib/workspace.server";
@@ -13,8 +14,14 @@ const verify = ({ request }) => verifyTick({ request, secret: secrets.get("LEDGE
 
 async function run({ context }) {
   try {
-    const summary = await runReminderSweep({ entities: serviceEntities(context), send: emailSender(context), appUrl: readAppUrl() });
-    return Response.json({ ok: true, ...summary });
+    const deps = { entities: serviceEntities(context), send: emailSender(context), appUrl: readAppUrl() };
+    // Reminders first, so today's reminder is in a daily summary sent in the same run.
+    const reminders = await runReminderSweep(deps);
+    const digests = await runDigestSweep(deps).catch((error) => {
+      console.error("summary sweep failed", String(error?.message ?? "").slice(0, 200));
+      return { failed: 1 };
+    });
+    return Response.json({ ok: true, ...reminders, digests });
   } catch (error) {
     console.error("reminder sweep failed", String(error?.message ?? "").slice(0, 200));
     return Response.json({ ok: false }, { status: 500 });

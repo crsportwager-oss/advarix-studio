@@ -68,8 +68,10 @@ export async function encryptPayload({ p256dh, auth, payload, salt = crypto.getR
 /** Import the VAPID key pair from its base64url raw forms (public: 65 bytes, private: 32 bytes). */
 export async function importVapidKey(publicKey, privateKey) {
   const pub = fromB64url(publicKey);
-  const d = fromB64url(privateKey);
-  if (pub.length !== 65 || pub[0] !== 4 || d.length !== 32) throw new Error("VAPID keys are malformed");
+  const raw = fromB64url(privateKey);
+  if (pub.length !== 65 || pub[0] !== 4 || raw.length < 28 || raw.length > 32) throw new Error("VAPID keys are malformed");
+  // Some tools drop leading zero bytes from the private key; put them back.
+  const d = concat(new Uint8Array(32 - raw.length), raw);
   return crypto.subtle.importKey("jwk", { kty: "EC", crv: "P-256", x: b64url(pub.slice(1, 33)), y: b64url(pub.slice(33)), d: b64url(d), ext: false }, { name: "ECDSA", namedCurve: "P-256" }, false, ["sign"]);
 }
 
