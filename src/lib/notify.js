@@ -37,6 +37,7 @@ export function normalizePolicy(raw) {
       email: flags(p.defaults?.email),
       push: flags(p.defaults?.push),
       delivery: ["instant", "daily", "weekly"].includes(p.defaults?.delivery) ? p.defaults.delivery : "instant",
+      quiet: cleanQuiet(p.defaults?.quiet),
     },
     // When the default delivery last changed: a member on the default starts their summary window here.
     delivery_since: typeof p.delivery_since === "string" ? p.delivery_since : null,
@@ -56,7 +57,52 @@ export const pushPrefs = (membership, policy) => choices(membership?.push_prefs,
 export const wantsPush = (membership, kind, policy) => Boolean(EMAIL_KINDS[kind]) && normalizePolicy(policy).push && pushPrefs(membership, policy)[kind];
 
 /** Whether a member has made any notification choices of their own (otherwise the defaults apply). */
-export const usesDefaults = (membership) => !membership?.email_prefs && !membership?.push_prefs && !membership?.email_delivery;
+export const usesDefaults = (membership) => !membership?.email_prefs && !membership?.push_prefs && !membership?.email_delivery && !membership?.quiet_hours;
+
+// ---------- Quiet hours ----------
+
+const HHMM = /^([01]\d|2[0-3]):([0-5]\d)$/;
+export const QUIET_OFF = { enabled: false, start: "20:00", end: "08:00", weekends: false };
+
+/** Quiet hours with junk removed. A window that starts and ends at the same time counts as off. */
+export function cleanQuiet(q) {
+  if (!q || typeof q !== "object") return { ...QUIET_OFF };
+  const start = HHMM.test(q.start) ? q.start : QUIET_OFF.start;
+  const end = HHMM.test(q.end) ? q.end : QUIET_OFF.end;
+  return { enabled: q.enabled === true && (start !== end || q.weekends === true), start, end, weekends: q.weekends === true };
+}
+
+/** A member's quiet hours: their own if they've set them, otherwise the workspace default. */
+export const quietOf = (membership, policy) => (membership?.quiet_hours ? cleanQuiet(membership.quiet_hours) : normalizePolicy(policy).defaults.quiet);
+
+/** Local date, minutes since midnight and weekday (0 = Sunday) at `now` in a time zone. */
+export function localTime(now, tz) {
+  const parts = Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone: validTimeZone(tz) ?? "UTC", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23", weekday: "short" })
+    .formatToParts(new Date(now)).map((p) => [p.type, p.value]));
+  return { date: `${parts.year}-${parts.month}-${parts.day}`, minutes: Number(parts.hour) * 60 + Number(parts.minute), weekday: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].indexOf(parts.weekday) };
+}
+
+const toMinutes = (hhmm) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3));
+
+/** Whether it's quiet hours for this member now, in their time zone. A window like 20:00–08:00 runs overnight. */
+export function isQuiet(membership, policy, now = Date.now()) {
+  const q = quietOf(membership, policy);
+  if (!q.enabled) return false;
+  const t = localTime(now, membership?.reminder_timezone);
+  if (q.weekends && (t.weekday === 0 || t.weekday === 6)) return true;
+  const start = toMinutes(q.start);
+  const end = toMinutes(q.end);
+  if (start === end) return false;
+  return start < end ? t.minutes >= start && t.minutes < end : t.minutes >= start || t.minutes < end;
+}
+
+/** "20:00–08:00, and all weekend" */
+export function quietLabel(q) {
+  const c = cleanQuiet(q);
+  if (!c.enabled) return "Off";
+  const hours = c.start !== c.end ? `${c.start}–${c.end}` : null;
+  return [hours, c.weekends ? (hours ? "and all weekend" : "All weekend") : null].filter(Boolean).join(", ");
+}
 
 /**
  * Whether the flood limits allow another email. `history` is this person's earlier emails in the
@@ -129,6 +175,7 @@ export function heldForDigest(membership, kind, policy) {
 export function digestDue(membership, now = Date.now(), policy = null) {
   const mode = deliveryOf(membership, policy);
   if (mode === "instant") return null;
+  if (isQuiet(membership, policy, now)) return null; // waits for quiet hours to end
   const clock = localClock(now, membership.reminder_timezone);
   if (clock.hour < REMINDER_HOUR) return null;
   if (mode === "weekly" && new Date(`${clock.date}T00:00:00Z`).getUTCDay() !== 1) return null;
@@ -247,9 +294,13 @@ export function renderEmail(kind, d, { appUrl = null, unsubscribeUrl = null } = 
     case "digest": {
       const items = d.items ?? [];
       const total = items.length + (d.more ?? 0);
-      const period = d.period === "weekly" ? "weekly" : "daily";
-      subject = `Your ${period} summary from ${ws}: ${total} ${total === 1 ? "update" : "updates"}`;
-      lead = `Here's what's new in ${ws} since your last summary that you haven't read yet.`;
+      const period = ["weekly", "quiet"].includes(d.period) ? d.period : "daily";
+      subject = period === "quiet"
+        ? `While you were away: ${total} ${total === 1 ? "update" : "updates"} from ${ws}`
+        : `Your ${period} summary from ${ws}: ${total} ${total === 1 ? "update" : "updates"}`;
+      lead = period === "quiet"
+        ? `Here's what came in during your quiet hours in ${ws} that you haven't read yet.`
+        : `Here's what's new in ${ws} since your last summary that you haven't read yet.`;
       // A one-task reminder's detail already starts with its title ("Due today: …"); don't say it twice.
       list = items.map((i) => {
         const title = oneLine(i.title, 80);
@@ -273,7 +324,9 @@ export function renderEmail(kind, d, { appUrl = null, unsubscribeUrl = null } = 
   subject = oneLine(subject, LIMITS.subject);
   const why = TRANSACTIONAL.has(kind)
     ? "You're getting this because someone invited this address. If you weren't expecting it, you can ignore this email."
-    : kind === "digest"
+    : kind === "digest" && d.period === "quiet"
+      ? `You're getting this because you have quiet hours in ${ws}: emails that arrive then are saved for this one.`
+      : kind === "digest"
       ? `You're getting this because you chose a ${d.period === "weekly" ? "weekly" : "daily"} summary of notification emails for ${ws}.`
       : `You're getting this because emails about ${EMAIL_KINDS[kind].label.toLowerCase()} are on for ${ws}.`;
   const manage = TRANSACTIONAL.has(kind) ? null : unsubscribeUrl ? "unsubscribe" : "Change this in Advarix Studio under My work → Notification settings.";
@@ -310,13 +363,15 @@ export function policyOverview(members, devices, policy) {
   const delivery = Object.fromEntries(Object.keys(DELIVERY).map((k) => [k, 0]));
   const emailOff = Object.fromEntries(Object.keys(EMAIL_KINDS).map((k) => [k, 0]));
   let defaults = 0;
+  let quiet = 0;
   for (const m of members) {
     if (usesDefaults(m)) defaults += 1;
+    if (quietOf(m, policy).enabled) quiet += 1;
     delivery[deliveryOf(m, policy)] += 1;
     const prefs = emailPrefs(m, policy);
     for (const k of Object.keys(EMAIL_KINDS)) if (!prefs[k]) emailOff[k] += 1;
   }
-  return { members: members.length, usingDefaults: defaults, delivery, emailOff, withPush: members.filter((m) => withPush.has(emailKey(m.user_email))).length };
+  return { members: members.length, usingDefaults: defaults, delivery, emailOff, quietHours: quiet, withPush: members.filter((m) => withPush.has(emailKey(m.user_email))).length };
 }
 
 const emailKey = (e) => String(e ?? "").trim().toLowerCase();

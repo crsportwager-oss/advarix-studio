@@ -6,6 +6,7 @@ import { ErrorState, Loading, friendlyError } from "@/components/studio/parts";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { QuietHoursEditor } from "@/components/studio/QuietHours";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Switch } from "@/components/ui/switch";
@@ -32,7 +33,7 @@ function SettingsDialog({ tenantId, onClose }) {
   const key = emailSettingsQuery(tenantId).queryKey;
   const { data, error, isPending, refetch } = useQuery(emailSettingsQuery(tenantId));
   const save = useMutation({
-    mutationFn: (next) => saveEmailSettings({ data: { tenantId, prefs: next.prefs, pushPrefs: next.pushPrefs, delivery: next.delivery, timeZone: browserZone() } }),
+    mutationFn: (next) => saveEmailSettings({ data: { tenantId, prefs: next.prefs, pushPrefs: next.pushPrefs, delivery: next.delivery, quiet: next.quiet, timeZone: browserZone() } }),
     onMutate: async (next) => {
       const before = queryClient.getQueryData(key);
       queryClient.setQueryData(key, (d) => ({ ...d, ...next }));
@@ -41,8 +42,10 @@ function SettingsDialog({ tenantId, onClose }) {
     onError: (e, _n, ctx) => { queryClient.setQueryData(key, ctx.before); toast.error(friendlyError(e)); },
     onSuccess: () => toast.success("Notification settings saved"),
   });
-  const set = (channel, kind, v) => save.mutate({ prefs: data.prefs, pushPrefs: data.pushPrefs, delivery: data.delivery, [channel]: { ...data[channel], [kind]: v } });
-  const setDelivery = (delivery) => save.mutate({ prefs: data.prefs, pushPrefs: data.pushPrefs, delivery });
+  const current = () => ({ prefs: data.prefs, pushPrefs: data.pushPrefs, delivery: data.delivery, quiet: data.quiet });
+  const set = (channel, kind, v) => save.mutate({ ...current(), [channel]: { ...data[channel], [kind]: v } });
+  const setDelivery = (delivery) => save.mutate({ ...current(), delivery });
+  const setQuiet = (quiet) => save.mutate({ ...current(), quiet });
 
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
@@ -91,6 +94,7 @@ function SettingsDialog({ tenantId, onClose }) {
               </tbody>
             </table>
             <p className="text-xs text-muted-foreground">Everything also appears in your inbox (the bell at the top), whatever you choose here.</p>
+            <MemberQuietHours key={JSON.stringify(data.quiet)} quiet={data.quiet} quietNow={data.quietNow} zone={data.timeZone ?? browserZone() ?? "UTC"} saving={save.isPending} onSave={setQuiet} />
             <PushDevices tenantId={tenantId} push={data.push} allowed={data.allowed.push} onChange={() => queryClient.invalidateQueries({ queryKey: key })} />
             <p className="text-xs text-muted-foreground">Reminders arrive soon after {data.reminderHour}:00 in {data.timeZone ?? browserZone() ?? "UTC"}. Your time zone is taken from your browser when you open My work.</p>
             <p className="text-xs text-muted-foreground">To stop repeats, you get at most one reply notification per thread every 15 minutes, one reviewer notification per review link every 30 minutes, and 50 a day from a workspace, for email and push each.</p>
@@ -98,6 +102,26 @@ function SettingsDialog({ tenantId, onClose }) {
         )}
       </DialogContent>
     </Dialog>
+  );
+}
+
+/** Quiet hours, saved with a button so typing a time doesn't save half a time. */
+function MemberQuietHours({ quiet, quietNow, zone, saving, onSave }) {
+  const [draft, setDraft] = useState(quiet);
+  const dirty = JSON.stringify(draft) !== JSON.stringify(quiet);
+  const invalid = draft.enabled && draft.start === draft.end && !draft.weekends;
+  return (
+    <section aria-label="Quiet hours" className="rounded-xl border border-border p-4">
+      <QuietHoursEditor id="my-quiet" value={draft} onChange={setDraft} disabled={saving}
+        help={`Push pauses and emails wait until quiet hours end, then arrive as one email. Your inbox still gets everything. Times are in ${zone}.`} />
+      {quietNow && !dirty && <p className="mt-2 text-xs text-muted-foreground">It's your quiet hours now.</p>}
+      {dirty && (
+        <div className="mt-3 flex gap-2">
+          <Button size="sm" disabled={saving || invalid} onClick={() => onSave(draft)}>Save quiet hours</Button>
+          <Button size="sm" variant="ghost" disabled={saving} onClick={() => setDraft(quiet)}>Cancel</Button>
+        </div>
+      )}
+    </section>
   );
 }
 

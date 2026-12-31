@@ -51,6 +51,8 @@ The same wake-up then sends daily and weekly summary emails (`src/lib/digest.ser
 
 Owners and admins set `Workspace.notification_policy` (Settings → Notifications): whether notification emails and push are allowed in the workspace, and the defaults for members who haven't made their own choices. Every notification decision reads it through `normalizePolicy`, `wants`, `wantsPush` and `deliveryOf` in `src/lib/notify.js`; a member's own saved choices always win over the defaults, and the workspace switches win over both. `default_email_delivery` copies the default delivery so the summary sweep can find those workspaces.
 
+Quiet hours (`isQuiet` in `src/lib/notify.js`) use the member's own window or the workspace default, in the member's time zone. During them `sendNotifications` skips push and, for members on instant emails, sets `Membership.quiet_pending` instead of emailing. Each 15-minute run calls `runQuietCatchUp`, which sends one email listing what is still unread once a member's quiet hours have ended. Reminders and summaries simply wait for a later run.
+
 A video job follows the same flow, with the worker polling the provider and assembly running on a render worker.
 
 ## Security boundaries

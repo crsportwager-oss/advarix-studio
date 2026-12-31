@@ -4,11 +4,12 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { logActivity } from "@/lib/activity.server";
 import { requireUser } from "@/lib/auth-middleware";
-import { DELIVERY, EMAIL_KINDS, normalizePolicy, policyOverview } from "@/lib/notify";
+import { DELIVERY, EMAIL_KINDS, cleanQuiet, normalizePolicy, policyOverview, quietLabel } from "@/lib/notify";
 import { readVapid } from "@/lib/notify.server";
 import { CAN, requireWorkspaceRole } from "@/lib/workspace.server";
 
 const id = z.string().min(1).max(100);
+const hhmm = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
 const kindFlags = z.object(Object.fromEntries(Object.keys(EMAIL_KINDS).map((k) => [k, z.boolean()])));
 
 export const getNotificationPolicy = createServerFn({ method: "GET" })
@@ -32,7 +33,10 @@ export const saveNotificationPolicy = createServerFn({ method: "POST" })
     policy: z.object({
       email: z.boolean(),
       push: z.boolean(),
-      defaults: z.object({ email: kindFlags, push: kindFlags, delivery: z.enum(Object.keys(DELIVERY)) }),
+      defaults: z.object({
+        email: kindFlags, push: kindFlags, delivery: z.enum(Object.keys(DELIVERY)),
+        quiet: z.object({ enabled: z.boolean(), start: hhmm, end: hhmm, weekends: z.boolean() }),
+      }),
     }),
   }))
   .handler(async ({ data, context }) => {
@@ -41,6 +45,7 @@ export const saveNotificationPolicy = createServerFn({ method: "POST" })
     const deliveryChanged = before.defaults.delivery !== data.policy.defaults.delivery;
     const next = {
       ...data.policy,
+      defaults: { ...data.policy.defaults, quiet: cleanQuiet(data.policy.defaults.quiet) },
       // Members on the default start their summary window when the default changes, so nothing already emailed repeats.
       delivery_since: deliveryChanged ? new Date().toISOString() : before.delivery_since,
     };
@@ -51,6 +56,7 @@ export const saveNotificationPolicy = createServerFn({ method: "POST" })
       detail: {
         email: next.email ? "allowed" : "off", push: next.push ? "allowed" : "off", default_delivery: DELIVERY[next.defaults.delivery].label,
         email_defaults_changed: kindsChanged("email"), push_defaults_changed: kindsChanged("push"),
+        default_quiet_hours: quietLabel(next.defaults.quiet),
       },
     });
     return { policy: normalizePolicy(next) };
