@@ -375,6 +375,53 @@ export class CostGateway {
     });
   }
 
+  /** Replace one identifier with a pseudonym in every person column, in one workspace or all of them. Caller has set advarix.erasure. */
+  private async replaceIdentity(tx: Tx, value: string, alias: string, tenantId: string | null): Promise<number> {
+    const r = await tx.query(
+      `WITH m AS (UPDATE memberships SET user_id = $3 WHERE ($1::text IS NULL OR tenant_id = $1) AND user_id = $2 RETURNING 1),
+            j AS (UPDATE jobs SET user_id = $3 WHERE ($1::text IS NULL OR tenant_id = $1) AND user_id = $2 RETURNING 1),
+            l AS (UPDATE ledger_entries SET actor_id = $3 WHERE ($1::text IS NULL OR tenant_id = $1) AND actor_id = $2 RETURNING 1),
+            a AS (UPDATE audit_events SET actor_id = $3 WHERE ($1::text IS NULL OR tenant_id = $1) AND actor_id = $2 RETURNING 1),
+            t AS (UPDATE job_transitions SET actor_id = $3 WHERE actor_id = $2 AND ($1::text IS NULL OR job_id IN (SELECT id FROM jobs WHERE tenant_id = $1)) RETURNING 1),
+            o1 AS (UPDATE overrun_approvals SET requested_by = $3 WHERE requested_by = $2 AND ($1::text IS NULL OR job_id IN (SELECT id FROM jobs WHERE tenant_id = $1)) RETURNING 1),
+            o2 AS (UPDATE overrun_approvals SET approved_by = $3 WHERE approved_by = $2 AND ($1::text IS NULL OR job_id IN (SELECT id FROM jobs WHERE tenant_id = $1)) RETURNING 1)
+       SELECT (SELECT count(*) FROM m) + (SELECT count(*) FROM j) + (SELECT count(*) FROM l) + (SELECT count(*) FROM a)
+            + (SELECT count(*) FROM t) + (SELECT count(*) FROM o1) + (SELECT count(*) FROM o2) AS n`,
+      [tenantId, value, alias],
+    );
+    return Number(r.rows[0]?.n ?? 0);
+  }
+
+  /**
+   * Erase one person (their account was deleted; owner decision 2026-12-31) from every workspace's records,
+   * keeping all money records: their identifier becomes one random pseudonym everywhere, their memberships
+   * are revoked, and emails of theirs inside audit details are removed. Refuses while one of their jobs is
+   * still holding credits. Idempotent.
+   */
+  async erasePerson(p: { userId: string; correlationId?: string }): Promise<{ replaced: number }> {
+    const userId = p.userId?.trim().toLowerCase();
+    if (!userId || !userId.includes('@')) throw new AdvarixError('VALIDATION_FAILED', 'userId must be the email the app uses as the member id.');
+    return withTx(this.db, async (tx) => {
+      const busy = await tx.query(`SELECT 1 FROM jobs WHERE user_id = $1 AND state IN ('reserved', 'queued', 'running') LIMIT 1`, [userId]);
+      if (busy.rowCount) throw new AdvarixError('INVALID_STATE_TRANSITION', 'One of their jobs is still running; try again once it finishes.');
+      await tx.query("SET LOCAL advarix.erasure = 'on'");
+      const tenants = (await tx.query<{ tenant_id: string }>('SELECT DISTINCT tenant_id FROM memberships WHERE user_id = $1', [userId])).rows.map((r) => r.tenant_id);
+      await tx.query(`UPDATE memberships SET status = 'revoked' WHERE user_id = $1`, [userId]);
+      let replaced = await this.replaceIdentity(tx, userId, `erased-${randomBytes(8).toString('hex')}`, null);
+      const escaped = userId.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const d = await tx.query(
+        `UPDATE audit_events SET detail = regexp_replace(detail::text, $1, 'erased', 'gi')::jsonb WHERE detail::text ILIKE '%' || $2 || '%'`,
+        [escaped, userId],
+      );
+      replaced += d.rowCount ?? 0;
+      await tx.query("SET LOCAL advarix.erasure = 'off'");
+      for (const tenantId of tenants) {
+        await this.audit(tx, { tenantId, actorId: 'system', actorType: 'system', action: 'person.erase', targetType: 'member', targetId: 'erased', outcome: 'done', detail: {}, correlationId: p.correlationId ?? 'erase_person' });
+      }
+      return { replaced };
+    });
+  }
+
   /**
    * Erase a deleted workspace's people while keeping its money records (owner decision 2026-12-31).
    * Closes the tenant, removes its name, revokes every membership, and replaces each email-like
@@ -404,22 +451,7 @@ export class CostGateway {
         [p.tenantId],
       );
       let replaced = 0;
-      for (const { v } of ids.rows) {
-        const alias = `erased-${randomBytes(8).toString('hex')}`;
-        const r = await tx.query(
-          `WITH m AS (UPDATE memberships SET user_id = $3 WHERE tenant_id = $1 AND user_id = $2 RETURNING 1),
-                j AS (UPDATE jobs SET user_id = $3 WHERE tenant_id = $1 AND user_id = $2 RETURNING 1),
-                l AS (UPDATE ledger_entries SET actor_id = $3 WHERE tenant_id = $1 AND actor_id = $2 RETURNING 1),
-                a AS (UPDATE audit_events SET actor_id = $3 WHERE tenant_id = $1 AND actor_id = $2 RETURNING 1),
-                t AS (UPDATE job_transitions SET actor_id = $3 WHERE actor_id = $2 AND job_id IN (SELECT id FROM jobs WHERE tenant_id = $1) RETURNING 1),
-                o1 AS (UPDATE overrun_approvals SET requested_by = $3 WHERE requested_by = $2 AND job_id IN (SELECT id FROM jobs WHERE tenant_id = $1) RETURNING 1),
-                o2 AS (UPDATE overrun_approvals SET approved_by = $3 WHERE approved_by = $2 AND job_id IN (SELECT id FROM jobs WHERE tenant_id = $1) RETURNING 1)
-           SELECT (SELECT count(*) FROM m) + (SELECT count(*) FROM j) + (SELECT count(*) FROM l) + (SELECT count(*) FROM a)
-                + (SELECT count(*) FROM t) + (SELECT count(*) FROM o1) + (SELECT count(*) FROM o2) AS n`,
-          [p.tenantId, v, alias],
-        );
-        replaced += Number(r.rows[0]?.n ?? 0);
-      }
+      for (const { v } of ids.rows) replaced += await this.replaceIdentity(tx, v, `erased-${randomBytes(8).toString('hex')}`, p.tenantId);
       // Emails written inside audit details (for example an invited address).
       const d = await tx.query(
         `UPDATE audit_events SET detail = regexp_replace(detail::text, '[^"\\s@]+@[^"\\s@]+', 'erased', 'g')::jsonb

@@ -85,6 +85,7 @@ export const ledger = {
   prices: (providerModelIds) => callLedger("/v1/prices", { providerModelIds }),
   syncTenant: (tenantId, name) => callLedger("/v1/tenants", { tenantId, name }),
   eraseTenant: (tenantId) => callLedger("/v1/tenants/erase", { tenantId }),
+  erasePerson: (userId) => callLedger("/v1/people/erase", { userId }),
   // teamId must always be sent: the ledger replaces the stored team with it, and team limits depend on it.
   syncMember: (tenantId, userId, role, status = "active", teamId = null) => callLedger("/v1/memberships", { tenantId, userId, role, status, teamId }),
   // Section 36: circuit breakers (platform admins only; the caller checks).

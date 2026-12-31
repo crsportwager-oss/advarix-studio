@@ -137,3 +137,48 @@ describe('workspace erasure in the ledger', () => {
     }
   });
 });
+
+describe('person erasure in the ledger', () => {
+  const P = 'leaver@golden.example';
+  const STAY = 'stayer@golden.example';
+  it('removes one person from every workspace, keeps money rows, leaves everyone else', async () => {
+    for (const t of ['tp1', 'tp2']) {
+      await seedTenant(db, t, 500);
+      for (const u of [P, STAY]) await gw.upsertMembership({ tenantId: t, userId: u, role: 'editor' });
+      const est = await gw.estimate({ tenantId: t, projectId: 'p', userId: P, providerModelId: MODEL, unitsWorstCase: 1, unitsExpected: 1, idempotencyKey: key() });
+      await gw.reserve(est.id, P);
+      await gw.markQueued(est.id, 'system:queue', { exclusive: true });
+      await gw.markRunning(est.id);
+      await gw.complete(est.id, { unitsUsed: 1, actorId: P });
+      await db.query(`INSERT INTO audit_events (tenant_id, actor_id, actor_type, action, target_type, target_id, outcome, detail, correlation_id)
+        VALUES ($1, $2, 'user', 'member.invite', 'member', 'm', 'done', $3, 'c')`, [t, STAY, JSON.stringify({ invited: 'Leaver@Golden.example' })]);
+    }
+    const before = [await money('tp1'), await money('tp2')];
+    const r = await gw.erasePerson({ userId: P });
+    expect(r.replaced).toBeGreaterThan(6);
+    for (const t of ['tp1', 'tp2']) {
+      const text = await workspaceText(t);
+      expect(text.toLowerCase()).not.toContain(P);
+      expect(text).toContain(STAY);
+      const m = (await db.query(`SELECT user_id, status FROM memberships WHERE tenant_id = $1 AND user_id LIKE 'erased-%'`, [t])).rows;
+      expect(m).toHaveLength(1);
+      expect(m[0].status).toBe('revoked');
+      expect((await db.query('SELECT status FROM tenants WHERE id = $1', [t])).rows[0].status).toBe('active');
+    }
+    expect([await money('tp1'), await money('tp2')]).toEqual(before);
+    // One pseudonym across workspaces, so their history still lines up.
+    const aliases = (await db.query(`SELECT DISTINCT user_id FROM jobs WHERE tenant_id IN ('tp1','tp2') AND user_id LIKE 'erased-%'`)).rows;
+    expect(aliases).toHaveLength(1);
+    expect(await gw.erasePerson({ userId: P })).toEqual({ replaced: 0 });
+  });
+
+  it('waits while one of their jobs holds credits, and needs an email-style id', async () => {
+    await seedTenant(db, 'tp3', 500);
+    await gw.upsertMembership({ tenantId: 'tp3', userId: 'busy@golden.example', role: 'editor' });
+    const est = await gw.estimate({ tenantId: 'tp3', projectId: 'p', userId: 'busy@golden.example', providerModelId: MODEL, unitsWorstCase: 1, unitsExpected: 1, idempotencyKey: key() });
+    await gw.reserve(est.id, 'busy@golden.example');
+    await expect(gw.erasePerson({ userId: 'busy@golden.example' })).rejects.toMatchObject({ code: 'INVALID_STATE_TRANSITION' });
+    await expect(gw.erasePerson({ userId: '' })).rejects.toMatchObject({ code: 'VALIDATION_FAILED' });
+    await expect(gw.erasePerson({ userId: 'system' })).rejects.toMatchObject({ code: 'VALIDATION_FAILED' });
+  });
+});

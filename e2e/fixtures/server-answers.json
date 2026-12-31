@@ -12,6 +12,9 @@
    "credited_at": "2026-12-31T20:52:54.411Z"
   }
  },
+ "deleteMyAccount": {
+  "finished": true
+ },
  "estimateGeneration": {
   "generation": {
    "id": "g3",
@@ -40,6 +43,11 @@
   "rows": 1284,
   "counts": {},
   "truncated": []
+ },
+ "getAccountDeletion": {
+  "email": "owner@example.com",
+  "workspaces": 2,
+  "blockers": []
  },
  "getActivity": {
   "allowed": true,
