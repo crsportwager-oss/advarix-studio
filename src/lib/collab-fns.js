@@ -8,7 +8,7 @@ import { requireUser } from "@/lib/auth-middleware";
 import {
   COLLAB, COMMENT_ROLES, TASK_ROLES, checkCommentBody, checkTask, commentRights, extractMentions, sortTasks, taskRights, toThreads,
 } from "@/lib/collab";
-import { DELIVERY, EMAIL_KINDS, REMINDER_HOUR, cleanQuiet, deliveryOf, emailPrefs, isQuiet, normalizePolicy, oneLine, pushPrefs, quietOf, usesDefaults, validTimeZone } from "@/lib/notify";
+import { DELIVERY, EMAIL_KINDS, REMINDER_HOUR, SNOOZE, cleanQuiet, deliveryOf, emailPrefs, isQuiet, normalizePolicy, oneLine, pushPrefs, quietOf, snoozeUntil, threadSnoozedUntil, usesDefaults, validTimeZone, withSnooze } from "@/lib/notify";
 import { updateCommentText } from "@/lib/inbox.server";
 import { readVapid } from "@/lib/notify.server";
 import { checkSubscription, sendWebPush } from "@/lib/webpush.server";
@@ -67,7 +67,22 @@ export const getComments = createServerFn({ method: "GET" })
       projectAssets(entities, workspace.id, project.id),
     ]);
     const views = comments.filter((c) => c.tenant_id === workspace.id).map((c) => commentView(c, membership.role, email));
-    return { threads: toThreads(views), members, assets, me: email, canComment: COMMENT_ROLES.includes(membership.role) };
+    const threads = toThreads(views).map((t) => ({ ...t, snoozed_until: threadSnoozedUntil(membership, t.id) }));
+    return { threads, members, assets, me: email, canComment: COMMENT_ROLES.includes(membership.role) };
+  });
+
+/** Snooze (or unsnooze) reply notifications from one thread, for the signed-in member only. */
+export const setThreadSnooze = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .validator(z.object({ tenantId: id, commentId: id, option: z.enum([...Object.keys(SNOOZE), "off"]), timeZone: z.string().max(64).optional() }))
+  .handler(async ({ data, context }) => {
+    const { entities, workspace, membership } = await requireWorkspaceRole(context, data.tenantId);
+    const thread = await getOwned(entities, "Comment", data.commentId, workspace.id);
+    if (thread.parent_id) throw new AccessError("Snooze the thread from its first comment.", 400);
+    const now = Date.now();
+    const until = data.option === "off" ? null : snoozeUntil(data.option, now, validTimeZone(data.timeZone) ?? membership.reminder_timezone);
+    await entities.Membership.update(membership.id, { thread_snoozes: withSnooze(membership.thread_snoozes, thread.id, until, now) });
+    return { snoozed_until: until };
   });
 
 export const addComment = createServerFn({ method: "POST" })

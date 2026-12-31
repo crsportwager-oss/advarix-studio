@@ -53,6 +53,8 @@ Owners and admins set `Workspace.notification_policy` (Settings → Notification
 
 Quiet hours (`isQuiet` in `src/lib/notify.js`) use the member's own window or the workspace default, in the member's time zone. During them `sendNotifications` skips push and, for members on instant emails, sets `Membership.quiet_pending` instead of emailing. Each 15-minute run calls `runQuietCatchUp`, which sends one email listing what is still unread once a member's quiet hours have ended. Reminders and summaries simply wait for a later run.
 
+Thread snoozes live on `Membership.thread_snoozes` (thread id to end time, or "forever"; ended ones are dropped on each change, at most 100 kept). For a reply in a snoozed thread `sendNotifications` writes the inbox item with `quietly`, which leaves it read unless it already was unread, and sends no email or push; because summaries and the quiet-hours catch-up list unread items only, snoozed replies stay out of those too. Mentions are a separate kind and are never snoozed.
+
 A video job follows the same flow, with the worker polling the provider and assembly running on a render worker.
 
 ## Security boundaries

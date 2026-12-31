@@ -1,14 +1,16 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CheckCircle2, CornerDownRight, FileImage, Loader2, MessagesSquare, Pencil, Trash2, Undo2 } from "lucide-react";
+import { BellOff, BellRing, CheckCircle2, CornerDownRight, FileImage, Loader2, MessagesSquare, Pencil, Trash2, Undo2 } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { EmptyState, ErrorState, Loading, friendlyError } from "@/components/studio/parts";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { COLLAB } from "@/lib/collab";
-import { addComment, deleteComment, editComment, setThreadResolved } from "@/lib/collab-fns";
+import { addComment, deleteComment, editComment, setThreadResolved, setThreadSnooze } from "@/lib/collab-fns";
+import { SNOOZE } from "@/lib/notify";
 import { commentsQuery } from "@/lib/studio-queries";
 import { cn } from "@/lib/utils";
 
@@ -164,6 +166,34 @@ export function CommentsPanel({ tenantId, projectId }) {
   );
 }
 
+const browserZone = () => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone; } catch { return undefined; } };
+const snoozeText = (until) => (until === "forever" ? "Snoozed" : `Snoozed until ${new Intl.DateTimeFormat("en-US", { weekday: "short", hour: "numeric", minute: "2-digit" }).format(new Date(until))}`);
+
+/** Snooze reply notifications from one thread, for you only. Mentions of you still notify. */
+function SnoozeMenu({ thread, tenantId, onChange }) {
+  const snooze = useMutation({
+    mutationFn: (option) => setThreadSnooze({ data: { tenantId, commentId: thread.id, option, timeZone: browserZone() } }),
+    onSuccess: async (r) => { toast.success(r.snoozed_until ? `${snoozeText(r.snoozed_until)}. You'll still hear about @mentions.` : "Thread unsnoozed."); await onChange(); },
+    onError: (e) => toast.error(friendlyError(e)),
+  });
+  const until = thread.snoozed_until;
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button size="sm" variant="ghost" className={cn("h-7", until && "text-primary")} disabled={snooze.isPending} aria-label={until ? `${snoozeText(until)}. Change snooze` : "Snooze this thread"}>
+          <BellOff className="mr-1 h-3.5 w-3.5" aria-hidden /> {until ? snoozeText(until) : "Snooze"}
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-64">
+        <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">No emails or push for replies here. They still go to your inbox, already read. @mentions of you still notify.</DropdownMenuLabel>
+        <DropdownMenuSeparator />
+        {Object.entries(SNOOZE).map(([k, o]) => <DropdownMenuItem key={k} onSelect={() => snooze.mutate(k)}>{o.label}</DropdownMenuItem>)}
+        {until && <><DropdownMenuSeparator /><DropdownMenuItem onSelect={() => snooze.mutate("off")}><BellRing className="mr-2 h-4 w-4" aria-hidden /> Unsnooze</DropdownMenuItem></>}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
 function Thread({ thread, tenantId, projectId, me, members, assetName, canComment, onChange }) {
   const [replying, setReplying] = useState(false);
   const [reply, setReply] = useState("");
@@ -183,8 +213,10 @@ function Thread({ thread, tenantId, projectId, me, members, assetName, canCommen
       <div className="flex items-center gap-2 border-b border-border px-4 py-2 text-xs text-muted-foreground">
         {thread.asset_id ? <span className="flex items-center gap-1"><FileImage className="h-3.5 w-3.5" /> {assetName[thread.asset_id] ?? "An asset no longer in this project"}</span> : <span>Whole project</span>}
         {resolved && <Badge variant="secondary" className="text-[10px]">Resolved by {thread.resolved_by}</Badge>}
+        <div className="ml-auto" />
+        {!thread.deleted_at && <SnoozeMenu thread={thread} tenantId={tenantId} onChange={onChange} />}
         {thread.can.resolve && (
-          <Button size="sm" variant="ghost" className="ml-auto h-7" disabled={resolve.isPending} onClick={() => resolve.mutate(!resolved)}>
+          <Button size="sm" variant="ghost" className="h-7" disabled={resolve.isPending} onClick={() => resolve.mutate(!resolved)}>
             {resolved ? <><Undo2 className="mr-1 h-3.5 w-3.5" /> Reopen</> : <><CheckCircle2 className="mr-1 h-3.5 w-3.5" /> Resolve</>}
           </Button>
         )}

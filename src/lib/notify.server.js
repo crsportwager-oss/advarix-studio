@@ -2,7 +2,7 @@
 // failure is recorded and reported, and never stops the action that caused it. Email addresses and
 // message text are never logged.
 import { secrets } from "base44:runtime";
-import { LIMITS, TRANSACTIONAL, allowedByLimits, cleanAppUrl, heldForDigest, isQuiet, renderEmail, renderPush, wants, wantsPush } from "@/lib/notify";
+import { LIMITS, TRANSACTIONAL, allowedByLimits, cleanAppUrl, heldForDigest, isQuiet, renderEmail, renderPush, threadSnoozedUntil, wants, wantsPush } from "@/lib/notify";
 import { newToken } from "@/lib/review-crypto";
 import { addToInbox } from "@/lib/inbox.server";
 import { importVapidKey, sendWebPush } from "@/lib/webpush.server";
@@ -73,7 +73,8 @@ export async function sendNotifications({ entities, send, tenantId, kind, recipi
   // held: emails or pushes not sent because of the repeat or daily limits (tried again by reminders).
   // digested: emails left for the member's daily or weekly summary.
   // quieted: push skipped or email saved for later because it's the member's quiet hours.
-  const result = { sent: 0, pushed: 0, inboxed: 0, digested: 0, quieted: 0, skipped: 0, held: 0, failed: 0 };
+  // snoozed: replies in a thread the member snoozed (inbox only, already read).
+  const result = { sent: 0, pushed: 0, inboxed: 0, digested: 0, quieted: 0, snoozed: 0, skipped: 0, held: 0, failed: 0 };
   try {
     const actor = actorEmail ? normalizeEmail(actorEmail) : null;
     const wanted = [...new Set((recipients ?? []).filter(Boolean).map(normalizeEmail))].filter((e) => e && e !== actor);
@@ -90,7 +91,10 @@ export async function sendNotifications({ entities, send, tenantId, kind, recipi
     await Promise.all(wanted.map(async (email) => {
       const membership = memberships.find((m) => normalizeEmail(m.user_email) === email);
       // The in-app inbox always gets it (members only; never invitations), whatever the email and push choices.
-      if (membership && !TRANSACTIONAL.has(kind) && await addToInbox({ entities, tenantId, email, kind, ref, data: { ...base, ref }, now })) result.inboxed += 1;
+      // Replies in a thread they snoozed: inbox only, without adding to their unread count.
+      const snoozed = kind === "reply" && Boolean(threadSnoozedUntil(membership, ref, now));
+      if (membership && !TRANSACTIONAL.has(kind) && await addToInbox({ entities, tenantId, email, kind, ref, data: { ...base, ref }, now, quietly: snoozed })) result.inboxed += 1;
+      if (snoozed) { result.snoozed += 1; return; }
       const byEmail = TRANSACTIONAL.has(kind) ? Boolean(membership) : Boolean(membership) && wants(membership, kind, policy);
       // Quiet hours never apply to invitations: the person isn't a member yet.
       const quiet = Boolean(membership) && !TRANSACTIONAL.has(kind) && isQuiet(membership, policy, now);

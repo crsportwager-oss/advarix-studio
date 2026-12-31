@@ -59,6 +59,10 @@
       "type": "object",
       "description": "The member's quiet hours: enabled, start and end (HH:MM in their time zone), weekends; missing means the workspace default"
     },
+    "thread_snoozes": {
+      "type": "object",
+      "description": "Comment threads this member snoozed: thread id to the time the snooze ends, or \"forever\""
+    },
     "quiet_pending": {
       "type": "boolean",
       "description": "Emails were saved during quiet hours and a catch-up email is due when they end"
