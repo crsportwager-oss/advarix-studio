@@ -37,17 +37,18 @@ export const deleteMyAccount = createServerFn({ method: "POST" })
     const entities = serviceEntities(context);
     const { memberships, blockers } = await whatDeletingMeans(entities, email);
     if (blockers.length) throw new AccessError(`Add another owner to, or delete, ${blockers.map((b) => b.name).join(", ")} first.`, 409);
-    // Every workspace that holds something of theirs: memberships (any status), comments and activity.
-    const tenantIds = new Set(memberships.map((m) => m.tenant_id));
-    for (const c of await entities.Comment.filter({ author_email: email }, "-created_date", 500)) tenantIds.add(c.tenant_id);
-    for (const a of await entities.ActivityEvent.filter({ actor_email: email }, "-created_date", 500)) tenantIds.add(a.tenant_id);
-    // The account first: Base44 refuses to remove the app's owner, and then nothing has been erased.
+    // The erasure record comes first, so a removed account can never be left with its data. Erasure also
+    // searches every workspace for the person's email, so these are only a head start.
+    const tenantIds = [...new Set(memberships.map((m) => m.tenant_id))].filter(Boolean);
+    let marker = await entities.AccountDeletion.create({ user_email: email, user_name: context.user.full_name ?? null, tenant_ids: tenantIds, requested_at: new Date().toISOString(), attempts: 0, account_removed: false });
     try {
       await context.getBase44().asServiceRole.entities.User.delete(context.user.id);
     } catch {
+      await entities.AccountDeletion.delete(marker.id).catch(() => {});
       throw new AccessError("Your account couldn't be deleted. Base44 doesn't allow removing the app owner's account; otherwise try again later.", 409);
     }
-    const marker = await entities.AccountDeletion.create({ user_email: email, user_name: context.user.full_name ?? null, tenant_ids: [...tenantIds].filter(Boolean), requested_at: new Date().toISOString(), attempts: 0 });
+    marker = { ...marker, account_removed: true };
+    await entities.AccountDeletion.update(marker.id, { account_removed: true }).catch(() => {}); // the tick confirms it otherwise
     const { eraseAccount } = await import("@/lib/account-deletion.server");
     try {
       await eraseAccount({ entities, marker });
