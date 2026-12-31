@@ -29,23 +29,32 @@ export function SkipLink() {
 /**
  * After moving to another page (not the first load, and not a change of tab or filter in the address),
  * put focus on the new page's heading so keyboard and screen-reader users start there and hear the page name.
- * Leaves focus alone if something inside the page already took it (a dialog, an autofocus field).
+ * Waits for the router to finish rendering the new page (resolvedLocation), so focus never lands on the
+ * old page's heading just before it unmounts. Leaves focus alone if something inside the page took it.
  */
 export function RouteFocus() {
-  const pathname = useRouterState({ select: (s) => s.location.pathname });
-  const first = useRef(true);
+  const pathname = useRouterState({ select: (s) => s.resolvedLocation?.pathname ?? null });
+  const last = useRef(null);
   useEffect(() => {
-    if (first.current) { first.current = false; return; }
+    if (pathname == null) return;
+    if (last.current == null || last.current === pathname) { last.current = pathname; return; }
+    last.current = pathname;
     let tries = 0;
+    let timer;
     const tick = () => {
       const active = document.activeElement;
       const main = document.querySelector("main");
       if (main && active && active !== document.body && main.contains(active)) return;
-      if (main?.querySelector("h1") || tries > 20) { focusMain(); return; }
+      if (main?.querySelector("h1") || tries > 30) {
+        focusMain();
+        // If a late render replaced the heading, focus falls to the page body: try again.
+        if (tries <= 30) timer = setTimeout(() => { if (document.activeElement === document.body) { tries += 1; tick(); } }, 250);
+        return;
+      }
       tries += 1;
       timer = setTimeout(tick, 100); // the heading can arrive after data loads
     };
-    let timer = setTimeout(tick, 50);
+    timer = setTimeout(tick, 0);
     return () => clearTimeout(timer);
   }, [pathname]);
   return null;

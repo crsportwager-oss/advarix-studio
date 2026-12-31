@@ -34,3 +34,7 @@ base44/.app.jsonc
 
 # ledger service
 coverage/
+
+# Playwright output
+test-results
+playwright-report
