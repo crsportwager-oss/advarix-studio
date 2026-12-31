@@ -31,3 +31,22 @@ export const JOB_STATES = {
   reconciled: "Stopped and refunded",
 };
 export const FINAL_STATES = new Set(["succeeded", "partially_succeeded", "failed_technical", "failed_policy", "cancelled", "reconciled"]);
+
+const STOPPED_MESSAGES = {
+  PROVIDER_TIMEOUT: "This job took too long and was stopped. You weren't charged; try again.",
+  POLICY_BLOCKED: "The image service refused this request under its content rules. You weren't charged.",
+};
+
+/** The changes to a Generation when the ledger reports a newer state for its job (null when nothing changed). */
+export function syncFromJob(gen, job, now = new Date()) {
+  if (!job || job.state === gen.state) return null;
+  const change = { state: job.state, charged_credits: job.consumed_credits ?? 0 };
+  if (FINAL_STATES.has(job.state)) {
+    change.finished_at = now.toISOString();
+    if (job.error_code && !gen.error_message) {
+      change.error_code = job.error_code;
+      change.error_message = STOPPED_MESSAGES[job.error_code] ?? (job.state === "failed_policy" ? STOPPED_MESSAGES.POLICY_BLOCKED : "This job couldn't finish. You weren't charged; try again.");
+    }
+  }
+  return change;
+}
