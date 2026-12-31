@@ -88,9 +88,9 @@ export function NotificationBell({ tenantId }) {
           )}
         </Button>
       </PopoverTrigger>
-      <PopoverContent align="end" collisionPadding={12} className="w-[min(24rem,calc(100vw-1.5rem))] p-0">
+      <PopoverContent align="end" collisionPadding={12} aria-labelledby="inbox-pop-h" className="w-[min(24rem,calc(100vw-1.5rem))] p-0">
         <div className="flex items-center justify-between gap-2 border-b border-border px-4 py-3">
-          <h2 className="font-medium">Notifications</h2>
+          <h2 id="inbox-pop-h" className="font-medium">Notifications</h2>
           {unread > 0 && <Button size="sm" variant="ghost" className="h-7" disabled={mark.isPending} onClick={() => mark.mutate({ all: true, read: true })}><CheckCheck className="mr-1 h-3.5 w-3.5" /> Mark all read</Button>}
         </div>
         {!data ? (

@@ -4,7 +4,9 @@ import { Check, ChevronRight, Circle } from "lucide-react"
 
 import { cn } from "@/lib/utils"
 
-const DropdownMenu = DropdownMenuPrimitive.Root
+// Not modal by default: a modal menu hides the whole page from screen readers while leaving it
+// focusable, which accessibility checks flag. Menus close on outside click and Escape either way.
+const DropdownMenu = ({ modal = false, ...props }) => <DropdownMenuPrimitive.Root modal={modal} {...props} />
 
 const DropdownMenuTrigger = DropdownMenuPrimitive.Trigger
 
