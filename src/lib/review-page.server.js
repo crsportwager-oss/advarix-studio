@@ -6,6 +6,7 @@ import { sendNotifications } from "@/lib/notify.server";
 import { checkSession, hashToken, makeSession, verifyPassword } from "@/lib/review-crypto";
 import { DECISION_LABEL, REVIEW, afterFailedPassword, checkComment, isLocked, isWellFormedToken, latestDecisions, linkStatus } from "@/lib/review-links";
 import { isEvidence } from "@/lib/uploads.server";
+import { isLiveWorkspace } from "@/lib/workspace-deletion";
 
 export const REVIEW_BASE = "/api/public-routes/review";
 const SESSION_COOKIE = "rv_s";
@@ -76,6 +77,10 @@ export async function handleReview({ method, token, search, form, cookieHeader, 
   if (status === "missing") return unavailable(404, "This review link isn't available", "Check that you have the whole link, or ask the person who sent it for a new one.");
   if (status === "revoked") return unavailable(410, "This review link was turned off", "Ask the person who sent it for a new link.");
   if (status === "expired") return unavailable(410, "This review link has expired", "Ask the person who sent it for a new link.");
+  // A workspace that is closed, locked for deletion or erased shares nothing, and takes no comments.
+  if (!isLiveWorkspace(await entities.Workspace.get(link.tenant_id).catch(() => null))) {
+    return unavailable(410, "This review isn't available", "The team that shared it has closed it. Ask them for a new link if you still need it.");
+  }
 
   const cookies = parseCookies(cookieHeader);
   const cookieAttrs = `Path=${base}; HttpOnly; Secure; SameSite=Lax`;
