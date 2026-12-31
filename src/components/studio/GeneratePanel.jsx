@@ -29,7 +29,7 @@ export function GeneratePanel({ tenantId, projectId }) {
   const options = useQuery(createOptionsQuery(tenantId, projectId));
   const history = useQuery(generationsQuery(tenantId, projectId));
   const queryClient = useQueryClient();
-  const [form, setForm] = useState({ prompt: "", count: 1, references: [], person: false, consentId: "" });
+  const [form, setForm] = useState({ prompt: "", count: 1, references: [], person: false, consentId: "", brandStyle: true });
   const [pending, setPending] = useState(null); // the estimate waiting for approval
   const [result, setResult] = useState(null);
   const set = (k) => (v) => setForm((f) => ({ ...f, [k]: v }));
@@ -41,6 +41,7 @@ export function GeneratePanel({ tenantId, projectId }) {
       data: {
         tenantId, projectId, modelId: model.id, prompt: form.prompt, count: form.count,
         referenceAssetIds: form.references, consentId: form.person ? form.consentId || null : null,
+        useBrandStyle: Boolean(brand?.style) && form.brandStyle,
         idempotencyKey: crypto.randomUUID(),
       },
     }),
@@ -67,7 +68,7 @@ export function GeneratePanel({ tenantId, projectId }) {
 
   if (options.isPending) return <Loading />;
   if (options.error) return <ErrorState error={options.error} onRetry={options.refetch} />;
-  const { models, balance, billing, references, consents, canRun } = options.data;
+  const { models, balance, billing, references, consents, canRun, brand } = options.data;
   const model = models[0];
   const priced = model.credits_per_unit != null;
   const worstCase = priced ? model.credits_per_unit * form.count : null;
@@ -99,6 +100,18 @@ export function GeneratePanel({ tenantId, projectId }) {
               <Textarea id="g-prompt" rows={4} maxLength={PROMPT_MAX} placeholder="e.g. A gold serum bottle on white marble, soft morning light, minimal, premium skincare ad" value={form.prompt} onChange={(e) => set("prompt")(e.target.value)} />
               <p className="text-right text-xs text-muted-foreground">{form.prompt.length}/{PROMPT_MAX}</p>
             </div>
+
+            {brand?.style && (
+              <div className="rounded-xl border border-border bg-secondary/30 p-4">
+                <div className="flex items-center justify-between gap-3">
+                  <Label htmlFor="g-brand-style">Use the {brand.name} brand style</Label>
+                  <Switch id="g-brand-style" checked={form.brandStyle} onCheckedChange={set("brandStyle")} aria-describedby="g-brand-style-text" />
+                </div>
+                <p id="g-brand-style-text" className={`mt-2 text-xs ${form.brandStyle ? "text-muted-foreground" : "text-muted-foreground/60 line-through"}`}>
+                  Added to your description: {brand.style}
+                </p>
+              </div>
+            )}
 
             <div className="space-y-2">
               <Label>How many</Label>
@@ -163,6 +176,7 @@ export function GeneratePanel({ tenantId, projectId }) {
               <div><dt className="text-xs text-muted-foreground">Your balance</dt><dd className="text-lg font-semibold">{balance ? credits(balance.available) : "—"}</dd></div>
               {balance && <div><dt className="text-xs text-muted-foreground">After, at most</dt><dd className="text-lg font-semibold">{credits(Math.max(0, balance.available - pending.estimated_credits))}</dd></div>}
             </dl>
+            {pending.brand_style && <p className="mt-3 text-xs text-muted-foreground">Includes the brand style: {pending.brand_style}</p>}
             <p className="mt-3 text-xs text-muted-foreground">You're charged only for images that are delivered. If the service fails or refuses the request, you aren't charged.</p>
             {balance && balance.available < pending.estimated_credits && (
               <p className="mt-2 text-sm text-amber-400">Your balance is too low for this job. <Link to="/w/$tenantId/credits" params={{ tenantId }} className="text-primary underline underline-offset-2 hover:decoration-2">Add credits</Link> or make fewer images.</p>
