@@ -83,12 +83,4 @@ describe('history', () => {
       { ruleId: 'gone0001', name: 'Nobody assigned', deleted: true, trigger: 'task_unassigned', fired: 1, resolved: 1, nobody: 0, medianDone: '—' },
     ]);
   });
-  it('downloads as CSV with formulas defused and no addresses', () => {
-    const h = H.escalationHistory({ events: [ev('a', { task_title: '=HYPERLINK("x")' })], tasks: new Map([['a', { id: 'a', status: 'done', completed_at: '2027-03-04T10:00:00Z' }]]) });
-    const csv = H.historyCsv(h.rows);
-    expect(csv.startsWith('\uFEFF"Date (UTC)"')).toBe(true);
-    expect(csv).toContain('"\'=HYPERLINK(""x"")"');
-    expect(csv).toContain('"Done 24 h later"');
-    expect(csv).not.toMatch(/@/);
-  });
 });

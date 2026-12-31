@@ -3,6 +3,7 @@ import { Link, createFileRoute } from "@tanstack/react-router";
 import { AlertTriangle, ArrowDownRight, ArrowLeft, ArrowUpRight, LineChart } from "lucide-react";
 import { useState } from "react";
 import { DailyBars, DataTable, HBars, Legend, SERIES, Section, Tile, formatCount, shortDate } from "@/components/studio/NotificationCharts";
+import { EscalationExport } from "@/components/studio/EscalationExport";
 import { EmptyState, ErrorState, Loading, PageHeader } from "@/components/studio/parts";
 import { Button } from "@/components/ui/button";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
@@ -38,7 +39,10 @@ function EscalationAnalyticsPage() {
           {Object.entries(ESCALATION_ANALYTICS_RANGES).map(([k, label]) => <ToggleGroupItem key={k} value={k} className="px-3 text-sm">{label}</ToggleGroupItem>)}
         </ToggleGroup>
         <span className="text-xs text-muted-foreground">Days are in UTC. Compared with the {days} days before.</span>
-        <Button asChild variant="ghost" size="sm" className="ml-auto"><Link to="/w/$tenantId/escalation-history" params={{ tenantId }}>History</Link></Button>
+        <div className="ml-auto flex items-center gap-2">
+          <Button asChild variant="ghost" size="sm"><Link to="/w/$tenantId/escalation-history" params={{ tenantId }}>History</Link></Button>
+          <EscalationExport tenantId={tenantId} days={Number(days)} kind="daily" />
+        </div>
       </div>
       {isPending ? <Loading /> : error ? <ErrorState error={error} onRetry={refetch} /> : <Dashboard tenantId={tenantId} data={data} />}
     </div>
