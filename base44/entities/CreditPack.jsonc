@@ -1,0 +1,74 @@
+// Access: platform admins only. Workspace members reach this data through server functions
+// that check their membership and role first (see docs/BASE44_LAYOUT.md, "Access rules").
+{
+  "name": "CreditPack",
+  "type": "object",
+  "description": "A one-time credit pack for sale. Edited by platform admins; prices are never hard-coded (Section 42).",
+  "properties": {
+    "name": {
+      "type": "string",
+      "description": "Pack name shown to buyers"
+    },
+    "description": {
+      "type": "string",
+      "description": "Short description"
+    },
+    "credits": {
+      "type": "number",
+      "description": "Credits added to the workspace when paid"
+    },
+    "price_minor": {
+      "type": "number",
+      "description": "Price in the currency's minor units (cents)"
+    },
+    "currency": {
+      "type": "string",
+      "description": "Three-letter currency code, lowercase",
+      "enum": [
+        "usd"
+      ]
+    },
+    "status": {
+      "type": "string",
+      "description": "Whether it is on sale",
+      "enum": [
+        "draft",
+        "active",
+        "retired"
+      ]
+    },
+    "sort_order": {
+      "type": "number",
+      "description": "Display order, lowest first"
+    }
+  },
+  "required": [
+    "name",
+    "credits",
+    "price_minor",
+    "currency",
+    "status"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

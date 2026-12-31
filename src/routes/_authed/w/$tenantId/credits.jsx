@@ -1,28 +1,42 @@
 import { useQuery } from "@tanstack/react-query";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { useCallback, useEffect } from "react";
+import { toast } from "sonner";
+import { z } from "zod";
+import { BuyCredits } from "@/components/studio/BuyCredits";
 import { Coins, Lock, PlugZap, Wallet } from "lucide-react";
 import { ErrorState, Loading, PageHeader, StatCard, formatCredits } from "@/components/studio/parts";
 import { creditsQuery } from "@/lib/studio-queries";
 
 export const Route = createFileRoute("/_authed/w/$tenantId/credits")({
   head: () => ({ meta: [{ title: "Credits · Advarix Studio" }] }),
+  // The payment provider sends buyers back here with ?purchase=<id>, or ?cancelled=1.
+  validateSearch: z.object({ purchase: z.string().max(100).optional().catch(undefined), cancelled: z.coerce.number().optional().catch(undefined) }),
   component: CreditsPage,
 });
 
 const TYPE_LABELS = {
   grant: "Credits added",
-  payment: "Purchase",
+  purchase: "Credits bought",
   reserve: "Held for a job",
   consume: "Charged for a job",
   release: "Unused hold returned",
   restore: "Refund",
   overrun_reserve: "Extra hold approved",
-  adjustment: "Adjustment",
+  adjust: "Adjustment",
+  refund: "Refunded",
+  expire: "Expired",
 };
 
 function CreditsPage() {
   const { tenantId } = Route.useParams();
+  const { purchase, cancelled } = Route.useSearch();
+  const navigate = useNavigate({ from: Route.fullPath });
   const { data, error, isPending, refetch } = useQuery(creditsQuery(tenantId));
+  const clearSearch = useCallback(() => navigate({ search: {}, replace: true }), [navigate]);
+  useEffect(() => {
+    if (cancelled) { toast.message("Checkout cancelled. You weren't charged."); clearSearch(); }
+  }, [cancelled, clearSearch]);
   return (
     <>
       <PageHeader title="Credits" description="Every paid job shows its price first. Credits are held while it runs, you're charged only for what's used, and failed work is refunded." />
@@ -84,6 +98,11 @@ function CreditsPage() {
             )}
           </section>
         </>
+      )}
+      {data && (
+        <div className="mt-10">
+          <BuyCredits tenantId={tenantId} connected={data.connected} returnedPurchase={purchase} onReturnHandled={clearSearch} />
+        </div>
       )}
     </>
   );
