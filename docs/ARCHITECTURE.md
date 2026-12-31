@@ -69,6 +69,8 @@ Escalation rules (`src/lib/escalation.js`, sweep in `src/lib/escalation.server.j
 
 Each firing is recorded as an `EscalationEvent` (rule, task, project and due date as they were, and counts of how it reached the people named; no names or addresses), removed after a year by the same run. The history page (`src/lib/escalation-history.js`, functions in `src/lib/escalation-history-fns.js`) reads up to 2,000 events in the chosen range and compares each with the task as it is now, to show whether it was done or assigned afterwards and how long that took.
 
+Escalation analytics (`src/lib/escalation-analytics.js`, `getEscalationAnalytics` in `src/lib/escalation-history-fns.js`) reads the chosen range and the one before it (up to 4,000 events) to compare the two, and reuses the notification analytics charts (`NotificationCharts.jsx`, whose daily bars now take any two series). The two kinds of rule keep fixed colours from the validated series palette.
+
 A video job follows the same flow, with the worker polling the provider and assembly running on a render worker.
 
 ## Security boundaries
