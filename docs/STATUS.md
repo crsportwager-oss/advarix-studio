@@ -84,9 +84,11 @@ Built on the Base44 TanStack Start starter (copied unchanged from the owner's ad
 
 Setup: platform admins have a **Setup status** page (account menu → Setup status) that checks live which secrets are set (never their values), whether the credit ledger answers and trusts the app, whether models have prices, and whether payments are connected, with the fix for each. The ledger ships with a Dockerfile that CI builds and starts on every change (`scripts/container-check.sh`), and `docs/DEPLOY.md` walks through deployment step by step; a start-up bug that stopped its 15-minute app wake-up from ever running is fixed.
 
+Security guard rails: a test reads every server function (111) and fails CI if one doesn't require a signed-in user, doesn't check a workspace role or platform admin before using service-role data, reads input without validating it, or touches request headers beyond a short allowed list. Three functions that only act on the caller's own records are listed as exceptions with the reason.
+
 Accessibility: an automated WCAG 2.1 A/AA check (axe-core) of all 29 signed-in screens and the sign-in, register and password pages found no violations on 2026-12-31, after fixes; so did the same screens at phone size and 39 open dialogs and menus. Still to do: a person testing with a screen reader and keyboard only.
 
-How it was checked: the app builds and lints; 318 tests pass, including the RFC 8291 push encryption example, including the workspace access checks; every screen was rendered in a browser with sample data (the browser stood in for Base44, so no real sign-in or data was used). **Not yet tested against a real Base44 app**, because none is connected.
+How it was checked: the app builds and lints; 324 tests pass, including the RFC 8291 push encryption example, including the workspace access checks; every screen was rendered in a browser with sample data (the browser stood in for Base44, so no real sign-in or data was used). **Not yet tested against a real Base44 app**, because none is connected.
 
 Briefs and assets, how they work:
 - Approved brief versions are locked; revising creates a new version that needs approval again (owner, admin or reviewer). Saving checks the project's brand kit for banned words.

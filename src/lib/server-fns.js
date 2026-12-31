@@ -101,9 +101,10 @@ export const answerInvitation = createServerFn({ method: "POST" })
       throw new AccessError("This invitation isn't available.", 404);
     }
     if (m.invite_expires_at && Date.parse(m.invite_expires_at) < Date.now()) throw new AccessError("This invitation has expired.");
+    const ws = await entities.Workspace.get(m.tenant_id).catch(() => null);
+    if (data.accept && (!ws || ws.status === "closed")) throw new AccessError("This invitation isn't available.", 404);
     await entities.Membership.update(m.id, { status: data.accept ? "active" : "revoked" });
     if (data.accept) {
-      const ws = await entities.Workspace.get(m.tenant_id);
       await syncLedger(async () => {
         await ledger.syncTenant(ws.id, ws.name);
         await ledger.syncMember(ws.id, normalizeEmail(m.user_email), m.role, "active", m.team_id ?? null);
