@@ -9,13 +9,14 @@ export const EMAIL_KINDS = {
   reply: { label: "Replies", help: "Someone replies in a thread you started or joined." },
   review_feedback: { label: "Reviewer feedback", help: "An outside reviewer comments on, approves or asks for changes on a review link you made." },
   due_reminder: { label: "Due-date reminders", help: "Around 8:00 your time: the day before a task of yours is due, the day it's due, and the day after if it's still open." },
+  escalation: { label: "Escalations", help: "A task has waited longer than one of this workspace's escalation rules allows, and the rule names you. Sent at once, even if you get a summary." },
 };
 /** Sent whatever the settings say, because the person isn't a member yet. */
 export const TRANSACTIONAL = new Set(["invitation"]);
 
 export const LIMITS = {
   // Don't send the same kind of email about the same thing to the same person more often than this.
-  repeatMinutes: { mention: 0, assignment: 0, reply: 15, review_feedback: 30, invitation: 10, due_reminder: 0 },
+  repeatMinutes: { mention: 0, assignment: 0, reply: 15, review_feedback: 30, invitation: 10, due_reminder: 0, escalation: 0 },
   perDay: 50,
   excerpt: 500,
   subject: 150,
@@ -161,8 +162,8 @@ export function localClock(now, tz) {
 /** How a member's notification emails arrive in a workspace. Invitations are always sent at once. */
 export const DELIVERY = {
   instant: { label: "As they happen", help: "One email per notification." },
-  daily: { label: "Daily summary", help: `One email around ${REMINDER_HOUR}:00 your time with everything unread from the last day, due-date reminders included.` },
-  weekly: { label: "Weekly summary", help: `One email on Monday around ${REMINDER_HOUR}:00 your time with everything unread from the week. Due-date reminders still come on the day.` },
+  daily: { label: "Daily summary", help: `One email around ${REMINDER_HOUR}:00 your time with everything unread from the last day, due-date reminders included. Escalations still come at once.` },
+  weekly: { label: "Weekly summary", help: `One email on Monday around ${REMINDER_HOUR}:00 your time with everything unread from the week. Due-date reminders still come on the day, and escalations at once.` },
 };
 export const deliveryOf = (membership, policy) => (DELIVERY[membership?.email_delivery] ? membership.email_delivery : normalizePolicy(policy).defaults.delivery);
 
@@ -170,6 +171,8 @@ export const deliveryOf = (membership, policy) => (DELIVERY[membership?.email_de
 export function heldForDigest(membership, kind, policy) {
   if (TRANSACTIONAL.has(kind) || !EMAIL_KINDS[kind]) return false;
   const mode = deliveryOf(membership, policy);
+  // Escalations are already one batch per sweep and are meant to be seen soon, so they never wait for a summary.
+  if (kind === "escalation") return false;
   return mode === "daily" || (mode === "weekly" && kind !== "due_reminder");
 }
 
@@ -234,6 +237,16 @@ export function renderPush(kind, d) {
         url: `/w/${encodeURIComponent(d.tenantId)}/work`, tag: `reminders-${d.ref ?? ""}`,
       };
     }
+    case "escalation": {
+      const items = d.items ?? [];
+      const one = items.length === 1 ? items[0] : null;
+      return {
+        title: one ? `Escalation: ${oneLine(one.title, 60)}` : `${items.length} tasks need attention`,
+        body: items.map((i) => `${oneLine(i.title, 50)}: ${oneLine(i.detail, 60)}`).join(" · ").slice(0, 200),
+        url: one?.projectId ? `/w/${encodeURIComponent(d.tenantId)}/projects/${encodeURIComponent(one.projectId)}?tab=tasks` : `/w/${encodeURIComponent(d.tenantId)}/inbox`,
+        tag: `escalation-${d.ref ?? ""}`,
+      };
+    }
     default: return null;
   }
 }
@@ -291,6 +304,20 @@ export function renderEmail(kind, d, { appUrl = null, unsubscribeUrl = null, tem
       quote = items.map((i) => `${REMINDER_STAGES[i.stage]}: ${oneLine(i.title, 120)} (${oneLine(i.projectName || "Project", 60)})`).join("\n");
       action = "Open My work";
       link = at(`/w/${encodeURIComponent(d.tenantId)}/work`);
+      break;
+    }
+    case "escalation": {
+      const items = d.items ?? [];
+      const shown = items.slice(0, 20);
+      const one = items.length === 1 ? items[0] : null;
+      subject = one ? `Escalation: "${oneLine(one.title, 70)}" (${oneLine(one.detail, 40).toLowerCase()})` : `${items.length} tasks in ${ws} need attention`;
+      lead = one
+        ? `A task in ${ws} has waited longer than your escalation rules allow.`
+        : `${items.length} tasks in ${ws} have waited longer than your escalation rules allow.`;
+      list = shown.map((i) => ({ title: oneLine(i.title, 80), body: [oneLine(i.detail, 60), oneLine(i.projectName || "Project", 60), i.assignee ? `assigned to ${oneLine(i.assignee, 80)}` : "no one assigned", i.rule ? `rule: ${oneLine(i.rule, 60)}` : null].filter(Boolean).join(" · ") }));
+      if (items.length > shown.length) list.push({ title: `…and ${items.length - shown.length} more`, body: "" });
+      action = one?.projectId ? "Open the task" : "Open your inbox";
+      link = at(one?.projectId ? `/w/${encodeURIComponent(d.tenantId)}/projects/${encodeURIComponent(one.projectId)}?tab=tasks` : `/w/${encodeURIComponent(d.tenantId)}/inbox`);
       break;
     }
     case "digest": {

@@ -20,6 +20,7 @@ export const ACTIONS = {
   "workspace.rename": ["workspace", "renamed the workspace to"],
   "workspace.onboarding": ["workspace", "finished setting up"],
   "workspace.notifications": ["workspace", "changed the workspace's notification settings"],
+  "workspace.escalation_rules": ["workspace", "changed the escalation rules"],
   "workspace.email_templates": ["workspace", "changed the wording of notification emails"],
   "workspace.notifications_export": ["workspace", "downloaded the notification delivery summary"],
   "member.invite": ["members", "invited"],

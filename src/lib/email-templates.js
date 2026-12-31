@@ -9,6 +9,7 @@ export const TEMPLATE_KINDS = {
   assignment: { label: "Task assignments", placeholders: ["actor", "task", "due", "project", "workspace"] },
   review_feedback: { label: "Reviewer feedback", placeholders: ["actor", "decision", "review", "project", "workspace"] },
   due_reminder: { label: "Due-date reminders", placeholders: ["count", "workspace"] },
+  escalation: { label: "Escalations", placeholders: ["count", "workspace"] },
   digest: { label: "Daily and weekly summaries", placeholders: ["count", "period", "workspace"] },
   invitation: { label: "Invitations", placeholders: ["actor", "role", "workspace"] },
 };

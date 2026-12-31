@@ -54,6 +54,11 @@
       },
       "description": "Due-date reminders already emailed, as due-date:stage, so each goes once"
     },
+    "escalations_sent": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "Escalation rules that have already fired for this task, as rule id and due date, so each fires once per due date"
+    },
     "completed_at": {
       "type": "string",
       "format": "date-time",

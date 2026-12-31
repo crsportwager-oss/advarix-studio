@@ -42,6 +42,14 @@
       "type": "string",
       "description": "Current Plan id"
     },
+    "escalation_rules": {
+      "type": "object",
+      "description": "Automatic escalation rules, set by owners and admins: { rules: [{ id, name, enabled, trigger, after, notify: { owners, admins, creator, members } }] }"
+    },
+    "escalations_on": {
+      "type": "boolean",
+      "description": "True while at least one escalation rule is on, so the 15-minute sweep only reads workspaces that use them"
+    },
     "email_templates": {
       "type": "object",
       "description": "The workspace's own wording for notification emails: per kind a subject and opening line, and a sign-off. Set by owners and admins; plain text with fill-ins, no links"
