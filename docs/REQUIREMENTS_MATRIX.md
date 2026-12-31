@@ -10,7 +10,7 @@ No section is marked **Done** yet: even finished logic is not verified in a runn
 | 2 | Product objectives | 9 | Not started | — | — | — | Scheduled for wave 9 |
 | 3 | Competitive differentiation | 9 | Not started | — | — | — | Scheduled for wave 9 |
 | 4 | Architecture | 1 | In progress | Base44 vs. external split decided and documented; ledger service built | `docs/ARCHITECTURE.md` | — | Queue, workers, storage, CDN, observability not built; Base44 not connected |
-| 5 | Onboarding | 6 | Not started | Onboarding answers field on Workspace | `base44/entities/Workspace.jsonc` | — | Flow not built |
+| 5 | Onboarding | 6 | In progress | Five skippable questions for owners and admins; answers set the defaults for new projects and can be changed in Settings | `src/routes/_authed/w/$tenantId/onboarding.jsx`, `saveOnboarding` | — | Not yet tested in a running Base44 app |
 | 6 | AI creative director | 6 | Not started | — | — | — | Scheduled for wave 6 |
 | 7 | Specialist agents | 6 | Not started | — | — | — | Scheduled for wave 6 |
 | 8 | Operating modes | 6 | Not started | — | — | — | Scheduled for wave 6 |
@@ -36,7 +36,7 @@ No section is marked **Done** yet: even finished logic is not verified in a runn
 | 28 | Music studio | 5 | Not started | — | — | — | Scheduled for wave 5 |
 | 29 | Multilingual production | 5 | Not started | — | — | — | Scheduled for wave 5 |
 | 30 | Professional editor | 5 | Not started | — | — | — | Scheduled for wave 5 |
-| 31 | Brand memory | 1 | In progress | Brand and ApprovedClaim entity schemas | `base44/entities/Brand.jsonc`, `ApprovedClaim.jsonc` | Entity validator | No UI or rule enforcement yet |
+| 31 | Brand memory | 1 | In progress | Brand and ApprovedClaim entity schemas | `base44/entities/Brand.jsonc`, `ApprovedClaim.jsonc` | Entity validator | Brand kit screens (`/w/:id/brands`) and banned-word warnings on briefs built; enforcing brand rules during generation not built |
 | 32 | Asset management | 1 | In progress | Asset, AssetVersion, Collection, Licence, ConsentRecord schemas | `base44/entities/` | Entity validator | Storage, signed URLs, scanning, quotas, deletion blocked on storage provider |
 | 33 | Quality control | 5 | Not started | — | — | — | Scheduled for wave 5 |
 | 34 | Failure recovery | 3 | In progress | Idempotent job IDs, duplicate callback handling, crash resume, stuck-job reconciliation | `gateway.ts` (reconcileStuckJobs, firstCallback) | C7, C15, reconciliation test | Retries with backoff and provider switching need the worker layer (Wave 3) |
@@ -47,10 +47,10 @@ No section is marked **Done** yet: even finished logic is not verified in a runn
 | 39 | Collaboration | 7 | Built | Roles and permission matrix enforced for spending | `permissions.ts` | units: permissions, C13 | Review links built (expiry, password, revoke, outside comments); activity log, in-app comments with @mentions, task assignments, My work, email notifications, due-date reminders, push notifications, the in-app inbox, daily or weekly summary emails, workspace notification settings for admins, quiet hours, thread snooze, sound and vibration settings, notification history export, notification analytics, the summary email preview, the email wording editor, automatic escalation rules, the escalation history, escalation analytics, escalation export and escalation summary email built |
 | 40 | Enterprise API | 8 | Not started | — | — | — | Scheduled for wave 8 |
 | 41 | White label | 8 | Not started | — | — | — | Scheduled for wave 8 |
-| 42 | Subscriptions and payments | 2 | Not started | Plan entity schema only; payment de-duplication ready in ledger | `base44/entities/Plan.jsonc`, `creditFromPayment` | C8 | Needs payment provider account (Appendix E #2) |
+| 42 | Subscriptions and payments | 2 | In progress | Credit packs and plans: buy, subscribe, upgrade, cancel, monthly credits, history, platform admin screens (switched off until payments and billing are connected); payment de-duplication in the ledger | `base44/entities/Plan.jsonc`, `creditFromPayment` | C8 | Needs payment provider account (Appendix E #2) |
 | 43 | Customer support | 7 | Not started | — | — | — | Scheduled for wave 7 |
-| 44 | Rights, consent and safety | 7 | Not started | — | — | — | Scheduled for wave 7 |
-| 45 | Security and privacy | 1 | In progress | Tenant isolation and roles enforced in the ledger; admin-only entity access rules; HMAC-signed service calls; append-only audit; secrets only via `secrets.get` | `gateway.ts`, `server.ts`, `src/lib/ledger.server.js`, `base44/entities/` | C13, C19, server signature tests, Base44 helper tests, entity validator | MFA, encryption at rest config, SSRF/upload protection, data export/deletion, privacy docs not done |
+| 44 | Rights, consent and safety | 7 | In progress | Consent records (signed form, view, withdraw) and licences (expiry warnings, linked to assets) | `/w/:id/rights` | — | Lawyer-reviewed consent form template (Blocker 13), legal review (Blocker 8), content safety checks not built |
+| 45 | Security and privacy | 1 | In progress | Tenant isolation and roles enforced in the ledger; admin-only entity access rules; HMAC-signed service calls; append-only audit; secrets only via `secrets.get` | `gateway.ts`, `server.ts`, `src/lib/ledger.server.js`, `base44/entities/` | C13, C19, server signature tests, Base44 helper tests, entity validator | Two-factor screens wired in; workspace data export for owners built (`workspace-export.js`); encryption at rest config, SSRF/upload protection, data deletion (Blocker 21), privacy docs not done |
 | 46 | Admin control centre | 8 | Not started | — | — | — | Scheduled for wave 8 |
 | 47 | Advarix ecosystem | 8 | Not started | — | — | — | Scheduled for wave 8 |
 | 48 | UX and accessibility | 8 | Not started | — | — | — | Scheduled for wave 8 |

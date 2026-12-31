@@ -21,6 +21,7 @@ export const ACTIONS = {
   "workspace.onboarding": ["workspace", "finished setting up"],
   "workspace.notifications": ["workspace", "changed the workspace's notification settings"],
   "workspace.escalation_export": ["workspace", "exported escalations"],
+  "workspace.data_export": ["workspace", "exported the workspace's data"],
   "workspace.escalation_history_export": ["workspace", "downloaded the escalation history"],
   "workspace.escalation_rules": ["workspace", "changed the escalation rules"],
   "workspace.email_templates": ["workspace", "changed the wording of notification emails"],
