@@ -1,4 +1,5 @@
 // Section 36: words for circuit breakers on the admin page and in alert emails. Pure.
+import { oneLine } from "@/lib/notify";
 
 export const SCOPE_LABEL = { platform: "Everything", provider_model: "AI model", tenant: "Workspace", workflow: "Workflow" };
 export const STATE_LABEL = { open: "Paused", half_open: "Testing again", closed: "Running" };
@@ -21,9 +22,9 @@ const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "
 /** One email for a batch of automatic pauses. */
 export function breakerAlertEmail(alerts, { names = {}, appUrl = null } = {}) {
   const one = alerts.length === 1;
-  const subject = one
+  const subject = oneLine(one
     ? `Advarix Studio paused ${scopePhrase(alerts[0].scope, alerts[0].scopeId, names)}`
-    : `Advarix Studio paused ${alerts.length} things automatically`;
+    : `Advarix Studio paused ${alerts.length} things automatically`, 150);
   const lines = alerts.map((a) => ({ what: scopePhrase(a.scope, a.scopeId, names), why: a.reason, when: new Date(a.createdAt).toUTCString() }));
   const link = appUrl ? `${appUrl}/admin/safety` : null;
   const intro = "A circuit breaker opened automatically. New paid jobs there are refused (nobody is charged); jobs already running finish.";

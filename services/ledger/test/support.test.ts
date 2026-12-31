@@ -76,3 +76,24 @@ describe('erasure', () => {
     expect(readFileSync('../../src/lib/workspace-deletion.server.js', 'utf8')).toMatch(/SupportRequest\.update\(r\.id, \{ workspace_name: null \}\)/);
   });
 });
+
+describe('email subjects stay on one line', () => {
+  it('turns line breaks in names and summaries into spaces', async () => {
+    // @ts-expect-error plain JavaScript module from the Base44 app
+    const support = await import('../../../src/lib/support.js');
+    // @ts-expect-error plain JavaScript module from the Base44 app
+    const deletion = await import('../../../src/lib/workspace-deletion.js');
+    // @ts-expect-error plain JavaScript module from the Base44 app
+    const breakers = await import('../../../src/lib/breakers.js');
+    const evil = 'Hi\r\nBcc: x@evil.example\u2028next';
+    const req = { subject: evil, category: 'other', requester_name: 'Lee', messages: [{ from: 'customer', body: 'b', at: '2027-01-01T00:00:00Z' }] };
+    const subjects = [
+      support.staffEmail(req, { body: 'b' }).subject,
+      support.customerEmail(req, { body: 'b' }).subject,
+      deletion.deletionRequestedEmail({ workspaceName: evil, dueAt: '2027-01-08T00:00:00Z' }).subject,
+      breakers.breakerAlertEmail([{ scope: 'workspace', scopeId: 'w1' }], { names: { w1: evil } }).subject,
+    ].filter(Boolean);
+    expect(subjects).toHaveLength(4);
+    for (const s of subjects) expect(s).not.toMatch(/[\r\n\u2028]/);
+  });
+});
