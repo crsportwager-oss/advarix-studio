@@ -169,7 +169,7 @@ function Row({ tenantId, r }) {
             <Count icon={Mail} n={r.emailed} label="by email" />
             <Count icon={Smartphone} n={r.pushed} label="by push" />
             <Count icon={Moon} n={r.waiting} label="waiting for quiet hours or limits" />
-            {r.failed > 0 && <span className="inline-flex items-center gap-1" style={{ color: "#dc3c3d" }}><AlertTriangle className="h-3.5 w-3.5" aria-hidden />{r.failed} failed</span>}
+            {r.failed > 0 && <span className="inline-flex items-center gap-1 text-destructive"><AlertTriangle className="h-3.5 w-3.5" aria-hidden />{r.failed} failed</span>}
           </span>
         )}
         <Badge variant={r.status === "open" ? "outline" : "secondary"} className={cn("whitespace-nowrap", (r.status === "done" || r.status === "assigned") && "border-emerald-500/40 text-emerald-300")}>{status}</Badge>

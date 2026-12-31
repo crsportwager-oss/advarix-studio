@@ -59,7 +59,7 @@ function WorkspaceLayout() {
 
   return (
     <div className="flex min-h-screen bg-background">
-      <aside className="hidden w-64 shrink-0 flex-col gap-6 border-r border-sidebar-border bg-sidebar-background p-4 lg:flex">
+      <aside aria-label="Workspace" className="hidden w-64 shrink-0 flex-col gap-6 border-r border-sidebar-border bg-sidebar-background p-4 lg:flex">
         <AdvarixLogo to="/workspaces" className="px-2 pt-1" />
         {workspaceName}
         {nav}

@@ -117,7 +117,7 @@ function PackDialog({ pack, onClose }) {
               <div className="space-y-2">
                 <Label>Status</Label>
                 <Select value={form.status} onValueChange={set("status")}>
-                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectTrigger aria-label="Status"><SelectValue /></SelectTrigger>
                   <SelectContent>{Object.entries(STATUS).map(([k, l]) => <SelectItem key={k} value={k}>{l}</SelectItem>)}</SelectContent>
                 </Select>
               </div>

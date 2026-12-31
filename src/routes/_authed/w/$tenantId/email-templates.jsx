@@ -93,7 +93,7 @@ function Editor({ tenantId, saved }) {
           <h2 className="mb-2 text-sm font-medium">Email</h2>
           <ul className="space-y-1" role="listbox" aria-label="Which email">
             {Object.entries(TEMPLATE_KINDS).map(([k, meta]) => (
-              <li key={k}>
+              <li key={k} role="none">
                 <button type="button" role="option" aria-selected={kind === k} onClick={() => setKind(k)}
                   className={cn("flex w-full items-center justify-between gap-2 rounded-lg px-3 py-2 text-left text-sm hover:bg-muted/60", kind === k && "bg-muted font-medium")}>
                   {meta.label}

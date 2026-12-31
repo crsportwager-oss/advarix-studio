@@ -18,7 +18,7 @@ export function ProjectFields({ value, onChange, brands, disabled, canSetCap = t
         <div className="space-y-2">
           <Label>Brand kit</Label>
           <Select disabled={disabled} value={value.brand_id ?? NO_BRAND} onValueChange={(v) => set("brand_id")(v === NO_BRAND ? null : v)}>
-            <SelectTrigger><SelectValue /></SelectTrigger>
+            <SelectTrigger aria-label="Brand kit"><SelectValue /></SelectTrigger>
             <SelectContent>
               <SelectItem value={NO_BRAND}>No brand kit</SelectItem>
               {brands.map((b) => <SelectItem key={b.id} value={b.id}>{b.name}</SelectItem>)}
@@ -28,7 +28,7 @@ export function ProjectFields({ value, onChange, brands, disabled, canSetCap = t
         <div className="space-y-2">
           <Label>Mode</Label>
           <Select disabled={disabled} value={value.mode} onValueChange={set("mode")}>
-            <SelectTrigger><SelectValue /></SelectTrigger>
+            <SelectTrigger aria-label="Mode"><SelectValue /></SelectTrigger>
             <SelectContent>
               {Object.entries(MODE_LABELS).map(([k, l]) => <SelectItem key={k} value={k}>{l}</SelectItem>)}
             </SelectContent>
@@ -37,7 +37,7 @@ export function ProjectFields({ value, onChange, brands, disabled, canSetCap = t
         <div className="space-y-2">
           <Label>Quality tier</Label>
           <Select disabled={disabled} value={value.tier} onValueChange={set("tier")}>
-            <SelectTrigger><SelectValue /></SelectTrigger>
+            <SelectTrigger aria-label="Quality tier"><SelectValue /></SelectTrigger>
             <SelectContent>
               {Object.entries(TIER_LABELS).map(([k, l]) => <SelectItem key={k} value={k}>{l}</SelectItem>)}
             </SelectContent>

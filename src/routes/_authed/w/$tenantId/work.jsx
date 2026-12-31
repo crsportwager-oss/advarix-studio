@@ -101,7 +101,7 @@ function MyWorkPage() {
                     <div className="mb-1.5 flex flex-wrap items-baseline gap-x-2 text-sm">
                       <span className="font-medium" title={m.author_email}>{m.author_name}</span>
                       <span className="text-muted-foreground">in</span>
-                      <Link to="/w/$tenantId/projects/$projectId" params={{ tenantId, projectId: m.project_id }} search={{ tab: "comments" }} className="font-medium text-primary hover:underline">{m.project_name}</Link>
+                      <Link to="/w/$tenantId/projects/$projectId" params={{ tenantId, projectId: m.project_id }} search={{ tab: "comments" }} className="font-medium text-primary underline underline-offset-2 hover:decoration-2">{m.project_name}</Link>
                       {isNew && <Badge className="text-[10px]">New</Badge>}
                       <time dateTime={m.created_date} className="ml-auto text-xs text-muted-foreground">{when(m.created_date)}</time>
                     </div>

@@ -59,7 +59,7 @@ export function OrDivider() {
 }
 
 // A link between auth screens that carries the way back (?returnTo=) along.
-export function AuthLink({ to, returnTo, className = "font-medium text-primary hover:underline", children }) {
+export function AuthLink({ to, returnTo, className = "font-medium text-primary underline underline-offset-2 hover:decoration-2", children }) {
   return (
     <Link to={to} search={returnToSearch(returnTo)} className={className}>
       {children}

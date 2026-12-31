@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { BellOff, BellRing, CheckCircle2, CornerDownRight, FileImage, Loader2, MessagesSquare, Pencil, Trash2, Undo2 } from "lucide-react";
-import { useMemo, useRef, useState } from "react";
+import { useId, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { EmptyState, ErrorState, Loading, friendlyError } from "@/components/studio/parts";
 import { Badge } from "@/components/ui/badge";
@@ -35,7 +35,9 @@ export function CommentBody({ body, mentions = [], me }) {
 }
 
 /** A textarea that suggests members after "@" and inserts their address. */
-export function MentionInput({ value, onChange, members, me, placeholder, autoFocus, onSubmit, id }) {
+export function MentionInput({ value, onChange, members, me, placeholder, autoFocus, onSubmit, id: givenId }) {
+  const autoId = useId();
+  const id = givenId ?? `mention${autoId.replace(/:/g, "")}`;
   const ref = useRef(null);
   const [query, setQuery] = useState(null);
   const [active, setActive] = useState(0);
@@ -68,14 +70,14 @@ export function MentionInput({ value, onChange, members, me, placeholder, autoFo
     <div className="relative">
       <Textarea
         id={id} ref={ref} value={value} rows={3} autoFocus={autoFocus} placeholder={placeholder} maxLength={COLLAB.MAX_BODY}
-        aria-autocomplete="list" aria-expanded={matches.length > 0}
+        aria-autocomplete="list" aria-controls={matches.length > 0 ? `${id}-mentions` : undefined} aria-activedescendant={matches.length > 0 ? `${id}-mention-${active}` : undefined}
         onChange={(e) => { onChange(e.target.value); sync(e.target.value, e.target.selectionStart); }}
         onKeyDown={onKeyDown} onBlur={() => setTimeout(() => setQuery(null), 150)}
       />
       {matches.length > 0 && (
-        <ul role="listbox" aria-label="Mention a member" className="absolute left-0 top-full z-20 mt-1 w-72 overflow-hidden rounded-lg border border-border bg-popover py-1 text-sm shadow-lg">
+        <ul id={`${id}-mentions`} role="listbox" aria-label="Mention a member" className="absolute left-0 top-full z-20 mt-1 w-72 overflow-hidden rounded-lg border border-border bg-popover py-1 text-sm shadow-lg">
           {matches.map((m, i) => (
-            <li key={m} role="option" aria-selected={i === active}>
+            <li key={m} id={`${id}-mention-${i}`} role="option" aria-selected={i === active}>
               <button type="button" onMouseDown={(e) => { e.preventDefault(); pick(m); }} className={cn("flex w-full items-center gap-2 px-3 py-1.5 text-left", i === active && "bg-secondary")}>
                 <span className="grid h-6 w-6 place-items-center rounded-full bg-secondary text-[10px] font-medium">{initials(m)}</span>{m}
               </button>
@@ -142,7 +144,7 @@ export function CommentsPanel({ tenantId, projectId }) {
         )}
       </div>
 
-      <aside className="space-y-4 lg:sticky lg:top-6 lg:self-start">
+      <aside aria-label="Comment filters" className="space-y-4 lg:sticky lg:top-6 lg:self-start">
         <div className="rounded-xl border border-border bg-card p-4">
           <p className="mb-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">Show</p>
           <div className="flex flex-col gap-1">
@@ -238,7 +240,7 @@ function Thread({ thread, tenantId, projectId, me, members, assetName, canCommen
             </div>
           </form>
         ) : (
-          <button type="button" onClick={() => setReplying(true)} className="pl-4 text-sm text-primary hover:underline sm:pl-10">Reply</button>
+          <button type="button" onClick={() => setReplying(true)} className="pl-4 text-sm text-primary underline underline-offset-2 hover:decoration-2 sm:pl-10">Reply</button>
         ))}
       </div>
     </li>

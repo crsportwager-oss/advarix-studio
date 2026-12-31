@@ -332,7 +332,7 @@ function AssetDialog({ tenantId, asset, collections, projects, licences, canEdit
             <div className="space-y-2">
               <Label>Project</Label>
               <Select disabled={!canEdit} value={projectId} onValueChange={setProjectId}>
-                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectTrigger aria-label="Project"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value={NONE}>Not in a project</SelectItem>
                   {projects.map((p) => <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>)}
@@ -364,7 +364,7 @@ function AssetDialog({ tenantId, asset, collections, projects, licences, canEdit
             <div className="space-y-2">
               <Label>Licence</Label>
               <Select disabled={!canEdit} value={licenceId} onValueChange={setLicenceId}>
-                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectTrigger aria-label="Licence"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value={NONE}>No licence recorded</SelectItem>
                   {licences.map((l) => <SelectItem key={l.id} value={l.id}>{l.name}</SelectItem>)}

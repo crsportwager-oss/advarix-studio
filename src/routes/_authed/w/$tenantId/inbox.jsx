@@ -8,7 +8,7 @@ import { MyHistoryExport } from "@/components/studio/NotificationExport";
 import { EmptyState, ErrorState, Loading, PageHeader } from "@/components/studio/parts";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { INBOX } from "@/lib/inbox";
 import { inboxQuery } from "@/lib/studio-queries";
 
@@ -33,12 +33,10 @@ function InboxPage() {
         actions={<div className="flex flex-wrap gap-2"><MyHistoryExport tenantId={tenantId} /><EmailSettingsButton tenantId={tenantId} /></div>}
       />
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <Tabs value={show} onValueChange={setShow}>
-          <TabsList>
-            <TabsTrigger value="all">All</TabsTrigger>
-            <TabsTrigger value="unread">Unread{unread > 0 ? ` (${unread > INBOX.UNREAD_CAP ? `${INBOX.UNREAD_CAP}+` : unread})` : ""}</TabsTrigger>
-          </TabsList>
-        </Tabs>
+        <ToggleGroup type="single" variant="outline" value={show} onValueChange={(v) => v && setShow(v)} aria-label="Show">
+          <ToggleGroupItem value="all" className="px-3 text-sm">All</ToggleGroupItem>
+          <ToggleGroupItem value="unread" className="px-3 text-sm">Unread{unread > 0 ? ` (${unread > INBOX.UNREAD_CAP ? `${INBOX.UNREAD_CAP}+` : unread})` : ""}</ToggleGroupItem>
+        </ToggleGroup>
         <Button variant="outline" size="sm" disabled={!unread || mark.isPending} onClick={() => mark.mutate({ all: true, read: true })}>
           <CheckCheck className="mr-1 h-4 w-4" /> Mark all read
         </Button>

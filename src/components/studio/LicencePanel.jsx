@@ -45,7 +45,7 @@ export function LicencePanel({ tenantId }) {
         {unlicensedCount > 0 ? <AlertTriangle className="h-5 w-5 shrink-0 text-amber-400" aria-hidden="true" /> : <FileBadge className="h-5 w-5 shrink-0 text-primary" aria-hidden="true" />}
         <p className="flex-1 text-muted-foreground">
           {unlicensedCount > 0
-            ? <>{unlicensedCount} asset{unlicensedCount === 1 ? " has" : "s have"} no licence recorded. Assets need a licence that allows commercial use before they can go into paid work. Set it from each asset in the <Link to="/w/$tenantId/assets" params={{ tenantId }} className="text-primary hover:underline">asset library</Link>.</>
+            ? <>{unlicensedCount} asset{unlicensedCount === 1 ? " has" : "s have"} no licence recorded. Assets need a licence that allows commercial use before they can go into paid work. Set it from each asset in the <Link to="/w/$tenantId/assets" params={{ tenantId }} className="text-primary underline underline-offset-2 hover:decoration-2">asset library</Link>.</>
             : "Record the usage rights for stock, purchased and commissioned assets, then link each asset to its licence."}
         </p>
         {add}
@@ -61,7 +61,7 @@ export function LicencePanel({ tenantId }) {
               <li key={l.id} className="rounded-2xl border border-border bg-card p-5">
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
-                    <h3 className="truncate font-medium">{l.name}</h3>
+                    <h2 className="truncate text-base font-medium">{l.name}</h2>
                     <p className="text-xs text-muted-foreground">{l.type}{l.licensor ? ` · ${l.licensor}` : ""}</p>
                   </div>
                   <div className="flex shrink-0 items-center gap-1">
@@ -135,14 +135,14 @@ function LicenceDialog({ tenantId, licence, onClose }) {
               <div className="space-y-2">
                 <Label>Type</Label>
                 <Select value={form.type} onValueChange={set("type")}>
-                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectTrigger aria-label="Type"><SelectValue /></SelectTrigger>
                   <SelectContent>{LICENCE_TYPES.map((t) => <SelectItem key={t} value={t}>{t}</SelectItem>)}</SelectContent>
                 </Select>
               </div>
               <div className="space-y-2">
                 <Label>Where it came from</Label>
                 <Select value={form.source} onValueChange={set("source")}>
-                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectTrigger aria-label="Where it came from"><SelectValue /></SelectTrigger>
                   <SelectContent>{Object.entries(SOURCE_LABELS).map(([k, l]) => <SelectItem key={k} value={k}>{l}</SelectItem>)}</SelectContent>
                 </Select>
               </div>

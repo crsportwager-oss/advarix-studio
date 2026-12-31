@@ -169,7 +169,7 @@ export function LoginPage() {
   if (step === "access_requested") {
     return (
       <AuthLayout icon={Mail} title="Access requested" subtitle={<>We'll email <bdi className="break-words">{email}</bdi> when the app owner approves it.</>}>
-        <button type="button" onClick={backToLogin} className="block w-full text-center text-sm font-medium text-primary hover:underline">
+        <button type="button" onClick={backToLogin} className="block w-full text-center text-sm font-medium text-primary underline underline-offset-2 hover:decoration-2">
           Back to sign in
         </button>
       </AuthLayout>
@@ -199,11 +199,11 @@ export function LoginPage() {
             </p>
             <p role="status">{codeResent && "We sent a new code. It can take a minute to arrive."}</p>
           </div>
-          <button type="button" onClick={backToLogin} className="block w-full text-center text-sm font-medium text-primary hover:underline">
+          <button type="button" onClick={backToLogin} className="block w-full text-center text-sm font-medium text-primary underline underline-offset-2 hover:decoration-2">
             Use a different email
           </button>
           {passwordEnabled && (
-            <button type="button" onClick={() => { backToLogin(); setUsePassword(true); }} className="block w-full text-center text-sm font-medium text-primary hover:underline">
+            <button type="button" onClick={() => { backToLogin(); setUsePassword(true); }} className="block w-full text-center text-sm font-medium text-primary underline underline-offset-2 hover:decoration-2">
               Sign in with a password
             </button>
           )}
@@ -227,7 +227,7 @@ export function LoginPage() {
             <Label htmlFor="login-email">Email</Label>
             <div className="relative">
               <Mail className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-              <Input id="login-email" type="email" autoComplete="username email" autoFocus placeholder="you@example.com" value={email} onChange={(e) => setEmail(e.target.value)} className="h-12 pl-10" required />
+              <Input id="login-email" type="email" autoComplete="username" autoFocus placeholder="you@example.com" value={email} onChange={(e) => setEmail(e.target.value)} className="h-12 pl-10" required />
             </div>
           </div>
           <SubmitButton busy={sending} busyLabel="Sending...">
@@ -237,7 +237,7 @@ export function LoginPage() {
             We'll email you a 6-digit code to sign in or create your account. No password needed.
           </p>
           {passwordEnabled && (
-            <button type="button" onClick={() => { setError(""); setUsePassword(true); }} className="block w-full text-center text-sm font-medium text-primary hover:underline">
+            <button type="button" onClick={() => { setError(""); setUsePassword(true); }} className="block w-full text-center text-sm font-medium text-primary underline underline-offset-2 hover:decoration-2">
               Sign in with a password
             </button>
           )}
@@ -270,7 +270,7 @@ export function LoginPage() {
         <div className="space-y-2">
           <div className="flex items-center justify-between">
             <Label htmlFor="login-password">Password</Label>
-            <AuthLink to="/forgot-password" returnTo={returnTo} className="text-xs text-primary hover:underline">
+            <AuthLink to="/forgot-password" returnTo={returnTo} className="text-xs text-primary underline underline-offset-2 hover:decoration-2">
               Forgot password?
             </AuthLink>
           </div>
@@ -283,7 +283,7 @@ export function LoginPage() {
           Log in
         </SubmitButton>
         {emailCodeEnabled && (
-          <button type="button" onClick={() => { setError(""); setUsePassword(false); }} className="block w-full text-center text-sm font-medium text-primary hover:underline">
+          <button type="button" onClick={() => { setError(""); setUsePassword(false); }} className="block w-full text-center text-sm font-medium text-primary underline underline-offset-2 hover:decoration-2">
             Email me a sign-in code instead
           </button>
         )}
