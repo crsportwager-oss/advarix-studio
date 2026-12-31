@@ -13,3 +13,6 @@ Each item stops one or more sections from being marked done. Steps to resolve ar
 | 7 | Worker hosting and queue | 19, 20, 30, 34 | Owner | US-region container platform and a durable queue |
 | 8 | Legal review | 44, 42, 38 | Owner + counsel | Terms of service, privacy policy, acceptable use, refund policy, seller terms; sign-off before launch |
 | 9 | Advarix AI / Advarix Forge endpoints unverified | 47 | Owner | Confirm whether these products and endpoints exist, and provide scoped credentials if so |
+| 10 | No malware scanner connected for uploads | 32 | Owner | Choose a scanning service (or confirm Base44 scans private files). Until then only checked image, video, audio and font types are accepted |
+| 11 | Deleted assets are hidden but their stored files are kept | 32, 47 | Claude | Base44's file-delete call needs its file-buckets preview; add permanent deletion and a retention period once available |
+| 12 | Base44 upload size and storage limits unverified | 32 | Owner | Confirm limits for your plan; uploads are capped at 25 MB until then |

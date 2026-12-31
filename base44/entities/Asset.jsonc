@@ -13,6 +13,7 @@
       "type": "string",
       "description": "Project id"
     },
+    "name": { "type": "string", "description": "Display name, usually the original file name" },
     "type": {
       "type": "string",
       "description": "Asset type",
