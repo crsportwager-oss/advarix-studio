@@ -39,7 +39,7 @@ function SafetyAdmin() {
   return (
     <div className="min-h-screen">
       <header className="flex items-center justify-between border-b border-border px-6 py-4"><AdvarixLogo /><AccountMenu /></header>
-      <main className="mx-auto max-w-5xl px-6 py-10">
+      <main id="main" tabIndex={-1} className="mx-auto max-w-5xl px-6 py-10">
         <Link to="/workspaces" className="mb-6 inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"><ArrowLeft className="h-4 w-4" /> Workspaces</Link>
         <PageHeader
           title="Safety"
