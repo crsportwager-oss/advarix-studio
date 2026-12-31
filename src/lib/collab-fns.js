@@ -9,6 +9,7 @@ import {
   COLLAB, COMMENT_ROLES, TASK_ROLES, checkCommentBody, checkTask, commentRights, extractMentions, sortTasks, taskRights, toThreads,
 } from "@/lib/collab";
 import { EMAIL_KINDS, REMINDER_HOUR, emailPrefs, oneLine, pushPrefs, validTimeZone } from "@/lib/notify";
+import { updateCommentText } from "@/lib/inbox.server";
 import { readVapid } from "@/lib/notify.server";
 import { checkSubscription, sendWebPush } from "@/lib/webpush.server";
 import { isEvidence } from "@/lib/uploads.server";
@@ -101,7 +102,7 @@ export const addComment = createServerFn({ method: "POST" })
 
     // Emails: mentioned members, then everyone else already in the thread (once each).
     const send = emailSender(context);
-    const mailData = { actorName: context.user.full_name || email, actorEmail: email, projectId: project.id, projectName: project.name, workspaceName: workspace.name, body: comment.body };
+    const mailData = { actorName: context.user.full_name || email, actorEmail: email, projectId: project.id, projectName: project.name, workspaceName: workspace.name, body: comment.body, commentId: comment.id };
     const mailing = [sendNotifications({ entities, send, tenantId: workspace.id, kind: "mention", recipients: mentions, actorEmail: email, ref: comment.id, data: mailData })];
     if (parent) {
       const earlier = await entities.Comment.filter({ tenant_id: workspace.id, parent_id: parent.id }, "created_date", 200);
@@ -128,6 +129,8 @@ export const editComment = createServerFn({ method: "POST" })
     if (problems.length) throw new AccessError(problems.join(" "), 400);
     const mentions = extractMentions(data.body, await activeMembers(entities, workspace.id)).filter((m) => m !== email);
     const updated = await entities.Comment.update(comment.id, { body: data.body.trim(), mentions, edited_at: nowIso() });
+    const project = await entities.Project.get(comment.project_id).catch(() => null);
+    await updateCommentText({ entities, tenantId: workspace.id, commentId: comment.id, text: updated.body ?? data.body.trim(), projectName: project?.name });
     return { comment: commentView({ ...comment, ...updated }, membership.role, email) };
   });
 
@@ -141,6 +144,7 @@ export const deleteComment = createServerFn({ method: "POST" })
     const email = normalizeEmail(context.user.email);
     if (!commentRights(comment, membership.role, email).remove) throw new AccessError("You can only delete your own comments.");
     await entities.Comment.update(comment.id, { body: "", mentions: [], deleted_at: nowIso(), deleted_by: email });
+    await updateCommentText({ entities, tenantId: workspace.id, commentId: comment.id, text: null });
     const project = await entities.Project.get(comment.project_id).catch(() => null);
     await logActivity({
       context, entities, tenantId: workspace.id, action: "comment.delete", target: { type: "project", id: comment.project_id, name: project?.name },

@@ -6,6 +6,8 @@ import { getBudgets } from "@/lib/budget-fns";
 import { getReview, listReviews } from "@/lib/review-fns";
 import { getActivity, getSpendingAudit } from "@/lib/activity-fns";
 import { getComments, getEmailSettings, getMyWork, getTasks } from "@/lib/collab-fns";
+import { INBOX } from "@/lib/inbox";
+import { getInbox, getInboxSummary } from "@/lib/inbox-fns";
 import { getBriefs, listAssets } from "@/lib/library-fns";
 import { listConsents, listLicences } from "@/lib/rights-fns";
 import { getCredits, getMyWorkspaces, getProject, getWorkspace, listBrands, listMembers, listProjects } from "@/lib/server-fns";
@@ -73,5 +75,14 @@ export const tasksQuery = (tenantId, projectId) =>
   queryOptions({ queryKey: ["ws", tenantId, "project", projectId, "tasks"], queryFn: () => getTasks({ data: { tenantId, projectId } }) });
 export const myWorkQuery = (tenantId) =>
   queryOptions({ queryKey: ["ws", tenantId, "my-work"], queryFn: () => getMyWork({ data: { tenantId } }) });
+export const inboxSummaryQuery = (tenantId) =>
+  queryOptions({ queryKey: ["ws", tenantId, "inbox", "summary"], queryFn: () => getInboxSummary({ data: { tenantId } }), refetchInterval: INBOX.POLL_MS, refetchOnWindowFocus: true });
+export const inboxQuery = (tenantId, unreadOnly) =>
+  infiniteQueryOptions({
+    queryKey: ["ws", tenantId, "inbox", "list", unreadOnly ? "unread" : "all"],
+    queryFn: ({ pageParam }) => getInbox({ data: { tenantId, unreadOnly, ...(pageParam ? { cursor: pageParam } : {}) } }),
+    initialPageParam: null,
+    getNextPageParam: (last) => last.nextCursor ?? undefined,
+  });
 export const emailSettingsQuery = (tenantId) =>
   queryOptions({ queryKey: ["ws", tenantId, "email-settings"], queryFn: () => getEmailSettings({ data: { tenantId } }) });

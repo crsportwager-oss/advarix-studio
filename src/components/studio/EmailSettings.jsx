@@ -68,6 +68,7 @@ function SettingsDialog({ tenantId, onClose }) {
                 ))}
               </tbody>
             </table>
+            <p className="text-xs text-muted-foreground">Everything also appears in your inbox (the bell at the top), whatever you choose here.</p>
             <PushDevices tenantId={tenantId} push={data.push} onChange={() => queryClient.invalidateQueries({ queryKey: key })} />
             <p className="text-xs text-muted-foreground">Reminders arrive soon after {data.reminderHour}:00 in {data.timeZone ?? browserZone() ?? "UTC"}. Your time zone is taken from your browser when you open My work.</p>
             <p className="text-xs text-muted-foreground">To stop repeats, you get at most one reply notification per thread every 15 minutes, one reviewer notification per review link every 30 minutes, and 50 a day from a workspace, for email and push each.</p>

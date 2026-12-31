@@ -4,6 +4,7 @@
 import { secrets } from "base44:runtime";
 import { LIMITS, TRANSACTIONAL, allowedByLimits, cleanAppUrl, renderEmail, renderPush, wants, wantsPush } from "@/lib/notify";
 import { newToken } from "@/lib/review-crypto";
+import { addToInbox } from "@/lib/inbox.server";
 import { importVapidKey, sendWebPush } from "@/lib/webpush.server";
 import { normalizeEmail } from "@/lib/workspace.server";
 
@@ -49,7 +50,7 @@ async function pushToMember({ entities, vapid, pushFetch, tenantId, email, kind,
 }
 
 /**
- * Notify `recipients` about something that happened in a workspace, by email and by push.
+ * Notify `recipients` about something that happened in a workspace: in the in-app inbox, by email and by push.
  * - Members get only the kinds they've left on, per channel, and only while their membership is active.
  * - Invitations go to an invited address by email, whatever its settings, and never by push.
  * - The person who did the action is never notified about it.
@@ -57,7 +58,8 @@ async function pushToMember({ entities, vapid, pushFetch, tenantId, email, kind,
  * Returns counts: emails sent, people reached by push, skipped and failed.
  */
 export async function sendNotifications({ entities, send, tenantId, kind, recipients, actorEmail = null, ref = null, data = {}, appUrl = readAppUrl(), now = Date.now(), vapid, pushFetch = fetch }) {
-  const result = { sent: 0, pushed: 0, skipped: 0, failed: 0 };
+  // held: emails or pushes not sent because of the repeat or daily limits (tried again by reminders).
+  const result = { sent: 0, pushed: 0, inboxed: 0, skipped: 0, held: 0, failed: 0 };
   try {
     const actor = actorEmail ? normalizeEmail(actorEmail) : null;
     const wanted = [...new Set((recipients ?? []).filter(Boolean).map(normalizeEmail))].filter((e) => e && e !== actor);
@@ -71,13 +73,17 @@ export async function sendNotifications({ entities, send, tenantId, kind, recipi
 
     await Promise.all(wanted.map(async (email) => {
       const membership = memberships.find((m) => normalizeEmail(m.user_email) === email);
+      // The in-app inbox always gets it (members only; never invitations), whatever the email and push choices.
+      if (membership && !TRANSACTIONAL.has(kind) && await addToInbox({ entities, tenantId, email, kind, ref, data: { ...base, ref }, now })) result.inboxed += 1;
       const byEmail = Boolean(membership) && wants(membership, kind);
       const byPush = Boolean(membership && push) && wantsPush(membership, kind);
       if (!byEmail && !byPush) { result.skipped += 1; return; }
       const history = await entities.EmailNotification.filter({ tenant_id: tenantId, recipient_email: email }, "-created_date", LIMITS.perDay * 2);
       const record = { tenant_id: tenantId, recipient_email: email, kind, ref_id: ref ?? null };
 
-      if (byPush && allowedByLimits({ kind, ref, history, now, channel: "push" }).ok) {
+      const pushAllowed = byPush && allowedByLimits({ kind, ref, history, now, channel: "push" }).ok;
+      if (byPush && !pushAllowed) result.held += 1;
+      if (pushAllowed) {
         const outcome = await pushToMember({ entities, vapid: push, pushFetch, tenantId, email, kind, ref, base, now }).catch((e) => `failed: ${reason(e)}`);
         if (outcome === "sent") {
           result.pushed += 1;
@@ -89,7 +95,7 @@ export async function sendNotifications({ entities, send, tenantId, kind, recipi
       }
 
       if (!byEmail) return;
-      if (!allowedByLimits({ kind, ref, history, now, channel: "email" }).ok) { result.skipped += 1; return; }
+      if (!allowedByLimits({ kind, ref, history, now, channel: "email" }).ok) { result.skipped += 1; result.held += 1; return; }
       let unsubscribeUrl = null;
       if (appUrl && !TRANSACTIONAL.has(kind)) {
         let token = membership.email_unsubscribe_token;

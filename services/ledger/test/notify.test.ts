@@ -9,13 +9,17 @@ import { handleUnsubscribe } from '../../../src/lib/unsubscribe-page.server.js';
 // @ts-expect-error plain JavaScript module from the Base44 app
 import { importVapidKey } from '../../../src/lib/webpush.server.js';
 import { createECDH } from 'node:crypto';
+// @ts-expect-error plain JavaScript module from the Base44 app
+import * as I from '../../../src/lib/inbox.js';
+// @ts-expect-error plain JavaScript module from the Base44 app
+import { updateCommentText } from '../../../src/lib/inbox.server.js';
 
 type Rec = Record<string, any>;
 const NOW = Date.parse('2027-01-10T12:00:00Z');
 const APP = 'https://studio.example.com';
 
 function store() {
-  const tables: Record<string, Map<string, Rec>> = { Workspace: new Map(), Membership: new Map(), EmailNotification: new Map(), PushSubscription: new Map() };
+  const tables: Record<string, Map<string, Rec>> = { Workspace: new Map(), Membership: new Map(), EmailNotification: new Map(), PushSubscription: new Map(), InboxItem: new Map() };
   let n = 0;
   const entity = (name: string) => ({
     get: async (id: string) => { const r = tables[name]!.get(id); if (!r) throw new Error('not found'); return r; },
@@ -92,7 +96,9 @@ describe('sending', () => {
   it('emails active members who want it, never the actor, and records each email', async () => {
     const s = store();
     const r = await sendNotifications({ ...s, vapid: null, tenantId: 'ws1', kind: 'mention', recipients: ['ADA@example.com', 'kofi@example.com', 'gone@example.com', 'outsider@x.com', 'me@example.com'], actorEmail: 'me@example.com', ref: 'c1', data: { projectId: 'p1', projectName: 'Spring', actorName: 'Me' }, appUrl: APP, now: NOW });
-    expect(r).toEqual({ sent: 1, pushed: 0, skipped: 3, failed: 0 });
+    expect(r).toEqual({ sent: 1, pushed: 0, inboxed: 2, skipped: 3, held: 0, failed: 0 });
+    // Kofi has mention emails off but still gets the inbox item; the actor and non-members get nothing.
+    expect([...s.tables.InboxItem!.values()].map((i) => i.user_email).sort()).toEqual(['ada@example.com', 'kofi@example.com']);
     expect(s.sent.map((m) => m.to)).toEqual(['ada@example.com']);
     expect(s.sent[0]!.from_name).toBe('Advarix Studio');
     const token = s.tables.Membership!.get('m1')!.email_unsubscribe_token;
@@ -108,6 +114,7 @@ describe('sending', () => {
     await sendNotifications({ ...s, vapid: null, tenantId: 'ws1', kind: 'reply', recipients: ['ada@example.com'], ref: 't1', data: {}, appUrl: APP, now: NOW });
     const second = await sendNotifications({ ...s, vapid: null, tenantId: 'ws1', kind: 'reply', recipients: ['ada@example.com'], ref: 't1', data: {}, appUrl: APP, now: NOW + 60_000 });
     expect(second.skipped).toBe(1);
+    expect(second.held).toBe(1);
     expect(s.sent).toHaveLength(1);
   });
   it('sends invitations to invited addresses only', async () => {
@@ -120,10 +127,10 @@ describe('sending', () => {
   it('records a failure without the address in the reason, and never throws', async () => {
     const s = store();
     const r = await sendNotifications({ ...s, vapid: null, send: async () => { throw new Error('Cannot email new@example.com: no custom domain'); }, tenantId: 'ws1', kind: 'assignment', recipients: ['ada@example.com'], ref: 'k1', data: {}, appUrl: null, now: NOW });
-    expect(r).toEqual({ sent: 0, pushed: 0, skipped: 0, failed: 1 });
+    expect(r).toEqual({ sent: 0, pushed: 0, inboxed: 1, skipped: 0, held: 0, failed: 1 });
     expect([...s.tables.EmailNotification!.values()][0]).toMatchObject({ status: 'failed', error: 'Cannot email [address] no custom domain' });
     const broken = await sendNotifications({ entities: {}, vapid: null, send: s.send, tenantId: 'ws1', kind: 'mention', recipients: ['ada@example.com'], data: { workspaceName: 'x' }, now: NOW });
-    expect(broken).toEqual({ sent: 0, pushed: 0, skipped: 0, failed: 0 });
+    expect(broken).toEqual({ sent: 0, pushed: 0, inboxed: 0, skipped: 0, held: 0, failed: 0 });
   });
 });
 
@@ -216,5 +223,54 @@ describe('push', () => {
     expect(p).toMatchObject({ url: '/w/ws1/projects/p1?tab=comments', tag: 'comment-c9' });
     expect(N.renderPush('due_reminder', { tenantId: 'ws1', items: [{ title: 'A', stage: 'today' }], ref: '2027-01-10' })).toMatchObject({ title: 'Due today', body: 'Due today: A', url: '/w/ws1/work' });
     expect(N.renderPush('invitation', {})).toBeNull();
+  });
+});
+
+describe('inbox', () => {
+  const d = { projectId: 'p1', projectName: 'Spring', actorName: 'Kofi', body: 'Looks good' };
+  it('folds replies on one thread into one unread item, and starts a new one once read', async () => {
+    const s = store();
+    const send = (o: Rec) => sendNotifications({ ...s, vapid: null, tenantId: 'ws1', recipients: ['ada@example.com'], appUrl: APP, ...o });
+    await send({ kind: 'reply', ref: 't1', data: { ...d, commentId: 'c1' }, now: NOW });
+    await send({ kind: 'reply', ref: 't1', data: { ...d, body: 'Second', commentId: 'c2' }, now: NOW + 60_000 });
+    let items = [...s.tables.InboxItem!.values()];
+    expect(items).toHaveLength(1);
+    expect(items[0]).toMatchObject({ title: '2 new replies', body: 'Spring: Second', count: 2, read: false, source_id: 'c2', url: '/w/ws1/projects/p1?tab=comments', last_at: new Date(NOW + 60_000).toISOString() });
+    s.tables.InboxItem!.set(items[0]!.id, { ...items[0]!, read: true });
+    await send({ kind: 'reply', ref: 't1', data: { ...d, commentId: 'c3' }, now: NOW + 120_000 });
+    items = [...s.tables.InboxItem!.values()];
+    expect(items).toHaveLength(2);
+    expect(items[1]).toMatchObject({ title: 'Kofi replied', count: 1, read: false });
+    // Mentions never fold: each is its own item.
+    await send({ kind: 'mention', ref: 'c4', data: d, now: NOW });
+    await send({ kind: 'mention', ref: 'c5', data: d, now: NOW });
+    expect(s.tables.InboxItem!.size).toBe(4);
+  });
+  it('never puts invitations in an inbox, and survives a broken inbox table', async () => {
+    const s = store();
+    await sendNotifications({ ...s, vapid: null, tenantId: 'ws1', kind: 'invitation', recipients: ['new@example.com'], ref: 'm4', data: {}, appUrl: APP, now: NOW });
+    expect(s.tables.InboxItem!.size).toBe(0);
+    const entities = { ...s.entities, InboxItem: { filter: async () => { throw new Error('down'); }, create: async () => { throw new Error('down'); } } };
+    const r = await sendNotifications({ ...s, entities, vapid: null, tenantId: 'ws1', kind: 'assignment', recipients: ['ada@example.com'], ref: 'k1', data: { taskTitle: 'T' }, appUrl: APP, now: NOW });
+    expect(r).toMatchObject({ sent: 1, inboxed: 0 });
+  });
+  it('keeps quoted comment text in step with edits and deletes', async () => {
+    const s = store();
+    await sendNotifications({ ...s, vapid: null, tenantId: 'ws1', kind: 'mention', recipients: ['ada@example.com', 'kofi@example.com'], ref: 'c1', data: { ...d, commentId: 'c1' }, appUrl: APP, now: NOW });
+    await updateCommentText({ entities: s.entities, tenantId: 'ws1', commentId: 'c1', text: 'Edited words', projectName: 'Spring' });
+    expect([...s.tables.InboxItem!.values()].map((i) => i.body)).toEqual(['Spring: Edited words', 'Spring: Edited words']);
+    await updateCommentText({ entities: s.entities, tenantId: 'ws1', commentId: 'c1', text: null });
+    expect([...s.tables.InboxItem!.values()].map((i) => [i.body, i.source_id])).toEqual([['This comment was deleted.', null], ['This comment was deleted.', null]]);
+  });
+  it('only links inside the workspace, and labels counts and times', () => {
+    expect(I.safeInboxPath('/w/ws1/projects/p1?tab=comments', 'ws1')).toBe('/w/ws1/projects/p1?tab=comments');
+    for (const bad of ['https://evil.example', '//evil.example/w/ws1', '/w/ws2/work', '/w/ws1x/work', '/w/ws1//evil', null]) expect(I.safeInboxPath(bad, 'ws1'), String(bad)).toBe('/w/ws1/work');
+    expect(I.unreadLabel(5)).toBe('5');
+    expect(I.unreadLabel(140)).toBe('99+');
+    expect(I.timeAgo(new Date(NOW - 30_000).toISOString(), NOW)).toBe('just now');
+    expect(I.timeAgo(new Date(NOW - 5 * 60_000).toISOString(), NOW)).toBe('5 min ago');
+    expect(I.timeAgo(new Date(NOW - 3 * 3600_000).toISOString(), NOW)).toBe('3 h ago');
+    expect(I.timeAgo(new Date(NOW - 30 * 3600_000).toISOString(), NOW)).toBe('yesterday');
+    expect(I.inboxFields('invitation', {})).toBeNull();
   });
 });

@@ -1,0 +1,101 @@
+// Access: platform admins only. Workspace members reach this data through server functions
+// that check their membership and role first (see docs/BASE44_LAYOUT.md, "Access rules").
+{
+  "name": "InboxItem",
+  "type": "object",
+  "description": "One item in a member's in-app notification inbox for a workspace. Repeat notifications about the same thing collapse into one unread item",
+  "properties": {
+    "tenant_id": {
+      "type": "string",
+      "description": "Workspace this record belongs to. Every server query must filter by this."
+    },
+    "user_email": {
+      "type": "string",
+      "description": "Member it's for"
+    },
+    "kind": {
+      "type": "string",
+      "enum": [
+        "mention",
+        "assignment",
+        "reply",
+        "review_feedback",
+        "due_reminder"
+      ],
+      "description": "What happened"
+    },
+    "ref_id": {
+      "type": "string",
+      "description": "What it's about (comment, thread, task, review link, or the local date for reminders); unread items with the same kind and ref collapse"
+    },
+    "source_id": {
+      "type": "string",
+      "description": "The comment whose text is quoted, so the text can be removed if the comment is deleted"
+    },
+    "title": {
+      "type": "string",
+      "description": "Short headline, e.g. Kofi mentioned you"
+    },
+    "body": {
+      "type": "string",
+      "description": "One-line summary; may quote a comment"
+    },
+    "url": {
+      "type": "string",
+      "description": "Path inside the app to open, always starting with /w/"
+    },
+    "actor_name": {
+      "type": "string",
+      "description": "Who did it, as shown"
+    },
+    "count": {
+      "type": "number",
+      "description": "How many notifications this item stands for while unread"
+    },
+    "read": {
+      "type": "boolean",
+      "description": "Whether the member has read it"
+    },
+    "read_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When it was read"
+    },
+    "last_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When the latest notification in it arrived; the inbox is sorted by this"
+    }
+  },
+  "required": [
+    "tenant_id",
+    "user_email",
+    "kind",
+    "title",
+    "url",
+    "read",
+    "last_at"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

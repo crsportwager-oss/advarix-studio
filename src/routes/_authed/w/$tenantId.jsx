@@ -4,6 +4,7 @@ import { Activity, BadgeCheck, ListChecks, Coins, Gauge, FolderKanban, Images, L
 import { useState } from "react";
 import { AccountMenu } from "@/components/studio/AccountMenu";
 import { AdvarixLogo } from "@/components/studio/Brand";
+import { NotificationBell } from "@/components/studio/Inbox";
 import { ErrorState, Loading, ROLE_LABELS } from "@/components/studio/parts";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
@@ -78,7 +79,8 @@ function WorkspaceLayout() {
             <Menu className="h-5 w-5" />
           </Button>
           <div className="truncate text-sm text-muted-foreground lg:hidden">{data?.workspace.name}</div>
-          <div className="ml-auto">
+          <div className="ml-auto flex items-center gap-2">
+            <NotificationBell tenantId={tenantId} />
             <AccountMenu />
           </div>
         </header>
