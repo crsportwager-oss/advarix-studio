@@ -41,7 +41,7 @@ flowchart LR
 5. **Settle** — the worker reports `complete`, `partial`, `fail-technical` or `fail-policy` with the provider's event ID. The ledger charges actual usage at the approved price and releases the rest. Duplicate callbacks are ignored.
 6. **Reconcile** — a scheduled job fails anything stuck past its deadline, with no charge.
 
-The ledger also wakes the Studio app every 15 minutes (`POST /api/public-routes/tick/reminders`, signed with `LEDGER_SHARED_SECRET` the same way as the app's calls to the ledger) so the app can send due-date reminder emails. Base44 apps can't run timers of their own. This is off until `APP_URL` is set on the ledger.
+The ledger also wakes the Studio app every 15 minutes (`POST /api/public-routes/tick/reminders`, signed with `LEDGER_SHARED_SECRET` the same way as the app's calls to the ledger) so the app can send due-date reminder emails, escalations and summaries, and erase workspaces whose 7-day undo period has ended (ledger first, via `POST /v1/tenants/erase`, then the app's records). Base44 apps can't run timers of their own. This is off until `APP_URL` is set on the ledger.
 
 Push notifications use standard Web Push straight to each browser's push service (Google, Mozilla, Apple, Microsoft), with no third-party service in between: the app encrypts each message for the device (RFC 8291) and signs its sender identity with the VAPID keys (RFC 8292), using only Web Crypto (`src/lib/webpush.server.js`). Devices are stored per member and workspace in `PushSubscription`; only those four push services' addresses are accepted, and a device the push service reports gone is deleted. `public/push-sw.js` shows the notification and opens the app page it links to; it does no caching.
 

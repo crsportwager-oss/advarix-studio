@@ -4,6 +4,7 @@
 // their unread inbox items since the last summary, only for the kinds they want emails about.
 import { DIGEST_MAX_ITEMS, deliveryOf, digestDue, isQuiet, normalizePolicy, renderEmail, wants } from "@/lib/notify";
 import { reason, unsubscribeLink } from "@/lib/notify.server";
+import { isLiveWorkspace } from "@/lib/workspace-deletion";
 
 const MAX_MEMBERS = 5000;
 const MAX_FAILURES_A_DAY = 3;
@@ -27,7 +28,7 @@ export async function runDigestSweep({ entities, send, appUrl, now = Date.now() 
       const date = digestDue(m, now, policy);
       if (!date) continue;
       summary.due += 1;
-      if (!workspace || workspace.status === "closed") continue;
+      if (!isLiveWorkspace(workspace)) continue;
 
       const period = deliveryOf(m, policy);
       // From the last summary, or from when the member (or, on the default, the workspace) chose one;
@@ -85,7 +86,7 @@ export async function runQuietCatchUp({ entities, send, appUrl, now = Date.now()
       const policy = workspace?.notification_policy ?? null;
       if (isQuiet(m, policy, now)) { summary.waiting += 1; continue; }
       // On a summary, or the workspace closed: the summary (or nothing) covers it.
-      if (!workspace || workspace.status === "closed" || deliveryOf(m, policy) !== "instant") { await clear(m); summary.cleared += 1; continue; }
+      if (!isLiveWorkspace(workspace) || deliveryOf(m, policy) !== "instant") { await clear(m); summary.cleared += 1; continue; }
 
       const since = m.quiet_pending_since ?? new Date(now - 864e5).toISOString();
       const unread = await entities.InboxItem.filter({ tenant_id: m.tenant_id, user_email: m.user_email, read: false }, "-last_at", 200);

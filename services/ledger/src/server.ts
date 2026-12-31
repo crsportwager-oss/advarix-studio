@@ -77,6 +77,7 @@ route('POST', '/v1/jobs/:id/restore', async (gw, p, b) => gw.restore(p.id!, b));
 route('POST', '/v1/jobs/:id/overrun', async (gw, p, b) => gw.approveOverrun(p.id!, b));
 route('POST', '/v1/payments/credit', async (gw, _p, b) => gw.creditFromPayment(b));
 route('POST', '/v1/tenants', async (gw, _p, b) => gw.upsertTenant(b));
+route('POST', '/v1/tenants/erase', async (gw, _p, b) => gw.eraseTenant(b));
 route('POST', '/v1/memberships', async (gw, _p, b) => { await gw.upsertMembership(b); return { ok: true }; });
 route('POST', '/v1/ledger/entries', async (gw, _p, b) => gw.listEntries(b));
 route('POST', '/v1/prices', async (gw, _p, b) => gw.listPrices(b));

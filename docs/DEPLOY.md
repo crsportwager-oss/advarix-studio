@@ -51,7 +51,7 @@ The container applies database migrations, then starts. A missing or short `LEDG
 missing `DATABASE_URL` stops it from starting, on purpose.
 
 Check: open `https://<ledger address>/health`. You should see
-`{"data":{"ok":true,"database":"ok","schema":"002_breaker_trips.sql",...}}`.
+`{"data":{"ok":true,"database":"ok","schema":"003_erasure.sql",...}}`.
 `"database":"unreachable"` with status 503 means `DATABASE_URL` is wrong or the database isn't reachable.
 
 ## 4. Connect the app

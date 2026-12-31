@@ -1491,6 +1491,17 @@
      "mode": "autopilot"
     },
     "created_date": "2026-12-01T20:52:54.411Z"
+   },
+   {
+    "id": "ws_old",
+    "name": "Spring pop-up",
+    "type": "team",
+    "status": "deleting",
+    "onboarding": null,
+    "created_date": "2026-06-01T00:00:00Z",
+    "deletion_due_at": "2027-01-05T09:00:00.000Z",
+    "role": "owner",
+    "membership_id": "m_old"
    }
   ],
   "invitations": []
@@ -2237,6 +2248,12 @@
   },
   "recentProjects": []
  },
+ "getWorkspaceDeletion": {
+  "status": "active",
+  "name": "Golden Touch Cosmetics",
+  "credits": 2240,
+  "blocker": null
+ },
  "listAssets": {
   "assets": [
    {
@@ -2855,6 +2872,14 @@
     "nobody": 0
    }
   }
+ },
+ "requestWorkspaceDeletion": {
+  "dueAt": "2027-01-07T20:00:00.000Z",
+  "emailed": 1,
+  "owners": 1
+ },
+ "restoreWorkspace": {
+  "ok": true
  },
  "saveEscalationDigest": {
   "mode": "daily"

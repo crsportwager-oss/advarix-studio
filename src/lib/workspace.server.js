@@ -37,14 +37,16 @@ export async function findMembership(entities, tenantId, email) {
  * Throws AccessError unless the signed-in caller is an active member of the workspace with one of `roles`.
  * Returns { entities, membership, workspace } for use by the handler.
  */
-export async function requireWorkspaceRole(context, tenantId, roles = CAN.view) {
+export async function requireWorkspaceRole(context, tenantId, roles = CAN.view, { allowDeleting = false } = {}) {
   if (!tenantId) throw new AccessError("Workspace not found.", 404);
   const entities = serviceEntities(context);
   const membership = await findMembership(entities, tenantId, context.user.email);
   if (!membership) throw new AccessError("You don't have access to this workspace.", 404);
   if (!roles.includes(membership.role)) throw new AccessError(`Your role (${membership.role}) can't do this.`);
   const workspace = await entities.Workspace.get(tenantId);
-  if (!workspace || workspace.status === "closed") throw new AccessError("Workspace not found.", 404);
+  if (!workspace || workspace.status === "closed" || workspace.status === "erased") throw new AccessError("Workspace not found.", 404);
+  // Scheduled for deletion: locked for everyone; only the restore and status functions pass allowDeleting.
+  if (workspace.status === "deleting" && !allowDeleting) throw new AccessError("This workspace is scheduled for deletion. An owner can restore it from your workspace list.", 423);
   return { entities, membership, workspace };
 }
 

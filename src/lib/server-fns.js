@@ -10,6 +10,7 @@ import { z } from "zod";
 import { logActivity } from "@/lib/activity.server";
 import { requireUser } from "@/lib/auth-middleware";
 import { isLedgerOffline, ledger } from "@/lib/ledger.server";
+import { isLiveWorkspace } from "@/lib/workspace-deletion";
 import {
   AccessError,
   CAN,
@@ -41,7 +42,7 @@ async function syncLedger(work) {
 }
 
 const pick = (record, fields) => Object.fromEntries(fields.map((f) => [f, record[f] ?? null]));
-const WORKSPACE_FIELDS = ["id", "name", "type", "status", "onboarding", "created_date"];
+const WORKSPACE_FIELDS = ["id", "name", "type", "status", "onboarding", "created_date", "deletion_due_at"];
 const PROJECT_FIELDS = ["id", "tenant_id", "name", "brand_id", "mode", "tier", "status", "max_approved_spend", "currency", "created_date", "updated_date"];
 const BRAND_FIELDS = ["id", "tenant_id", "name", "colours", "fonts", "voice_rules", "banned_terms", "required_disclaimers", "created_date"];
 const MEMBER_FIELDS = ["id", "user_email", "role", "status", "invited_by", "invite_expires_at", "created_date"];
@@ -60,7 +61,8 @@ export const getMyWorkspaces = createServerFn({ method: "GET" })
     ]);
     const load = async (m) => {
       const ws = await entities.Workspace.get(m.tenant_id).catch(() => null);
-      return ws && ws.status !== "closed" ? { ...pick(ws, WORKSPACE_FIELDS), role: m.role, membership_id: m.id } : null;
+      // Scheduled for deletion: still listed, so owners can restore it and others see why it's locked.
+      return ws && (isLiveWorkspace(ws) || ws.status === "deleting") ? { ...pick(ws, WORKSPACE_FIELDS), role: m.role, membership_id: m.id } : null;
     };
     const now = Date.now();
     const pending = invited.filter((m) => !m.invite_expires_at || Date.parse(m.invite_expires_at) > now);
@@ -102,7 +104,7 @@ export const answerInvitation = createServerFn({ method: "POST" })
     }
     if (m.invite_expires_at && Date.parse(m.invite_expires_at) < Date.now()) throw new AccessError("This invitation has expired.");
     const ws = await entities.Workspace.get(m.tenant_id).catch(() => null);
-    if (data.accept && (!ws || ws.status === "closed")) throw new AccessError("This invitation isn't available.", 404);
+    if (data.accept && !isLiveWorkspace(ws)) throw new AccessError("This invitation isn't available.", 404);
     await entities.Membership.update(m.id, { status: data.accept ? "active" : "revoked" });
     if (data.accept) {
       await syncLedger(async () => {

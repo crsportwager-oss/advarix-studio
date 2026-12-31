@@ -2,7 +2,7 @@
 // switches on. Pure: turns facts gathered on the server (never secret values) into a checklist.
 
 /** The newest ledger migration this version of the app expects. */
-export const LEDGER_SCHEMA = "002_breaker_trips.sql";
+export const LEDGER_SCHEMA = "003_erasure.sql";
 
 const item = (id, label, status, detail, fix, unlocks) => ({ id, label, status, detail, fix: status === "ok" || status === "waiting" ? null : fix, unlocks });
 

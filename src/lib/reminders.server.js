@@ -6,6 +6,7 @@ import { REMINDER_HOUR, addDays, isQuiet, localClock, reminderKey, reminderStage
 import { pruneInbox } from "@/lib/inbox.server";
 import { readVapid, sendNotifications } from "@/lib/notify.server";
 import { normalizeEmail } from "@/lib/workspace.server";
+import { isLiveWorkspace } from "@/lib/workspace-deletion";
 
 const MAX_TASKS = 5000;
 
@@ -31,7 +32,7 @@ export async function runReminderSweep({ entities, send, appUrl, now = Date.now(
 
   for (const [tenantId, list] of byTenant) {
     const workspace = await entities.Workspace.get(tenantId).catch(() => null);
-    if (!workspace || workspace.status === "closed") continue;
+    if (!isLiveWorkspace(workspace)) continue;
     const members = await entities.Membership.filter({ tenant_id: tenantId, status: "active" }, "-created_date", 500);
     const projectIds = [...new Set(list.map((t) => t.project_id))];
     const projects = new Map((await Promise.all(projectIds.map((p) => entities.Project.get(p).catch(() => null))))
