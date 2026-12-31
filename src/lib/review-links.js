@@ -89,3 +89,15 @@ export function reviewSummary(link, comments) {
     open: comments.filter((c) => !c.resolved_at && c.decision !== "approved" && c.author_type === "reviewer").length,
   };
 }
+
+/**
+ * Who hears about a reviewer's feedback: the person who shared the link while they're still an active
+ * member, otherwise the workspace's owners and admins, so feedback never goes unseen.
+ */
+export function feedbackRecipients(activeMembers, creatorEmail) {
+  const norm = (e) => String(e ?? "").trim().toLowerCase();
+  const creator = norm(creatorEmail);
+  const active = (activeMembers ?? []).filter((m) => m?.status === "active");
+  if (creator && active.some((m) => norm(m.user_email) === creator)) return [creator];
+  return [...new Set(active.filter((m) => m.role === "owner" || m.role === "admin").map((m) => norm(m.user_email)))].filter(Boolean);
+}

@@ -4,7 +4,7 @@
 import { logActivity } from "@/lib/activity.server";
 import { sendNotifications } from "@/lib/notify.server";
 import { checkSession, hashToken, makeSession, verifyPassword } from "@/lib/review-crypto";
-import { DECISION_LABEL, REVIEW, afterFailedPassword, checkComment, isLocked, isWellFormedToken, latestDecisions, linkStatus } from "@/lib/review-links";
+import { DECISION_LABEL, REVIEW, feedbackRecipients, afterFailedPassword, checkComment, isLocked, isWellFormedToken, latestDecisions, linkStatus } from "@/lib/review-links";
 import { isEvidence } from "@/lib/uploads.server";
 import { isLiveWorkspace } from "@/lib/workspace-deletion";
 
@@ -115,10 +115,12 @@ export async function handleReview({ method, token, search, form, cookieHeader, 
       });
       const action = { approved: "review.approve", changes_requested: "review.changes" }[input.decision] ?? "review.comment";
       await logActivity({ entities, tenantId: link.tenant_id, action, actor: { type: "reviewer", name: input.name }, target: { type: "review_link", id: link.id, name: link.title }, detail: { asset_id: assetId } });
-      if (deps.sendEmail && link.created_by_email) {
-        const project = await entities.Project.get(link.project_id).catch(() => null);
-        await sendNotifications({
-          entities, send: deps.sendEmail, appUrl: deps.appUrl, tenantId: link.tenant_id, kind: "review_feedback", recipients: [link.created_by_email], ref: link.id,
+      if (deps.sendEmail) {
+        const active = await entities.Membership.filter({ tenant_id: link.tenant_id, status: "active" }, "-created_date", 500);
+        const recipients = feedbackRecipients(active, link.created_by_email);
+        const project = recipients.length ? await entities.Project.get(link.project_id).catch(() => null) : null;
+        if (recipients.length) await sendNotifications({
+          entities, send: deps.sendEmail, appUrl: deps.appUrl, tenantId: link.tenant_id, kind: "review_feedback", recipients, ref: link.id,
           data: { actorName: input.name, projectId: link.project_id, projectName: project?.name, linkTitle: link.title, decision: input.decision, body: input.body },
         });
       }
