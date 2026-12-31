@@ -1,4 +1,4 @@
-// Wake-up call from the ledger, every 15 minutes, to send due-date reminders, escalations, daily or weekly summary emails and quiet-hours catch-up emails. Public (under
+// Wake-up call from the ledger, every 15 minutes, to send due-date reminders, escalations, daily or weekly summary emails, quiet-hours catch-up emails and escalation summaries. Public (under
 // /api/public-routes/) because no user is signed in; verifyCaller accepts only calls signed with
 // LEDGER_SHARED_SECRET. The reply holds counts only, never names or addresses.
 import { createFileRoute } from "@tanstack/react-router";
@@ -6,6 +6,7 @@ import { secrets } from "base44:runtime";
 import { verifyCaller } from "@/lib/auth-middleware";
 import { emailSender, readAppUrl } from "@/lib/notify.server";
 import { runDigestSweep, runQuietCatchUp } from "@/lib/digest.server";
+import { runEscalationDigests } from "@/lib/escalation-digest.server";
 import { runEscalationSweep } from "@/lib/escalation.server";
 import { runReminderSweep } from "@/lib/reminders.server";
 import { verifyTick } from "@/lib/tick-auth.server";
@@ -30,7 +31,11 @@ async function run({ context }) {
       console.error("quiet-hours sweep failed", String(error?.message ?? "").slice(0, 200));
       return { failed: 1 };
     });
-    return Response.json({ ok: true, ...reminders, escalations, digests, quiet });
+    const escalationDigests = await runEscalationDigests(deps).catch((error) => {
+      console.error("escalation summary sweep failed", String(error?.message ?? "").slice(0, 200));
+      return { failed: 1 };
+    });
+    return Response.json({ ok: true, ...reminders, escalations, digests, quiet, escalationDigests });
   } catch (error) {
     console.error("reminder sweep failed", String(error?.message ?? "").slice(0, 200));
     return Response.json({ ok: false }, { status: 500 });

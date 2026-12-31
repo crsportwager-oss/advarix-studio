@@ -23,7 +23,8 @@
         "invitation",
         "due_reminder",
         "digest",
-        "escalation"
+        "escalation",
+        "escalation_digest"
       ],
       "description": "Which email"
     },

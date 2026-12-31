@@ -341,6 +341,23 @@ export function renderEmail(kind, d, { appUrl = null, unsubscribeUrl = null, tem
       link = at(`/w/${encodeURIComponent(d.tenantId)}/inbox`);
       break;
     }
+    case "escalation_digest": {
+      const t = d.totals ?? {};
+      const weekly = d.period === "weekly";
+      const span = weekly ? "the last week" : "the last day";
+      subject = `${weekly ? "Weekly" : "Daily"} escalation summary for ${ws}: ${t.escalations ?? 0} new, ${t.stillOpen ?? 0} still open`;
+      lead = (t.escalations
+        ? `In ${span}, escalation rules in ${ws} flagged ${t.tasks} ${t.tasks === 1 ? "task" : "tasks"} (${t.escalations} ${t.escalations === 1 ? "escalation" : "escalations"}). ${t.resolved} ${t.resolved === 1 ? "has" : "have"} been done or assigned since${t.nobody ? `, and ${t.nobody} reached nobody` : ""}.`
+        : `No new escalations in ${ws} in ${span}.`) + (t.stillOpen ? ` ${t.stillOpen} escalated ${t.stillOpen === 1 ? "task is" : "tasks are"} still open:` : "");
+      quote = (d.rules ?? []).map((r) => `${oneLine(r.name, 60)}: ${r.fired} ${r.fired === 1 ? "escalation" : "escalations"}, ${r.resolved} done or assigned since`).join("\n") || null;
+      if (t.failed) quote = `${quote ? `${quote}\n` : ""}${t.failed} ${t.failed === 1 ? "delivery" : "deliveries"} failed.`;
+      list = (d.stillOpen ?? []).map((i) => ({ title: oneLine(i.title, 80), body: oneLine(i.detail, 160) }));
+      if (d.more) list.push({ title: `…and ${d.more} more`, body: "" });
+      if (!list.length) list = null;
+      action = "Open the escalation history";
+      link = at(`/w/${encodeURIComponent(d.tenantId)}/escalation-history`);
+      break;
+    }
     case "invitation":
       subject = `${actor} invited you to ${ws} on Advarix Studio`;
       lead = `${actor} invited you to join ${ws} on Advarix Studio as ${d.roleLabel ? `${oneLine(d.roleLabel, 30)}` : "a member"}. Sign in with this email address to accept or decline. The invitation expires ${d.expires ?? "in 14 days"}.`;
@@ -367,6 +384,8 @@ export function renderEmail(kind, d, { appUrl = null, unsubscribeUrl = null, tem
   subject = oneLine(subject, LIMITS.subject);
   const why = TRANSACTIONAL.has(kind)
     ? "You're getting this because someone invited this address. If you weren't expecting it, you can ignore this email."
+    : kind === "escalation_digest"
+      ? `You're getting this because you chose a ${d.period === "weekly" ? "weekly" : "daily"} escalation summary for ${ws}, as an owner or admin.`
     : kind === "digest" && d.period === "quiet"
       ? `You're getting this because you have quiet hours in ${ws}: emails that arrive then are saved for this one.`
       : kind === "digest"

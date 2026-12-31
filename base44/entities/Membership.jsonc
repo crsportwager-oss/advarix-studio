@@ -72,6 +72,19 @@
       "format": "date-time",
       "description": "When the first saved email arrived; the catch-up lists unread items from then"
     },
+    "escalation_digest": {
+      "type": "string",
+      "enum": ["off", "daily", "weekly"],
+      "description": "Owners and admins: whether they get an escalation summary email, and how often. Missing means off"
+    },
+    "escalation_digest_last_date": {
+      "type": "string",
+      "description": "Local date (YYYY-MM-DD) the last escalation summary was handled, so it goes at most once that day"
+    },
+    "escalation_digest_last_at": {
+      "type": "string",
+      "description": "When the last escalation summary was sent; the next one covers from here"
+    },
     "email_unsubscribe_token": {
       "type": "string",
       "description": "Random value in the member's unsubscribe links. It can only turn this member's emails off"
