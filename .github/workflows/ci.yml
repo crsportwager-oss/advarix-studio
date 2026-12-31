@@ -35,6 +35,24 @@ jobs:
       - run: npm run typecheck
       - run: npm test
 
+  ledger-container:
+    name: Ledger container (build and start)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+          POSTGRES_DB: advarix_container
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t advarix-ledger:ci services/ledger
+      - run: services/ledger/scripts/container-check.sh advarix-ledger:ci postgres://postgres@127.0.0.1:5432/advarix_container
+
   entities:
     name: Base44 entity schemas
     runs-on: ubuntu-latest

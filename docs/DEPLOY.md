@@ -1,0 +1,104 @@
+# Deploying Advarix Studio
+
+Two parts: the **Studio app** runs on Base44; the **credit ledger** (`services/ledger`) runs as a container with
+its own PostgreSQL database. Do them in this order. Every step ends with something you can check.
+
+Secrets never go in the repository or in chat: set them in Base44 (`base44 secrets set NAME`, which asks for
+the value) and in your container host's secret settings.
+
+## 1. Make the shared secret
+
+On your own computer:
+
+```bash
+openssl rand -base64 48
+```
+
+Keep the output somewhere safe (a password manager). It's `LEDGER_SHARED_SECRET`, and the app and the ledger
+must have exactly the same value. Anyone who has it can move credits, so don't email or paste it anywhere else.
+
+## 2. Create the database
+
+A managed **PostgreSQL 16** in the same region as the ledger host, with **daily backups switched on** and
+point-in-time recovery if offered. The host gives you a connection string: that's `DATABASE_URL`. Prefer one
+that requires TLS (`?sslmode=require`).
+
+Check: you can see the empty database in the provider's dashboard and backups are listed as on.
+
+## 3. Deploy the ledger container
+
+Point your container host at this repository, folder `services/ledger` (it has a `Dockerfile`), or build and
+push the image yourself:
+
+```bash
+docker build -t advarix-ledger services/ledger
+```
+
+Settings on the host:
+
+| Setting | Value |
+|---|---|
+| Port | `8080` (or set `PORT`) |
+| Health check | `GET /health` |
+| Instances | **1** to start. Several are fine later, but deploy migrations with one running |
+| `DATABASE_URL` | from step 2 (secret) |
+| `LEDGER_SHARED_SECRET` | from step 1 (secret) |
+| `APP_URL` | the Studio app's https address (lets the ledger wake the app every 15 minutes for reminders, escalations and safety alerts) |
+| `DB_POOL_MAX` | optional, database connections per instance, default 20 |
+| `BREAKER_*` | optional, see Blocker 22 |
+
+The container applies database migrations, then starts. A missing or short `LEDGER_SHARED_SECRET` or a
+missing `DATABASE_URL` stops it from starting, on purpose.
+
+Check: open `https://<ledger address>/health`. You should see
+`{"data":{"ok":true,"database":"ok","schema":"002_breaker_trips.sql",...}}`.
+`"database":"unreachable"` with status 503 means `DATABASE_URL` is wrong or the database isn't reachable.
+
+## 4. Connect the app
+
+```bash
+base44 secrets set LEDGER_URL
+base44 secrets set LEDGER_SHARED_SECRET
+base44 secrets set APP_URL
+base44 secrets set ADMIN_ALERT_EMAILS
+```
+
+`LEDGER_URL` is the ledger's public https address. `ADMIN_ALERT_EMAILS` is one or more registered users'
+addresses, comma separated. Push notifications: run `npm run vapid-keys` on your computer and set
+`VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY` the same way.
+
+Check: sign in as a platform admin and open **Setup status** in the account menu. Every row should say Done
+except model prices and payments, which come next. Each row that isn't done says how to fix it.
+
+## 5. Set prices
+
+Only once the image service's cost per image is confirmed (Blockers 14 and 15). Run the price tool inside the
+ledger container (most hosts have a "run command" or console option):
+
+```bash
+node dist/setPrice.js --model base44.generate-image --unit image --credits 5 --direct-cost-usd 0.004 --lowest-credit-price-usd 0.01
+```
+
+The numbers above are placeholders. It refuses a price below the margin floor and tells you the minimum.
+
+Check: Setup status shows **Model prices: Done**.
+
+## 6. Payments
+
+Connect Stripe or Base44 Payments in the Base44 dashboard, in test mode first, then create credit packs and
+plans from the account menu (Blockers 16–18).
+
+Check: Setup status shows **Payments: Done**, then buy a pack in test mode and see the credits arrive.
+
+## Updating
+
+Redeploy the container. New migrations apply on start; they only ever add to the database, so the previous
+version keeps working while the new one starts. To go back, redeploy the previous image; don't undo
+migrations by hand.
+
+## If something goes wrong
+
+- **The app says billing isn't connected:** check Setup status.
+- **AI models or workspaces paused by themselves:** see **Safety** in the account menu (circuit breakers).
+- **Restore from backup:** restore into a new database from the provider's backups, point `DATABASE_URL` at
+  it and redeploy. Credits are an append-only ledger, so check the latest entries in **Credits** afterwards.
