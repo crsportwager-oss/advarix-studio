@@ -3,6 +3,7 @@ import { Link, createFileRoute } from "@tanstack/react-router";
 import { ArrowLeft, History, LineChart, Loader2, Plus, Siren, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
+import { EscalationDigestSettings } from "@/components/studio/EscalationDigest";
 import { EmptyState, ErrorState, Loading, PageHeader, friendlyError } from "@/components/studio/parts";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -47,6 +48,7 @@ function EscalationsPage() {
         </div>
       </div>
       <PageHeader title="Escalation rules" description="When a task waits too long, tell the people who can unblock it. Checked every 15 minutes; each rule tells people about a task once per due date, in one notification that lists everything flagged for them." />
+      <EscalationDigestSettings tenantId={tenantId} />
       {isPending ? <Loading /> : error ? <ErrorState error={error} onRetry={refetch} /> : <Editor tenantId={tenantId} saved={data.rules} people={data.people} />}
     </div>
   );

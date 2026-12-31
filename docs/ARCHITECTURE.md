@@ -73,6 +73,8 @@ Escalation analytics (`src/lib/escalation-analytics.js`, `getEscalationAnalytics
 
 Escalation exports (`src/lib/escalation-export.js`, `exportEscalations` in `src/lib/escalation-history-fns.js`) are built on the server: four kinds of file (every escalation, daily summary, summary by rule, current rules) as CSV through `toCsv` (formulas defused, with a byte-order mark) or JSON. A custom range must end by today and start within the year that history is kept. Each export is recorded in the activity log.
 
+Escalation summary emails (`src/lib/escalation-digest.js`, `escalation-digest.server.js`) go to owners and admins who choose one on their membership (`escalation_digest`: off, daily or weekly). The 15-minute run calls `runEscalationDigests` after the other summaries: it reads each workspace's last 30 days of `EscalationEvent` records once, covers new escalations since the member's last summary (at most one period back) plus escalated tasks still open, and skips the email when there's nothing to report. Its unsubscribe link (`kind=escalation_digest`) turns only this email off; "stop all" turns it off too. Sends are recorded as `EmailNotification` kind `escalation_digest` and count toward the daily limit.
+
 A video job follows the same flow, with the worker polling the provider and assembly running on a render worker.
 
 ## Security boundaries

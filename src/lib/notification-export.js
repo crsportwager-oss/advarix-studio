@@ -5,7 +5,7 @@ import { EMAIL_KINDS } from "@/lib/notify";
 export const EXPORT_RANGES = { 30: "Last 30 days", 90: "Last 90 days", 365: "Last 12 months" };
 export const EXPORT_MAX_ROWS = 5000;
 
-const KIND_LABEL = { ...Object.fromEntries(Object.entries(EMAIL_KINDS).map(([k, v]) => [k, v.label])), invitation: "Invitation", digest: "Summary email", test: "Test" };
+const KIND_LABEL = { ...Object.fromEntries(Object.entries(EMAIL_KINDS).map(([k, v]) => [k, v.label])), invitation: "Invitation", digest: "Summary email", escalation_digest: "Escalation summary", test: "Test" };
 export const kindLabel = (kind) => KIND_LABEL[kind] ?? "Other";
 const CHANNEL = { email: "Email", push: "Push" };
 const utc = (iso) => (iso ? new Date(iso).toISOString().replace("T", " ").slice(0, 16) : "");
