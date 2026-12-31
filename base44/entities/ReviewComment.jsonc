@@ -1,0 +1,93 @@
+// Access: platform admins only. Workspace members reach this data through server functions
+// that check their membership and role first (see docs/BASE44_LAYOUT.md, "Access rules").
+{
+  "name": "ReviewComment",
+  "type": "object",
+  "description": "A comment, approval or change request on a review link, from an outside reviewer or a member",
+  "properties": {
+    "tenant_id": {
+      "type": "string",
+      "description": "Workspace this record belongs to. Every server query must filter by this."
+    },
+    "review_link_id": {
+      "type": "string",
+      "description": "Review link"
+    },
+    "project_id": {
+      "type": "string",
+      "description": "Project"
+    },
+    "asset_id": {
+      "type": "string",
+      "description": "Asset the comment is about"
+    },
+    "author_type": {
+      "type": "string",
+      "description": "Who wrote it",
+      "enum": [
+        "reviewer",
+        "member"
+      ]
+    },
+    "author_name": {
+      "type": "string",
+      "description": "Name shown with the comment"
+    },
+    "member_email": {
+      "type": "string",
+      "description": "Member who wrote it, for member replies"
+    },
+    "body": {
+      "type": "string",
+      "description": "Comment text, shown as plain text"
+    },
+    "decision": {
+      "type": "string",
+      "description": "What the comment says",
+      "enum": [
+        "comment",
+        "approved",
+        "changes_requested"
+      ]
+    },
+    "resolved_at": {
+      "type": "string",
+      "description": "When the team marked it resolved",
+      "format": "date-time"
+    },
+    "resolved_by": {
+      "type": "string",
+      "description": "Member who resolved it"
+    }
+  },
+  "required": [
+    "tenant_id",
+    "review_link_id",
+    "asset_id",
+    "author_type",
+    "author_name",
+    "decision"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}
