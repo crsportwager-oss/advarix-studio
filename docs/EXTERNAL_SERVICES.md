@@ -18,4 +18,4 @@ DATABASE_URL=postgres://... npm run migrate
 DATABASE_URL=postgres://... LEDGER_SHARED_SECRET=... npm start
 ```
 
-Health check: `GET /health` (unsigned). Every other route requires the HMAC headers described in `ARCHITECTURE.md`.
+Container: `services/ledger/Dockerfile` (Node 22, non-root, runs migrations then the server, has a health check). Health check: `GET /health` (unsigned) returns `{ ok, database, schema, version }`, with 503 when the database doesn't answer. Every other route requires the HMAC headers described in `ARCHITECTURE.md`.

@@ -6,29 +6,21 @@
  * Signature: hex HMAC-SHA256 of `${timestamp}.${method}.${path}.${body}`
  * Headers:   x-advarix-timestamp (unix seconds), x-advarix-signature, x-correlation-id (optional)
  */
-import { createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { fileURLToPath } from 'node:url';
 import { createPool, type Db } from './db.js';
 import { AdvarixError, toAdvarixError } from './errors.js';
 import { adminSetBreaker, claimBreakerAlerts, listBreakers } from './breakerWatch.js';
 import { CostGateway } from './gateway.js';
+import { sign, verifySignature } from './signature.js';
+import { startAppTicker } from './appTicker.js';
 
-const MAX_SKEW_SECONDS = 300;
+// Kept here for callers that import them from the server.
+export { sign, verifySignature };
+
 const MAX_BODY_BYTES = 64 * 1024;
 
-export function sign(secret: string, timestamp: string, method: string, path: string, body: string): string {
-  return createHmac('sha256', secret).update(`${timestamp}.${method}.${path}.${body}`).digest('hex');
-}
-
-export function verifySignature(secret: string, req: { method: string; path: string; body: string; timestamp?: string; signature?: string }, nowSeconds = Math.floor(Date.now() / 1000)): boolean {
-  if (!req.timestamp || !req.signature) return false;
-  const ts = Number(req.timestamp);
-  if (!Number.isFinite(ts) || Math.abs(nowSeconds - ts) > MAX_SKEW_SECONDS) return false;
-  const expected = Buffer.from(sign(secret, req.timestamp, req.method, req.path, req.body), 'hex');
-  const given = Buffer.from(req.signature, 'hex');
-  return expected.length === given.length && timingSafeEqual(expected, given);
-}
 
 async function readBody(req: IncomingMessage): Promise<string> {
   const chunks: Buffer[] = [];
@@ -55,7 +47,22 @@ function route(method: string, path: string, handler: Handler): void {
   routes.push({ method, pattern, keys, handler });
 }
 
-route('GET', '/health', async () => ({ ok: true }));
+/**
+ * Unsigned health check for the host and the app's setup page: says whether the database answers and
+ * which migration it's on. Nothing secret. 503 when the database doesn't answer, so hosts restart or alert.
+ */
+export async function health(db: Db): Promise<{ status: number; body: { ok: boolean; database: 'ok' | 'unreachable'; schema: string | null; version: string } }> {
+  try {
+    const r = await Promise.race([
+      db.query<{ version: string }>('SELECT version FROM schema_migrations ORDER BY version DESC LIMIT 1'),
+      new Promise<never>((_r, reject) => setTimeout(() => reject(new Error('timeout')), 3000).unref()),
+    ]);
+    return { status: 200, body: { ok: true, database: 'ok', schema: r.rows[0]?.version ?? null, version: VERSION } };
+  } catch {
+    return { status: 503, body: { ok: false, database: 'unreachable', schema: null, version: VERSION } };
+  }
+}
+const VERSION = '0.1.0';
 route('POST', '/v1/balance', async (gw, _p, b) => gw.getBalance(b.tenantId, b.actorId));
 route('POST', '/v1/jobs/estimate', async (gw, _p, b) => gw.estimate(b));
 route('POST', '/v1/jobs/:id/reserve', async (gw, p, b) => gw.reserve(p.id!, b.actorId));
@@ -93,6 +100,11 @@ export function createApp(db: Db, secret: string) {
       const url = new URL(req.url ?? '/', 'http://localhost');
       const method = req.method ?? 'GET';
       const body = await readBody(req);
+      if (url.pathname === '/health' && method === 'GET') {
+        const h = await health(db);
+        send(res, h.status, { data: h.body }, correlationId);
+        return;
+      }
       if (url.pathname !== '/health') {
         const ok = verifySignature(secret, {
           method, path: url.pathname, body,
@@ -141,6 +153,6 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
       .catch((err) => console.error(JSON.stringify({ level: 'error', message: `breaker watch failed: ${String(err)}` })));
   }, 60_000).unref();
   // Wake the Studio app every 15 minutes for due-date reminder emails (needs APP_URL).
-  const { startAppTicker } = await import('./appTicker.js');
+  // (A static import: appTicker used to import server.js, and a dynamic import from here never resolved.)
   startAppTicker(process.env);
 }
