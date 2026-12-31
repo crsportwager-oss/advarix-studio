@@ -8,7 +8,7 @@ import { requireUser } from "@/lib/auth-middleware";
 import {
   COLLAB, COMMENT_ROLES, TASK_ROLES, checkCommentBody, checkTask, commentRights, extractMentions, sortTasks, taskRights, toThreads,
 } from "@/lib/collab";
-import { DELIVERY, EMAIL_KINDS, REMINDER_HOUR, SNOOZE, cleanQuiet, deliveryOf, emailPrefs, isQuiet, normalizePolicy, oneLine, pushPrefs, quietOf, snoozeUntil, threadSnoozedUntil, usesDefaults, validTimeZone, withSnooze } from "@/lib/notify";
+import { DELIVERY, EMAIL_KINDS, REMINDER_HOUR, SNOOZE, VIBRATION, alertFor, deviceAlerts, cleanQuiet, deliveryOf, emailPrefs, isQuiet, normalizePolicy, oneLine, pushPrefs, quietOf, snoozeUntil, threadSnoozedUntil, usesDefaults, validTimeZone, withSnooze } from "@/lib/notify";
 import { updateCommentText } from "@/lib/inbox.server";
 import { readVapid } from "@/lib/notify.server";
 import { checkSubscription, sendWebPush } from "@/lib/webpush.server";
@@ -362,7 +362,7 @@ export const getEmailSettings = createServerFn({ method: "GET" })
       allowed: { email: normalizePolicy(policy).email, push: normalizePolicy(policy).push }, usesDefaults: usesDefaults(membership),
       quiet: quietOf(membership, policy), quietNow: isQuiet(membership, policy), timeZone: membership.reminder_timezone ?? null, reminderHour: REMINDER_HOUR,
       // The VAPID public key isn't secret: browsers need it to subscribe.
-      push: { ready: Boolean(vapid), publicKey: vapid?.publicKey ?? null, devices: devices.map((d) => ({ id: d.id, label: d.label || "A browser", endpoint: d.endpoint, created_date: d.created_date, last_sent_at: d.last_sent_at ?? null })) },
+      push: { ready: Boolean(vapid), publicKey: vapid?.publicKey ?? null, devices: devices.map((d) => ({ id: d.id, label: d.label || "A browser", endpoint: d.endpoint, created_date: d.created_date, last_sent_at: d.last_sent_at ?? null, alerts: deviceAlerts(d) })) },
     };
   });
 
@@ -429,6 +429,19 @@ export const removePushDevice = createServerFn({ method: "POST" })
     return { removed: gone.length };
   });
 
+/** Sound and vibration for one of the caller's own push devices. */
+export const setPushDeviceAlerts = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .validator(z.object({ tenantId: id, deviceId: id, soundKinds: z.array(z.enum(Object.keys(EMAIL_KINDS))).max(10), vibration: z.enum(Object.keys(VIBRATION)) }))
+  .handler(async ({ data, context }) => {
+    const { entities, workspace } = await requireWorkspaceRole(context, data.tenantId);
+    const device = await getOwned(entities, "PushSubscription", data.deviceId, workspace.id);
+    if (normalizeEmail(device.user_email) !== normalizeEmail(context.user.email)) throw new AccessError("Not found.", 404);
+    const changes = { sound_kinds: [...new Set(data.soundKinds)], vibration: data.vibration };
+    await entities.PushSubscription.update(device.id, changes);
+    return { alerts: deviceAlerts(changes) };
+  });
+
 /** Send a test notification to the caller's own devices, so they can see push works. */
 export const sendTestPush = createServerFn({ method: "POST" })
   .middleware([requireUser])
@@ -442,8 +455,9 @@ export const sendTestPush = createServerFn({ method: "POST" })
     const devices = await entities.PushSubscription.filter({ tenant_id: workspace.id, user_email: email }, "-created_date", 10);
     if (!devices.length) throw new AccessError("Turn on push on a device first.", 409);
     const payload = { title: "Push notifications are on", body: `You'll get notifications from ${oneLine(workspace.name, 60)} here.`, url: `/w/${workspace.id}/work`, tag: "test" };
+    // A test always makes a sound, with each device's vibration, so people can check what they chose.
     const results = await Promise.all(devices.map(async (d) => {
-      const r = await sendWebPush({ subscription: { endpoint: d.endpoint, keys: { p256dh: d.p256dh, auth: d.auth } }, payload, vapid });
+      const r = await sendWebPush({ subscription: { endpoint: d.endpoint, keys: { p256dh: d.p256dh, auth: d.auth } }, payload: { ...payload, ...alertFor(d, "test") }, vapid });
       if (r.gone) await entities.PushSubscription.delete(d.id).catch(() => null);
       return r;
     }));

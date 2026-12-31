@@ -1,6 +1,7 @@
 // In-app notification inbox: each member sees only their own items in a workspace they belong to.
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { isQuiet } from "@/lib/notify";
 import { requireUser } from "@/lib/auth-middleware";
 import { INBOX, safeInboxPath } from "@/lib/inbox";
 import { AccessError, normalizeEmail, requireWorkspaceRole } from "@/lib/workspace.server";
@@ -22,13 +23,14 @@ export const getInboxSummary = createServerFn({ method: "GET" })
   .middleware([requireUser])
   .validator(z.object({ tenantId: id }))
   .handler(async ({ data, context }) => {
-    const { entities, workspace } = await requireWorkspaceRole(context, data.tenantId);
+    const { entities, workspace, membership } = await requireWorkspaceRole(context, data.tenantId);
     const email = normalizeEmail(context.user.email);
     const [unread, latest] = await Promise.all([
       unreadCount(entities, workspace.id, email),
       entities.InboxItem.filter({ tenant_id: workspace.id, user_email: email }, "-last_at", INBOX.BELL_ITEMS),
     ]);
-    return { unread, items: latest.map((i) => view(i, workspace.id)) };
+    // quiet: in-app sounds stay off during the member's quiet hours.
+    return { unread, items: latest.map((i) => view(i, workspace.id)), quiet: isQuiet(membership, workspace.notification_policy) };
   });
 
 /** The full inbox, newest first, a page at a time. */

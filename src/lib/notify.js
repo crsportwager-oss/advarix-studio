@@ -420,3 +420,27 @@ export function withSnooze(snoozes, threadId, until, now = Date.now()) {
   if (until) live.push([threadId, until]);
   return Object.fromEntries(live.slice(-MAX_SNOOZES));
 }
+
+// ---------- Sound and vibration (per push device) ----------
+
+/** Vibration patterns a device can use. Only some phones (mostly Android browsers) vibrate for web notifications. */
+export const VIBRATION = {
+  default: { label: "Device default", pattern: null },
+  short: { label: "One short buzz", pattern: [120] },
+  double: { label: "Two short buzzes", pattern: [100, 80, 100] },
+  long: { label: "One long buzz", pattern: [450] },
+};
+
+/** A device's alert settings with junk removed: which kinds make a sound (others arrive silently) and the vibration. */
+export function deviceAlerts(device) {
+  const kinds = Array.isArray(device?.sound_kinds) ? device.sound_kinds.filter((k) => EMAIL_KINDS[k]) : Object.keys(EMAIL_KINDS);
+  return { soundKinds: [...new Set(kinds)], vibration: VIBRATION[device?.vibration] ? device.vibration : "default" };
+}
+
+/** What the service worker gets on top of the message: silent or not, and the vibration pattern, for this device and kind. */
+export function alertFor(device, kind) {
+  const a = deviceAlerts(device);
+  const silent = kind !== "test" && !a.soundKinds.includes(kind);
+  const pattern = VIBRATION[a.vibration].pattern;
+  return { silent, ...(silent || !pattern ? {} : { vibrate: pattern }) };
+}

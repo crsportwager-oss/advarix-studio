@@ -2,7 +2,7 @@
 // failure is recorded and reported, and never stops the action that caused it. Email addresses and
 // message text are never logged.
 import { secrets } from "base44:runtime";
-import { LIMITS, TRANSACTIONAL, allowedByLimits, cleanAppUrl, heldForDigest, isQuiet, renderEmail, renderPush, threadSnoozedUntil, wants, wantsPush } from "@/lib/notify";
+import { LIMITS, TRANSACTIONAL, alertFor, allowedByLimits, cleanAppUrl, heldForDigest, isQuiet, renderEmail, renderPush, threadSnoozedUntil, wants, wantsPush } from "@/lib/notify";
 import { newToken } from "@/lib/review-crypto";
 import { addToInbox } from "@/lib/inbox.server";
 import { importVapidKey, sendWebPush } from "@/lib/webpush.server";
@@ -52,7 +52,8 @@ async function pushToMember({ entities, vapid, pushFetch, tenantId, email, kind,
   const payload = renderPush(kind, { ...base, ref });
   if (!payload) return null;
   const results = await Promise.all(subs.map(async (sub) => {
-    const r = await sendWebPush({ subscription: { endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } }, payload, vapid, fetchImpl: pushFetch, now });
+    // Each device's own sound and vibration settings.
+    const r = await sendWebPush({ subscription: { endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } }, payload: { ...payload, ...alertFor(sub, kind) }, vapid, fetchImpl: pushFetch, now });
     if (r.ok) await entities.PushSubscription.update(sub.id, { last_sent_at: new Date(now).toISOString(), failures: 0 }).catch(() => null);
     else if (r.gone || (sub.failures ?? 0) + 1 >= 5) await entities.PushSubscription.delete(sub.id).catch(() => null);
     else await entities.PushSubscription.update(sub.id, { failures: (sub.failures ?? 0) + 1 }).catch(() => null);

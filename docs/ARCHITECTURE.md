@@ -55,6 +55,8 @@ Quiet hours (`isQuiet` in `src/lib/notify.js`) use the member's own window or th
 
 Thread snoozes live on `Membership.thread_snoozes` (thread id to end time, or "forever"; ended ones are dropped on each change, at most 100 kept). For a reply in a snoozed thread `sendNotifications` writes the inbox item with `quietly`, which leaves it read unless it already was unread, and sends no email or push; because summaries and the quiet-hours catch-up list unread items only, snoozed replies stay out of those too. Mentions are a separate kind and are never snoozed.
 
+Sound and vibration are per push device (`PushSubscription.sound_kinds` and `vibration`). `alertFor` in `src/lib/notify.js` adds `silent` and, for kinds that sound, a `vibrate` pattern to each device's encrypted payload; `public/push-sw.js` applies them, accepts only short patterns, and sets `renotify` so a replaced notification alerts again. The in-app chime (`src/lib/in-app-alerts.js`) is made with Web Audio, saved in the browser's local storage, and plays when the bell's summary shows a newer unread item while the page is visible and the member isn't in quiet hours.
+
 A video job follows the same flow, with the worker polling the provider and assembly running on a render worker.
 
 ## Security boundaries
