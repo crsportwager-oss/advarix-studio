@@ -4,6 +4,7 @@
 import { ESCALATION_LIMITS, addDaysUtc, cleanRules, lateLabel, ruleMatch, ruleRecipients, utcDay } from "@/lib/escalation";
 import { readVapid, sendNotifications } from "@/lib/notify.server";
 import { normalizeEmail } from "@/lib/workspace.server";
+import { isLiveWorkspace } from "@/lib/workspace-deletion";
 
 const MAX_TASKS = 2000;
 const MAX_WORKSPACES = 500;
@@ -65,7 +66,7 @@ export async function runEscalationSweep({ entities, send, appUrl, now = Date.no
   const push = vapid === undefined ? await readVapid().catch(() => null) : vapid;
 
   for (const workspace of workspaces) {
-    if (workspace.status === "closed") continue;
+    if (!isLiveWorkspace(workspace)) continue;
     const rules = cleanRules(workspace.escalation_rules);
     if (!rules.some((r) => r.enabled)) continue;
     summary.workspaces += 1;

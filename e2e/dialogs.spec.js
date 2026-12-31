@@ -10,6 +10,7 @@ const CASES = [
   [`/w/${T}/budgets`, "button", /new team/i],
   [`/w/${T}`, "button", /account menu/i],
   [`/w/${T}`, "button", /notifications/i],
+  [`/w/${T}/settings`, "button", /delete workspace/i],
 ];
 
 for (const [url, role, name] of CASES) {

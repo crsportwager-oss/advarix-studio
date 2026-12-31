@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
-import { Building2, ChevronRight, Mail, Plus } from "lucide-react";
+import { Building2, ChevronRight, Mail, Plus, RotateCcw } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { AccountMenu } from "@/components/studio/AccountMenu";
@@ -13,6 +13,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { answerInvitation, createWorkspace } from "@/lib/server-fns";
+import { daysLeft } from "@/lib/workspace-deletion";
+import { restoreWorkspace } from "@/lib/workspace-deletion-fns";
 import { myWorkspacesQuery } from "@/lib/studio-queries";
 
 export const Route = createFileRoute("/_authed/workspaces")({
@@ -63,7 +65,7 @@ function WorkspacesPage() {
               />
             ) : (
               <ul className="grid gap-3 sm:grid-cols-2">
-                {data.workspaces.map((ws) => (
+                {data.workspaces.map((ws) => ws.status === "deleting" ? <li key={ws.id}><DeletingWorkspace ws={ws} /></li> : (
                   <li key={ws.id}>
                     <Link
                       to="/w/$tenantId"
@@ -89,6 +91,33 @@ function WorkspacesPage() {
         )}
       </main>
       <CreateWorkspaceDialog open={creating} onOpenChange={setCreating} />
+    </div>
+  );
+}
+
+/** A workspace in its undo period: locked; owners can restore it. */
+function DeletingWorkspace({ ws }) {
+  const queryClient = useQueryClient();
+  const restore = useMutation({
+    mutationFn: () => restoreWorkspace({ data: { tenantId: ws.id } }),
+    onSuccess: async () => { await queryClient.invalidateQueries({ queryKey: ["me"] }); toast.success(`${ws.name} is restored.`); },
+    onError: (e) => toast.error(friendlyError(e)),
+  });
+  const left = daysLeft(ws.deletion_due_at);
+  const when = new Date(ws.deletion_due_at).toLocaleDateString(undefined, { dateStyle: "long" });
+  return (
+    <div className="flex items-center gap-4 rounded-xl border border-dashed border-destructive/50 bg-card p-5">
+      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-muted text-lg font-semibold text-muted-foreground">{ws.name.slice(0, 1).toUpperCase()}</div>
+      <div className="min-w-0 flex-1">
+        <div className="truncate font-medium text-muted-foreground">{ws.name}</div>
+        <div className="mt-0.5 text-xs text-destructive">Erased on {when} · {left === 0 ? "less than a day left" : `${left} ${left === 1 ? "day" : "days"} left`}</div>
+        {ws.role !== "owner" && <div className="mt-0.5 text-xs text-muted-foreground">Locked. Ask an owner to restore it.</div>}
+      </div>
+      {ws.role === "owner" && (
+        <Button size="sm" variant="outline" disabled={restore.isPending} onClick={() => restore.mutate()} aria-label={`Restore ${ws.name}`}>
+          <RotateCcw className="mr-1 h-4 w-4" aria-hidden /> Restore
+        </Button>
+      )}
     </div>
   );
 }

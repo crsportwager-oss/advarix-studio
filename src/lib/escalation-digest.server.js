@@ -5,6 +5,7 @@ import { loadTasks } from "@/lib/escalation-tasks.server";
 import { inertHtml } from "@/lib/digest-preview.server";
 import { LIMITS, allowedByLimits, renderEmail } from "@/lib/notify";
 import { reason, unsubscribeLink } from "@/lib/notify.server";
+import { isLiveWorkspace } from "@/lib/workspace-deletion";
 
 const MAX_MEMBERS = 2000;
 const MAX_FAILURES_A_DAY = 3;
@@ -41,7 +42,7 @@ export async function runEscalationDigests({ entities, send, appUrl, now = Date.
     try {
       if (!workspaces.has(m.tenant_id)) workspaces.set(m.tenant_id, await entities.Workspace.get(m.tenant_id).catch(() => null));
       const workspace = workspaces.get(m.tenant_id);
-      if (!workspace || workspace.status === "closed") continue;
+      if (!isLiveWorkspace(workspace)) continue;
       const date = escalationDigestDue(m, workspace.notification_policy, now);
       if (!date) continue;
       summary.due += 1;

@@ -1,4 +1,5 @@
 /** Setup status page (src/lib/setup-status.js and .server.js). Never shows secret values. */
+import { readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 // @ts-expect-error plain JavaScript module from the Base44 app
 import { LEDGER_SCHEMA, setupChecklist, setupSummary } from '../../../src/lib/setup-status.js';
@@ -32,6 +33,11 @@ function facts(over: { secrets?: Record<string, string | undefined>; health?: ()
 const byId = (items: any[]) => Object.fromEntries(items.map((i) => [i.id, i]));
 
 describe('setup status', () => {
+  it('expects the newest ledger migration', () => {
+    const newest = readdirSync('migrations').filter((f) => f.endsWith('.sql')).sort().at(-1);
+    expect(LEDGER_SCHEMA).toBe(newest);
+  });
+
   it('is all done when everything is connected', async () => {
     const f = facts();
     const items = setupChecklist(await f.run());

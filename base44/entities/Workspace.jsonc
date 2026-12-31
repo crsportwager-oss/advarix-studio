@@ -34,9 +34,30 @@
       "enum": [
         "active",
         "suspended",
-        "closed"
+        "closed",
+        "deleting",
+        "erased"
       ],
       "default": "active"
+    },
+    "deletion_requested_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When an owner asked to delete the workspace (status deleting)"
+    },
+    "deletion_requested_by": {
+      "type": "string",
+      "description": "Email of the owner who asked; cleared when the workspace is erased"
+    },
+    "deletion_due_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When the workspace will be erased unless an owner restores it"
+    },
+    "erased_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When the workspace's data was erased (status erased)"
     },
     "plan_id": {
       "type": "string",

@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 /**
  * Hard cost gateway and credit ledger.
  * Sections 11 (cost gateway), 13 (budgets), 14 (ledger), 15 (price snapshots), 34 (reconciliation), 36 (circuit breakers).
@@ -121,9 +122,11 @@ export class CostGateway {
     q: Tx | Db,
     e: { tenantId: string | null; actorId: string; actorType?: string; action: string; targetType: string; targetId: string; outcome: 'allowed' | 'denied' | 'done'; detail?: Record<string, unknown>; correlationId: string },
   ): Promise<void> {
+    // An erased (closed) workspace never gets a person's identifier back in its log, even from a refused call.
     await q.query(
       `INSERT INTO audit_events (tenant_id, actor_id, actor_type, action, target_type, target_id, outcome, detail, correlation_id)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
+       SELECT $1, CASE WHEN $2 LIKE '%@%' AND EXISTS (SELECT 1 FROM tenants WHERE id = $1 AND status = 'closed') THEN 'erased' ELSE $2 END,
+              $3,$4,$5,$6,$7,$8,$9`,
       [e.tenantId, e.actorId, e.actorType ?? 'user', e.action, e.targetType, e.targetId, e.outcome, JSON.stringify(e.detail ?? {}), e.correlationId],
     );
   }
@@ -361,6 +364,8 @@ export class CostGateway {
   async upsertTenant(p: { tenantId: string; name: string }): Promise<Balance> {
     if (!p.tenantId?.trim() || !p.name?.trim()) throw new AdvarixError('VALIDATION_FAILED', 'tenantId and name are required.');
     return withTx(this.db, async (tx) => {
+      const closed = await tx.query(`SELECT 1 FROM tenants WHERE id = $1 AND status = 'closed'`, [p.tenantId]);
+      if (closed.rowCount) throw new AdvarixError('FORBIDDEN', 'This workspace has been closed.');
       await tx.query(
         `INSERT INTO tenants (id, name) VALUES ($1, $2) ON CONFLICT (id) DO UPDATE SET name = EXCLUDED.name`,
         [p.tenantId, p.name.slice(0, 200)],
@@ -370,11 +375,73 @@ export class CostGateway {
     });
   }
 
+  /**
+   * Erase a deleted workspace's people while keeping its money records (owner decision 2026-12-31).
+   * Closes the tenant, removes its name, revokes every membership, and replaces each email-like
+   * identifier in its rows with a random pseudonym (consistent within the workspace, so history still
+   * lines up, but not derivable from the email). Balances, amounts and the order of entries are untouched.
+   * Refuses while a job is still holding credits. Idempotent: a second call finds nothing left to replace.
+   */
+  async eraseTenant(p: { tenantId: string; correlationId?: string }): Promise<{ erased: boolean; replaced: number }> {
+    if (!p.tenantId?.trim()) throw new AdvarixError('VALIDATION_FAILED', 'tenantId is required.');
+    return withTx(this.db, async (tx) => {
+      const t = await tx.query<{ id: string }>('SELECT id FROM tenants WHERE id = $1 FOR UPDATE', [p.tenantId]);
+      if (!t.rowCount) return { erased: false, replaced: 0 }; // never reached the ledger: nothing to erase
+      const busy = await tx.query(`SELECT 1 FROM jobs WHERE tenant_id = $1 AND state IN ('reserved', 'queued', 'running') LIMIT 1`, [p.tenantId]);
+      if (busy.rowCount) throw new AdvarixError('INVALID_STATE_TRANSITION', 'A job is still running in this workspace; try again once it finishes.');
+      await tx.query("SET LOCAL advarix.erasure = 'on'");
+      // Every identifier that looks like an email, anywhere in this workspace's rows.
+      const ids = await tx.query<{ v: string }>(
+        `SELECT DISTINCT v FROM (
+           SELECT user_id AS v FROM memberships WHERE tenant_id = $1
+           UNION SELECT user_id FROM jobs WHERE tenant_id = $1
+           UNION SELECT actor_id FROM ledger_entries WHERE tenant_id = $1
+           UNION SELECT actor_id FROM audit_events WHERE tenant_id = $1
+           UNION SELECT jt.actor_id FROM job_transitions jt JOIN jobs j ON j.id = jt.job_id WHERE j.tenant_id = $1
+           UNION SELECT o.requested_by FROM overrun_approvals o JOIN jobs j ON j.id = o.job_id WHERE j.tenant_id = $1
+           UNION SELECT o.approved_by FROM overrun_approvals o JOIN jobs j ON j.id = o.job_id WHERE j.tenant_id = $1
+         ) x WHERE v LIKE '%@%'`,
+        [p.tenantId],
+      );
+      let replaced = 0;
+      for (const { v } of ids.rows) {
+        const alias = `erased-${randomBytes(8).toString('hex')}`;
+        const r = await tx.query(
+          `WITH m AS (UPDATE memberships SET user_id = $3 WHERE tenant_id = $1 AND user_id = $2 RETURNING 1),
+                j AS (UPDATE jobs SET user_id = $3 WHERE tenant_id = $1 AND user_id = $2 RETURNING 1),
+                l AS (UPDATE ledger_entries SET actor_id = $3 WHERE tenant_id = $1 AND actor_id = $2 RETURNING 1),
+                a AS (UPDATE audit_events SET actor_id = $3 WHERE tenant_id = $1 AND actor_id = $2 RETURNING 1),
+                t AS (UPDATE job_transitions SET actor_id = $3 WHERE actor_id = $2 AND job_id IN (SELECT id FROM jobs WHERE tenant_id = $1) RETURNING 1),
+                o1 AS (UPDATE overrun_approvals SET requested_by = $3 WHERE requested_by = $2 AND job_id IN (SELECT id FROM jobs WHERE tenant_id = $1) RETURNING 1),
+                o2 AS (UPDATE overrun_approvals SET approved_by = $3 WHERE approved_by = $2 AND job_id IN (SELECT id FROM jobs WHERE tenant_id = $1) RETURNING 1)
+           SELECT (SELECT count(*) FROM m) + (SELECT count(*) FROM j) + (SELECT count(*) FROM l) + (SELECT count(*) FROM a)
+                + (SELECT count(*) FROM t) + (SELECT count(*) FROM o1) + (SELECT count(*) FROM o2) AS n`,
+          [p.tenantId, v, alias],
+        );
+        replaced += Number(r.rows[0]?.n ?? 0);
+      }
+      // Emails written inside audit details (for example an invited address).
+      const d = await tx.query(
+        `UPDATE audit_events SET detail = regexp_replace(detail::text, '[^"\\s@]+@[^"\\s@]+', 'erased', 'g')::jsonb
+         WHERE tenant_id = $1 AND detail::text LIKE '%@%'`,
+        [p.tenantId],
+      );
+      replaced += d.rowCount ?? 0;
+      await tx.query(`UPDATE memberships SET status = 'revoked' WHERE tenant_id = $1`, [p.tenantId]);
+      await tx.query(`UPDATE tenants SET name = 'Erased workspace', status = 'closed', erased_at = COALESCE(erased_at, now()) WHERE id = $1`, [p.tenantId]);
+      await tx.query("SET LOCAL advarix.erasure = 'off'");
+      await this.audit(tx, { tenantId: p.tenantId, actorId: 'system', actorType: 'system', action: 'tenant.erase', targetType: 'tenant', targetId: p.tenantId, outcome: 'done', detail: { replaced }, correlationId: p.correlationId ?? `erase_${p.tenantId}` });
+      return { erased: true, replaced };
+    });
+  }
+
   /** Mirror a member's role from the Base44 app, so the ledger can enforce spending permissions itself. Idempotent. */
   async upsertMembership(p: { tenantId: string; userId: string; role: Role; teamId?: string | null; status?: 'active' | 'revoked' }): Promise<void> {
     const roles: Role[] = ['owner', 'admin', 'editor', 'reviewer', 'viewer', 'billing'];
     if (!roles.includes(p.role)) throw new AdvarixError('VALIDATION_FAILED', 'Unknown role.');
     if (!p.userId?.trim()) throw new AdvarixError('VALIDATION_FAILED', 'userId is required.');
+    const closed = await this.db.query(`SELECT 1 FROM tenants WHERE id = $1 AND status = 'closed'`, [p.tenantId]);
+    if (closed.rowCount) throw new AdvarixError('FORBIDDEN', 'This workspace has been closed.');
     await this.db.query(
       `INSERT INTO memberships (tenant_id, user_id, role, team_id, status) VALUES ($1,$2,$3,$4,$5)
        ON CONFLICT (tenant_id, user_id) DO UPDATE SET role = EXCLUDED.role, team_id = EXCLUDED.team_id, status = EXCLUDED.status`,

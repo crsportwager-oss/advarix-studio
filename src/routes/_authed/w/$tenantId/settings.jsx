@@ -3,6 +3,7 @@ import { Link, createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { toast } from "sonner";
 import { WorkspaceDataExport } from "@/components/studio/WorkspaceDataExport";
+import { WorkspaceDeletion } from "@/components/studio/WorkspaceDeletion";
 import { WorkspaceNotifications } from "@/components/studio/WorkspaceNotifications";
 import { MODE_LABELS, PageHeader, TIER_LABELS, friendlyError } from "@/components/studio/parts";
 import { Button } from "@/components/ui/button";
@@ -57,6 +58,7 @@ function SettingsPage() {
         {canManage && <WorkspaceNotifications tenantId={tenantId} />}
 
         {data.role === "owner" && <WorkspaceDataExport tenantId={tenantId} />}
+        {data.role === "owner" && <WorkspaceDeletion tenantId={tenantId} workspaceName={data.workspace.name} />}
 
         <section className="rounded-2xl border border-border bg-card p-6" aria-labelledby="sec-h">
           <h2 id="sec-h" className="font-medium">Your security</h2>
