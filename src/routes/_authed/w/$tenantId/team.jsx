@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { inviteExpired } from "@/lib/invitations";
 import { changeMemberRole, inviteMember, removeMember } from "@/lib/server-fns";
 import { membersQuery } from "@/lib/studio-queries";
 
@@ -31,6 +32,11 @@ function TeamPage() {
       if (res.leftWorkspace) { await queryClient.invalidateQueries(); navigate({ to: "/workspaces" }); return; }
       refresh(); toast.success("Removed");
     },
+    onError,
+  });
+  const reinvite = useMutation({
+    mutationFn: (m) => inviteMember({ data: { tenantId, email: m.user_email, role: m.role } }),
+    onSuccess: (r, m) => { refresh(); toast.success(r.emailed ? `New invitation emailed to ${m.user_email}` : `Invitation renewed for ${m.user_email}`); },
     onError,
   });
 
@@ -61,7 +67,9 @@ function TeamPage() {
                 <tr key={m.id}>
                   <td className="px-4 py-3">
                     <div className="font-medium">{m.user_email}{isMe && <span className="ml-1.5 text-xs text-muted-foreground">(you)</span>}</div>
-                    {m.status === "invited" && <Badge variant="outline" className="mt-1 text-[10px]">Invited · expires {formatDate(m.invite_expires_at)}</Badge>}
+                    {m.status === "invited" && (inviteExpired(m)
+                      ? <Badge variant="outline" className="mt-1 border-amber-500/50 text-[10px] text-amber-400">Invitation expired {formatDate(m.invite_expires_at)}</Badge>
+                      : <Badge variant="outline" className="mt-1 text-[10px]">Invited · expires {formatDate(m.invite_expires_at)}</Badge>)}
                   </td>
                   <td className="px-4 py-3">
                     {canChange ? (
@@ -75,6 +83,10 @@ function TeamPage() {
                   </td>
                   <td className="hidden px-4 py-3 text-muted-foreground sm:table-cell">{formatDate(m.created_date)}</td>
                   <td className="px-4 py-3 text-right">
+                    {canChange && inviteExpired(m) && (
+                      <Button size="sm" variant="outline" className="mr-1" disabled={reinvite.isPending} onClick={() => reinvite.mutate(m)}
+                        aria-label={`Invite again ${m.user_email}`}>Invite again</Button>
+                    )}
                     {(canChange || isMe) && (
                       <Button size="sm" variant="ghost" className="text-destructive hover:text-destructive" disabled={remove.isPending}
                         onClick={() => { if (window.confirm(isMe ? "Leave this workspace?" : `Remove ${m.user_email}?`)) remove.mutate(m.id); }}>

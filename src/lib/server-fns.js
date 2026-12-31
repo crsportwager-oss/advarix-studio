@@ -10,6 +10,7 @@ import { z } from "zod";
 import { logActivity } from "@/lib/activity.server";
 import { requireUser } from "@/lib/auth-middleware";
 import { isLedgerOffline, ledger } from "@/lib/ledger.server";
+import { INVITE_DAYS, inviteAction } from "@/lib/invitations";
 import { isLiveWorkspace } from "@/lib/workspace-deletion";
 import {
   AccessError,
@@ -349,18 +350,14 @@ export const inviteMember = createServerFn({ method: "POST" })
     if (data.role === "owner" && membership.role !== "owner") throw new AccessError("Only an owner can invite another owner.");
     const email = normalizeEmail(data.email);
     const existing = await entities.Membership.filter({ tenant_id: workspace.id, user_email: email }, "-created_date", 5);
-    if (existing.some((m) => m.status === "active" || m.status === "invited")) {
-      throw new AccessError("This person is already a member or has an invitation.", 409);
-    }
-    const expires = new Date(Date.now() + 14 * 24 * 3600 * 1000).toISOString();
-    const invite = await entities.Membership.create({
-      tenant_id: workspace.id,
-      user_email: email,
-      role: data.role,
-      status: "invited",
-      invited_by: normalizeEmail(context.user.email),
-      invite_expires_at: expires,
-    });
+    const action = inviteAction(existing);
+    if (action.block) throw new AccessError(action.block, 409);
+    const expires = new Date(Date.now() + INVITE_DAYS * 24 * 3600 * 1000).toISOString();
+    const fields = { role: data.role, invited_by: normalizeEmail(context.user.email), invite_expires_at: expires };
+    // An expired invitation is renewed rather than duplicated.
+    const invite = action.renew
+      ? await entities.Membership.update(action.renew.id, fields)
+      : await entities.Membership.create({ tenant_id: workspace.id, user_email: email, status: "invited", ...fields });
     await logActivity({ context, entities, tenantId: workspace.id, action: "member.invite", target: { type: "member", name: email }, detail: { role: data.role } });
     // Base44 can always email people who already use the app; other addresses need a custom email
     // domain on a paid plan. If the email can't go, the invitation still shows when they sign in.
