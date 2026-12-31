@@ -2,14 +2,16 @@
 // every 15 minutes. Each assignee gets at most one email per sweep listing their tasks that are due
 // tomorrow, due today, or were due yesterday, once their local time has passed REMINDER_HOUR. Each
 // reminder is sent once per task and due date; moving the due date starts them again.
-import { REMINDER_HOUR, addDays, localClock, reminderKey, reminderStage, wants, wantsPush } from "@/lib/notify";
+import { REMINDER_HOUR, addDays, localClock, reminderKey, reminderStage } from "@/lib/notify";
+import { pruneInbox } from "@/lib/inbox.server";
 import { readVapid, sendNotifications } from "@/lib/notify.server";
 import { normalizeEmail } from "@/lib/workspace.server";
 
 const MAX_TASKS = 5000;
 
 export async function runReminderSweep({ entities, send, appUrl, now = Date.now(), vapid, pushFetch }) {
-  const summary = { tasks: 0, people: 0, emails: 0, pushes: 0, skipped: 0, failed: 0 };
+  const summary = { tasks: 0, people: 0, emails: 0, pushes: 0, inboxed: 0, skipped: 0, failed: 0, pruned: 0 };
+  summary.pruned = await pruneInbox(entities, now);
   // Every time zone is within a day and a bit of UTC, so this window covers all reminder stages.
   const utcToday = new Date(now).toISOString().slice(0, 10);
   const tasks = await entities.Task.filter(
@@ -19,7 +21,7 @@ export async function runReminderSweep({ entities, send, appUrl, now = Date.now(
   const assigned = tasks.filter((t) => t.assignee_email && t.due_date && t.tenant_id);
   summary.tasks = assigned.length;
   if (!assigned.length) return summary;
-  const push = vapid === undefined ? await readVapid().catch(() => null) : vapid;
+  const push = vapid === undefined ? await readVapid().catch(() => null) : vapid; // read once per sweep
 
   const byTenant = new Map();
   for (const t of assigned) {
@@ -42,14 +44,10 @@ export async function runReminderSweep({ entities, send, appUrl, now = Date.now(
       byPerson.get(email).push(t);
     }
 
-    // Members of this workspace with a push device, so push-only people aren't counted when push is off.
-    const withDevice = push
-      ? new Set((await entities.PushSubscription.filter({ tenant_id: tenantId }, "-created_date", 1000).catch(() => [])).map((d) => normalizeEmail(d.user_email)))
-      : new Set();
-
     for (const [email, theirs] of byPerson) {
       const member = members.find((m) => normalizeEmail(m.user_email) === email);
-      if (!member || (!wants(member, "due_reminder") && !(withDevice.has(email) && wantsPush(member, "due_reminder")))) continue;
+      // Everyone with due tasks gets the inbox item; email and push follow their choices.
+      if (!member) continue;
       const clock = localClock(now, member.reminder_timezone);
       if (clock.hour < REMINDER_HOUR) continue;
       const due = theirs
@@ -67,10 +65,12 @@ export async function runReminderSweep({ entities, send, appUrl, now = Date.now(
       });
       summary.emails += result.sent;
       summary.pushes += result.pushed;
+      summary.inboxed += result.inboxed;
       summary.skipped += result.skipped;
       summary.failed += result.failed;
-      // Mark only what was actually sent; a failed or held-back email is tried again next sweep.
-      if (result.sent || result.pushed) {
+      // Mark once delivered. A failed or held-back email is tried again next sweep (the inbox item is
+      // replaced, not duplicated, because reminders for the same local date collapse).
+      if ((result.sent || result.pushed || result.inboxed) && !result.failed && !result.held) {
         await Promise.all(due.map(({ task, stage }) => entities.Task.update(task.id, {
           reminders_sent: [...(task.reminders_sent ?? []), reminderKey(task.due_date, stage)].slice(-20),
         }).catch(() => null)));

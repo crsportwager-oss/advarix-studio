@@ -58,6 +58,7 @@ Built on the Base44 TanStack Start starter (copied unchanged from the owner's ad
 | Email notifications: mentions, task assignments, replies, outside reviewer feedback and invitations; per-workspace email settings, one-click unsubscribe, repeat and daily limits | My work → Email settings; unsubscribe page at `/api/public-routes/email/:token` | Built |
 | Due-date reminder emails: one email per person around 8:00 their time, listing tasks due tomorrow, due today and overdue since yesterday; each reminder sent once per due date | Sent when the ledger wakes `/api/public-routes/tick/reminders` (signed) every 15 minutes | Built (needs the ledger running with `APP_URL`) |
 | Push notifications: each member turns them on per device (browser, Android, or iPhone/iPad from the Home Screen) and picks which kinds per workspace, next to the email switches; same kinds and limits as email, never invitations; encrypted end to end with standard Web Push, no third-party service; send a test from Notification settings | My work → Notification settings | Built (needs the `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY` secrets) |
+| In-app notification inbox: a bell in the top bar with the unread count and latest items, and a full Inbox page (all or unread, mark read or unread, mark all read, older pages). Everything that's emailed or pushed lands here too, whatever the member's email and push choices; repeat replies on one thread fold into one item; a deleted comment's text is removed; read items are cleared after 90 days | Bell in the top bar, `/w/{workspace}/inbox` | Built (updates every minute while open; clearing old items runs with the ledger's 15-minute wake-up) |
 | Activity log: workspace activity (members, projects, assets, rights, creation, billing, budgets, reviews) with filters and CSV, and the ledger's spending audit | `/w/:id/activity` | Built |
 | Plan admin (platform admins) | `/admin/plans` | Built |
 | Paid image generation (price → approve → generate → charge for what's delivered), history | `/w/:id/projects/:pid?tab=create` | Built; switched off until billing is connected and a price is set |
@@ -65,7 +66,7 @@ Built on the Base44 TanStack Start starter (copied unchanged from the owner's ad
 | Credits and history | `/w/:id/credits` | Built; says "Billing isn't connected" until the ledger secrets are set |
 | Settings | `/w/:id/settings` | Built |
 
-How it was checked: the app builds and lints; 207 tests pass, including the RFC 8291 push encryption example, including the workspace access checks; every screen was rendered in a browser with sample data (the browser stood in for Base44, so no real sign-in or data was used). **Not yet tested against a real Base44 app**, because none is connected.
+How it was checked: the app builds and lints; 212 tests pass, including the RFC 8291 push encryption example, including the workspace access checks; every screen was rendered in a browser with sample data (the browser stood in for Base44, so no real sign-in or data was used). **Not yet tested against a real Base44 app**, because none is connected.
 
 Briefs and assets, how they work:
 - Approved brief versions are locked; revising creates a new version that needs approval again (owner, admin or reviewer). Saving checks the project's brand kit for banned words.

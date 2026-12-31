@@ -48,17 +48,18 @@ describe('reminder rules', () => {
 });
 
 function world() {
-  const tables: Record<string, Map<string, Rec>> = { Task: new Map(), Workspace: new Map(), Membership: new Map(), Project: new Map(), EmailNotification: new Map(), PushSubscription: new Map() };
+  const tables: Record<string, Map<string, Rec>> = { Task: new Map(), Workspace: new Map(), Membership: new Map(), Project: new Map(), EmailNotification: new Map(), PushSubscription: new Map(), InboxItem: new Map() };
   let n = 0;
   const match = (r: Rec, q: Rec) => Object.entries(q).every(([k, v]) => {
     if (v && typeof v === 'object' && !Array.isArray(v)) {
-      return (!('$in' in v) || v.$in.includes(r[k])) && (!('$gte' in v) || r[k] >= v.$gte) && (!('$lte' in v) || r[k] <= v.$lte);
+      return (!('$in' in v) || v.$in.includes(r[k])) && (!('$gte' in v) || r[k] >= v.$gte) && (!('$lte' in v) || r[k] <= v.$lte) && (!('$lt' in v) || r[k] < v.$lt);
     }
     return r[k] === v;
   });
   const entity = (name: string) => ({
     get: async (id: string) => { const r = tables[name]!.get(id); if (!r) throw new Error('not found'); return r; },
     update: async (id: string, c: Rec) => { const r = { ...tables[name]!.get(id), ...c }; tables[name]!.set(id, r); return r; },
+    delete: async (id: string) => { tables[name]!.delete(id); },
     create: async (d: Rec) => { n += 1; const r = { id: `${name}-${n}`, created_date: new Date(at('2027-01-10T00:00:00Z') + n).toISOString(), ...d }; tables[name]!.set(r.id, r); return r; },
     filter: async (q: Rec) => [...tables[name]!.values()].filter((r) => match(r, q)),
   });
@@ -92,13 +93,16 @@ describe('reminder sweep', () => {
 
     expect((await w.sweep(at('2027-01-10T07:45:00Z'))).emails).toBe(0); // 07:45 in London
     const s = await w.sweep(at('2027-01-10T08:05:00Z'));
-    expect(s).toMatchObject({ people: 1, emails: 1 });
+    // Lena has reminder emails off, so she gets only the inbox item.
+    expect(s).toMatchObject({ people: 2, emails: 1, inboxed: 2 });
+    expect([...w.tables.InboxItem!.values()].map((i) => [i.user_email, i.title])).toEqual([['ada@example.com', '3 tasks need you'], ['lena@example.com', 'Due today']]);
     expect(w.sent).toHaveLength(1);
     expect(w.sent[0]).toMatchObject({ to: 'ada@example.com', subject: '3 tasks need you: 1 overdue since yesterday, 1 due today, 1 due tomorrow' });
     expect(w.tables.Task!.get('Retouch')!.reminders_sent).toEqual(['2027-01-11:tomorrow']);
 
     await w.sweep(at('2027-01-10T08:20:00Z'));
     expect(w.sent).toHaveLength(1);
+    expect(w.tables.InboxItem!.size).toBe(2);
     // Next morning: Retouch is due today, Captions is overdue; Banner has had all its reminders.
     await w.sweep(at('2027-01-11T09:00:00Z'));
     expect(w.sent).toHaveLength(2);
@@ -113,21 +117,35 @@ describe('reminder sweep', () => {
     await w.sweep(at('2027-01-10T23:45:00Z'));
     expect(w.sent.map((m) => m.subject)).toEqual(['Due today: Tokyo task', 'Due tomorrow: Tokyo task']);
   });
-  it('reaches people who chose push only, once push is set up and they have a device', async () => {
+  it('reaches people with reminder emails off by inbox, and by push once it is set up', async () => {
     const w = world();
     w.task('t1', { assignee_email: 'lena@example.com', due_date: '2027-01-10' }); // lena has reminder emails off
-    expect(await w.sweep(at('2027-01-10T09:00:00Z'))).toMatchObject({ people: 0 });
     const v = createECDH('prime256v1'); v.generateKeys();
     const vapid = { publicKey: v.getPublicKey().toString('base64url'), signingKey: await importVapidKey(v.getPublicKey().toString('base64url'), v.getPrivateKey().toString('base64url')), subject: 'https://studio.example.com' };
-    expect(await w.sweep(at('2027-01-10T09:00:00Z'), { vapid })).toMatchObject({ people: 0 });
     const ua = createECDH('prime256v1'); ua.generateKeys();
     w.tables.PushSubscription!.set('d1', { id: 'd1', tenant_id: 'ws1', user_email: 'lena@example.com', endpoint: 'https://fcm.googleapis.com/fcm/send/l', p256dh: ua.getPublicKey().toString('base64url'), auth: Buffer.alloc(16, 3).toString('base64url') });
     const pushed: string[] = [];
     const s = await w.sweep(at('2027-01-10T09:00:00Z'), { vapid, pushFetch: async (u: string) => { pushed.push(u); return { status: 201 }; } });
-    expect(s).toMatchObject({ people: 1, emails: 0, pushes: 1 });
+    expect(s).toMatchObject({ people: 1, emails: 0, pushes: 1, inboxed: 1 });
     expect(w.sent).toHaveLength(0);
     expect(pushed).toEqual(['https://fcm.googleapis.com/fcm/send/l']);
     expect(w.tables.Task!.get('t1')!.reminders_sent).toEqual(['2027-01-10:today']);
+  });
+  it('a retried reminder replaces its inbox item instead of adding another, and old read items are cleared', async () => {
+    const w = world();
+    w.task('t1', { assignee_email: 'ada@example.com', due_date: '2027-01-10' });
+    let fail = true;
+    await w.sweepWith(async () => { if (fail) throw new Error('mail down'); }, at('2027-01-10T09:00:00Z'));
+    expect(w.tables.Task!.get('t1')!.reminders_sent ?? []).toEqual([]);
+    fail = false;
+    await w.sweepWith(async () => {}, at('2027-01-10T09:15:00Z'));
+    expect(w.tables.Task!.get('t1')!.reminders_sent).toEqual(['2027-01-10:today']);
+    expect(w.tables.InboxItem!.size).toBe(1);
+    w.tables.InboxItem!.set('old', { id: 'old', tenant_id: 'ws1', user_email: 'ada@example.com', read: true, last_at: '2026-09-01T00:00:00.000Z' });
+    w.tables.InboxItem!.set('oldUnread', { id: 'oldUnread', tenant_id: 'ws1', user_email: 'ada@example.com', read: false, last_at: '2026-09-01T00:00:00.000Z' });
+    expect((await w.sweep(at('2027-01-10T09:30:00Z'))).pruned).toBe(1);
+    expect(w.tables.InboxItem!.has('old')).toBe(false);
+    expect(w.tables.InboxItem!.has('oldUnread')).toBe(true);
   });
   it('tries again next time when sending fails', async () => {
     const w = world();

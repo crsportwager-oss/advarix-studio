@@ -45,6 +45,8 @@ The ledger also wakes the Studio app every 15 minutes (`POST /api/public-routes/
 
 Push notifications use standard Web Push straight to each browser's push service (Google, Mozilla, Apple, Microsoft), with no third-party service in between: the app encrypts each message for the device (RFC 8291) and signs its sender identity with the VAPID keys (RFC 8292), using only Web Crypto (`src/lib/webpush.server.js`). Devices are stored per member and workspace in `PushSubscription`; only those four push services' addresses are accepted, and a device the push service reports gone is deleted. `public/push-sw.js` shows the notification and opens the app page it links to; it does no caching.
 
+Every notification also goes to the recipient's in-app inbox (`InboxItem`, written by `src/lib/inbox.server.js` from `sendNotifications`), whatever their email and push choices. The bell asks for the unread count once a minute while the app is open; there's no live connection, because workspace data is reachable only through server functions. Old read items are cleared by the same 15-minute ledger wake-up that sends reminders; without the ledger they simply stay.
+
 A video job follows the same flow, with the worker polling the provider and assembly running on a render worker.
 
 ## Security boundaries
