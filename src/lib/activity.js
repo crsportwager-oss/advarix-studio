@@ -11,6 +11,7 @@ export const CATEGORIES = {
   billing: "Billing",
   budgets: "Budgets",
   reviews: "Reviews",
+  collaboration: "Comments and tasks",
 };
 
 // action → [category, past-tense phrase]. The phrase is followed by the target's name.
@@ -59,6 +60,14 @@ export const ACTIONS = {
   "review.comment": ["reviews", "commented on"],
   "review.approve": ["reviews", "approved an asset on"],
   "review.changes": ["reviews", "asked for changes on"],
+  "comment.add": ["collaboration", "commented on"],
+  "comment.delete": ["collaboration", "deleted a comment on"],
+  "comment.resolve": ["collaboration", "resolved a thread on"],
+  "task.create": ["collaboration", "created the task"],
+  "task.update": ["collaboration", "edited the task"],
+  "task.assign": ["collaboration", "assigned the task"],
+  "task.status": ["collaboration", "moved the task"],
+  "task.delete": ["collaboration", "deleted the task"],
 };
 
 export const categoryOf = (action) => ACTIONS[action]?.[0] ?? "workspace";

@@ -8,6 +8,8 @@ import { AssetLibrary } from "@/components/studio/AssetLibrary";
 import { BriefPanel } from "@/components/studio/BriefPanel";
 import { GeneratePanel } from "@/components/studio/GeneratePanel";
 import { ReviewPanel } from "@/components/studio/ReviewPanel";
+import { CommentsPanel } from "@/components/studio/CommentsPanel";
+import { TasksPanel } from "@/components/studio/TasksPanel";
 import { ProjectFields } from "@/components/studio/ProjectForm";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ErrorState, Loading, STATUS_LABELS, formatDate, friendlyError } from "@/components/studio/parts";
@@ -19,7 +21,7 @@ import { projectQuery } from "@/lib/studio-queries";
 
 export const Route = createFileRoute("/_authed/w/$tenantId/projects/$projectId")({
   head: () => ({ meta: [{ title: "Project · Advarix Studio" }] }),
-  validateSearch: z.object({ tab: z.enum(["details", "brief", "create", "assets", "review"]).catch("details").default("details") }),
+  validateSearch: z.object({ tab: z.enum(["details", "brief", "create", "assets", "review", "comments", "tasks"]).catch("details").default("details") }),
   component: ProjectPage,
 });
 
@@ -73,12 +75,14 @@ function ProjectPage() {
       </div>
 
       <Tabs value={tab} onValueChange={(t) => navigate({ search: { tab: t }, replace: true })}>
-        <TabsList className="mb-6">
+        <TabsList className="mb-6 h-auto flex-wrap justify-start">
           <TabsTrigger value="details">Details</TabsTrigger>
           <TabsTrigger value="brief">Brief</TabsTrigger>
           <TabsTrigger value="create">Create</TabsTrigger>
           <TabsTrigger value="assets">Assets</TabsTrigger>
           <TabsTrigger value="review">Review</TabsTrigger>
+          <TabsTrigger value="comments">Comments</TabsTrigger>
+          <TabsTrigger value="tasks">Tasks</TabsTrigger>
         </TabsList>
         <TabsContent value="details">
           <div className="grid gap-6 lg:grid-cols-5">
@@ -113,6 +117,8 @@ function ProjectPage() {
         <TabsContent value="create"><GeneratePanel tenantId={tenantId} projectId={projectId} /></TabsContent>
         <TabsContent value="assets"><AssetLibrary tenantId={tenantId} projectId={projectId} /></TabsContent>
         <TabsContent value="review"><ReviewPanel tenantId={tenantId} projectId={projectId} /></TabsContent>
+        <TabsContent value="comments"><CommentsPanel tenantId={tenantId} projectId={projectId} /></TabsContent>
+        <TabsContent value="tasks"><TasksPanel tenantId={tenantId} projectId={projectId} /></TabsContent>
       </Tabs>
     </>
   );

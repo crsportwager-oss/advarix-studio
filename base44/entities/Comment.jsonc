@@ -1,0 +1,95 @@
+// Access: platform admins only. Workspace members reach this data through server functions
+// that check their membership and role first (see docs/BASE44_LAYOUT.md, "Access rules").
+{
+  "name": "Comment",
+  "type": "object",
+  "description": "A member's comment on a project, optionally about one asset, in a thread",
+  "properties": {
+    "tenant_id": {
+      "type": "string",
+      "description": "Workspace this record belongs to. Every server query must filter by this."
+    },
+    "project_id": {
+      "type": "string",
+      "description": "Project"
+    },
+    "asset_id": {
+      "type": "string",
+      "description": "Asset the comment is about, if any"
+    },
+    "parent_id": {
+      "type": "string",
+      "description": "First comment of the thread, for replies"
+    },
+    "author_email": {
+      "type": "string",
+      "description": "Member who wrote it"
+    },
+    "author_name": {
+      "type": "string",
+      "description": "Name shown with the comment"
+    },
+    "body": {
+      "type": "string",
+      "description": "Comment text, shown as plain text. Emptied when deleted"
+    },
+    "mentions": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Emails of members mentioned"
+    },
+    "edited_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When the author last edited it"
+    },
+    "deleted_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When it was deleted"
+    },
+    "deleted_by": {
+      "type": "string",
+      "description": "Member who deleted it"
+    },
+    "resolved_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When the thread was resolved (first comment only)"
+    },
+    "resolved_by": {
+      "type": "string",
+      "description": "Member who resolved the thread"
+    }
+  },
+  "required": [
+    "tenant_id",
+    "project_id",
+    "author_email",
+    "body"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

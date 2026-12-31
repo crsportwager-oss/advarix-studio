@@ -1,0 +1,89 @@
+// Access: platform admins only. Workspace members reach this data through server functions
+// that check their membership and role first (see docs/BASE44_LAYOUT.md, "Access rules").
+{
+  "name": "Task",
+  "type": "object",
+  "description": "Work assigned to a member on a project, optionally about one asset",
+  "properties": {
+    "tenant_id": {
+      "type": "string",
+      "description": "Workspace this record belongs to. Every server query must filter by this."
+    },
+    "project_id": {
+      "type": "string",
+      "description": "Project"
+    },
+    "asset_id": {
+      "type": "string",
+      "description": "Asset the task is about, if any"
+    },
+    "title": {
+      "type": "string",
+      "description": "What needs doing"
+    },
+    "notes": {
+      "type": "string",
+      "description": "More detail, plain text"
+    },
+    "assignee_email": {
+      "type": "string",
+      "description": "Member it's assigned to; empty when unassigned"
+    },
+    "due_date": {
+      "type": "string",
+      "format": "date",
+      "description": "Due day (YYYY-MM-DD)"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "open",
+        "in_progress",
+        "done"
+      ],
+      "description": "Where the work is"
+    },
+    "created_by_email": {
+      "type": "string",
+      "description": "Member who created it"
+    },
+    "completed_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When it was marked done"
+    },
+    "completed_by": {
+      "type": "string",
+      "description": "Member who marked it done"
+    }
+  },
+  "required": [
+    "tenant_id",
+    "project_id",
+    "title",
+    "status",
+    "created_by_email"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

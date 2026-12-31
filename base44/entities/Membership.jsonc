@@ -29,6 +29,11 @@
       "type": "string",
       "description": "Team inside the workspace"
     },
+    "inbox_seen_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When the member last opened My work, so newer mentions show as new"
+    },
     "invited_by": {
       "type": "string",
       "description": "Email of the person who invited them"
