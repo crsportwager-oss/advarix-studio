@@ -6,17 +6,21 @@ import * as N from '../../../src/lib/notify.js';
 import { sendNotifications } from '../../../src/lib/notify.server.js';
 // @ts-expect-error plain JavaScript module from the Base44 app
 import { handleUnsubscribe } from '../../../src/lib/unsubscribe-page.server.js';
+// @ts-expect-error plain JavaScript module from the Base44 app
+import { importVapidKey } from '../../../src/lib/webpush.server.js';
+import { createECDH } from 'node:crypto';
 
 type Rec = Record<string, any>;
 const NOW = Date.parse('2027-01-10T12:00:00Z');
 const APP = 'https://studio.example.com';
 
 function store() {
-  const tables: Record<string, Map<string, Rec>> = { Workspace: new Map(), Membership: new Map(), EmailNotification: new Map() };
+  const tables: Record<string, Map<string, Rec>> = { Workspace: new Map(), Membership: new Map(), EmailNotification: new Map(), PushSubscription: new Map() };
   let n = 0;
   const entity = (name: string) => ({
     get: async (id: string) => { const r = tables[name]!.get(id); if (!r) throw new Error('not found'); return r; },
     update: async (id: string, c: Rec) => { const r = { ...tables[name]!.get(id), ...c }; tables[name]!.set(id, r); return r; },
+    delete: async (id: string) => { tables[name]!.delete(id); },
     create: async (d: Rec) => { n += 1; const r = { id: `${name}-${n}`, created_date: new Date(NOW - 1000 + n).toISOString(), ...d }; tables[name]!.set(r.id, r); return r; },
     filter: async (q: Rec) => [...tables[name]!.values()].filter((r) => Object.entries(q).every(([k, v]) => r[k] === v)).reverse(),
   });
@@ -74,7 +78,7 @@ describe('email text', () => {
   it('without an app address there are no links, and the footer says where to change settings', () => {
     const e = N.renderEmail('assignment', { ...d, taskTitle: 'Retouch', dueDate: '2027-01-12' });
     expect(e.html).not.toContain('href=');
-    expect(e.text).toContain('My work → Email settings');
+    expect(e.text).toContain('My work → Notification settings');
     expect(e.text).toContain('due 2027-01-12');
   });
   it('invitations have no unsubscribe line', () => {
@@ -87,8 +91,8 @@ describe('email text', () => {
 describe('sending', () => {
   it('emails active members who want it, never the actor, and records each email', async () => {
     const s = store();
-    const r = await sendNotifications({ ...s, tenantId: 'ws1', kind: 'mention', recipients: ['ADA@example.com', 'kofi@example.com', 'gone@example.com', 'outsider@x.com', 'me@example.com'], actorEmail: 'me@example.com', ref: 'c1', data: { projectId: 'p1', projectName: 'Spring', actorName: 'Me' }, appUrl: APP, now: NOW });
-    expect(r).toEqual({ sent: 1, skipped: 3, failed: 0 });
+    const r = await sendNotifications({ ...s, vapid: null, tenantId: 'ws1', kind: 'mention', recipients: ['ADA@example.com', 'kofi@example.com', 'gone@example.com', 'outsider@x.com', 'me@example.com'], actorEmail: 'me@example.com', ref: 'c1', data: { projectId: 'p1', projectName: 'Spring', actorName: 'Me' }, appUrl: APP, now: NOW });
+    expect(r).toEqual({ sent: 1, pushed: 0, skipped: 3, failed: 0 });
     expect(s.sent.map((m) => m.to)).toEqual(['ada@example.com']);
     expect(s.sent[0]!.from_name).toBe('Advarix Studio');
     const token = s.tables.Membership!.get('m1')!.email_unsubscribe_token;
@@ -96,30 +100,30 @@ describe('sending', () => {
     expect(s.sent[0]!.text).toContain(`${APP}/api/public-routes/email/${token}?kind=mention`);
     expect([...s.tables.EmailNotification!.values()]).toEqual([expect.objectContaining({ tenant_id: 'ws1', recipient_email: 'ada@example.com', kind: 'mention', ref_id: 'c1', status: 'sent' })]);
     // The token is made once and reused.
-    await sendNotifications({ ...s, tenantId: 'ws1', kind: 'mention', recipients: ['ada@example.com'], ref: 'c2', data: {}, appUrl: APP, now: NOW });
+    await sendNotifications({ ...s, vapid: null, tenantId: 'ws1', kind: 'mention', recipients: ['ada@example.com'], ref: 'c2', data: {}, appUrl: APP, now: NOW });
     expect(s.tables.Membership!.get('m1')!.email_unsubscribe_token).toBe(token);
   });
   it('holds back a second reply email about the same thread', async () => {
     const s = store();
-    await sendNotifications({ ...s, tenantId: 'ws1', kind: 'reply', recipients: ['ada@example.com'], ref: 't1', data: {}, appUrl: APP, now: NOW });
-    const second = await sendNotifications({ ...s, tenantId: 'ws1', kind: 'reply', recipients: ['ada@example.com'], ref: 't1', data: {}, appUrl: APP, now: NOW + 60_000 });
+    await sendNotifications({ ...s, vapid: null, tenantId: 'ws1', kind: 'reply', recipients: ['ada@example.com'], ref: 't1', data: {}, appUrl: APP, now: NOW });
+    const second = await sendNotifications({ ...s, vapid: null, tenantId: 'ws1', kind: 'reply', recipients: ['ada@example.com'], ref: 't1', data: {}, appUrl: APP, now: NOW + 60_000 });
     expect(second.skipped).toBe(1);
     expect(s.sent).toHaveLength(1);
   });
   it('sends invitations to invited addresses only', async () => {
     const s = store();
-    const r = await sendNotifications({ ...s, tenantId: 'ws1', kind: 'invitation', recipients: ['new@example.com', 'ada@example.com'], ref: 'm4', data: {}, appUrl: APP, now: NOW });
+    const r = await sendNotifications({ ...s, vapid: null, tenantId: 'ws1', kind: 'invitation', recipients: ['new@example.com', 'ada@example.com'], ref: 'm4', data: {}, appUrl: APP, now: NOW });
     expect(r.sent).toBe(1);
     expect(s.sent[0]!.to).toBe('new@example.com');
     expect(s.tables.Membership!.get('m4')!.email_unsubscribe_token).toBeUndefined();
   });
   it('records a failure without the address in the reason, and never throws', async () => {
     const s = store();
-    const r = await sendNotifications({ ...s, send: async () => { throw new Error('Cannot email new@example.com: no custom domain'); }, tenantId: 'ws1', kind: 'assignment', recipients: ['ada@example.com'], ref: 'k1', data: {}, appUrl: null, now: NOW });
-    expect(r).toEqual({ sent: 0, skipped: 0, failed: 1 });
+    const r = await sendNotifications({ ...s, vapid: null, send: async () => { throw new Error('Cannot email new@example.com: no custom domain'); }, tenantId: 'ws1', kind: 'assignment', recipients: ['ada@example.com'], ref: 'k1', data: {}, appUrl: null, now: NOW });
+    expect(r).toEqual({ sent: 0, pushed: 0, skipped: 0, failed: 1 });
     expect([...s.tables.EmailNotification!.values()][0]).toMatchObject({ status: 'failed', error: 'Cannot email [address] no custom domain' });
-    const broken = await sendNotifications({ entities: {}, send: s.send, tenantId: 'ws1', kind: 'mention', recipients: ['ada@example.com'], data: { workspaceName: 'x' }, now: NOW });
-    expect(broken).toEqual({ sent: 0, skipped: 0, failed: 0 });
+    const broken = await sendNotifications({ entities: {}, vapid: null, send: s.send, tenantId: 'ws1', kind: 'mention', recipients: ['ada@example.com'], data: { workspaceName: 'x' }, now: NOW });
+    expect(broken).toEqual({ sent: 0, pushed: 0, skipped: 0, failed: 0 });
   });
 });
 
@@ -148,5 +152,69 @@ describe('unsubscribe page', () => {
     expect((await call('GET', 'c'.repeat(43))).status).toBe(404);
     expect((await call('GET', 'b'.repeat(43))).status).toBe(404);
     expect((await call('POST', 'a'.repeat(43), { form: { kind: 'billing' } })).status).toBe(404);
+  });
+});
+
+describe('push', () => {
+  const keys = () => { const k = createECDH('prime256v1'); k.generateKeys(); return k; };
+  async function setup() {
+    const s = store();
+    const v = keys();
+    const vapid = { publicKey: v.getPublicKey().toString('base64url'), signingKey: await importVapidKey(v.getPublicKey().toString('base64url'), v.getPrivateKey().toString('base64url')), subject: APP };
+    const ua = keys();
+    const device = (id: string, email: string, endpoint: string) => s.tables.PushSubscription!.set(id, { id, tenant_id: 'ws1', user_email: email, endpoint, p256dh: ua.getPublicKey().toString('base64url'), auth: Buffer.alloc(16, 7).toString('base64url'), failures: 0 });
+    const calls: Rec[] = [];
+    let status = 201;
+    const pushFetch = async (url: string, init: Rec) => { calls.push({ url, ...init }); return { status: typeof status === 'number' ? status : 201 }; };
+    const run = (o: Rec) => sendNotifications({ ...s, vapid, pushFetch, tenantId: 'ws1', appUrl: APP, now: NOW, data: { projectId: 'p1', projectName: 'Spring', actorName: 'Me', body: 'Look' }, ...o });
+    return { s, device, calls, run, setStatus: (n: number) => { status = n; } };
+  }
+  it('pushes to each of a member\'s devices and records one push per person', async () => {
+    const t = await setup();
+    t.device('d1', 'ada@example.com', 'https://fcm.googleapis.com/fcm/send/one');
+    t.device('d2', 'ada@example.com', 'https://web.push.apple.com/two');
+    const r = await t.run({ kind: 'mention', recipients: ['ada@example.com'], ref: 'c1' });
+    expect(r).toMatchObject({ sent: 1, pushed: 1 });
+    expect(t.calls.map((c) => c.url).sort()).toEqual(['https://fcm.googleapis.com/fcm/send/one', 'https://web.push.apple.com/two']);
+    const recs = [...t.s.tables.EmailNotification!.values()];
+    expect(recs.map((x) => x.channel).sort()).toEqual(['email', 'push']);
+    expect(t.s.tables.PushSubscription!.get('d1')!.last_sent_at).toBeTruthy();
+  });
+  it('follows each channel\'s own setting', async () => {
+    const t = await setup();
+    t.device('d1', 'kofi@example.com', 'https://fcm.googleapis.com/fcm/send/k'); // kofi has mention emails off
+    expect(await t.run({ kind: 'mention', recipients: ['kofi@example.com'], ref: 'c1' })).toMatchObject({ sent: 0, pushed: 1 });
+    t.s.tables.Membership!.set('m1', { ...t.s.tables.Membership!.get('m1')!, push_prefs: { mention: false } });
+    t.device('d2', 'ada@example.com', 'https://fcm.googleapis.com/fcm/send/a');
+    expect(await t.run({ kind: 'mention', recipients: ['ada@example.com'], ref: 'c2' })).toMatchObject({ sent: 1, pushed: 0 });
+  });
+  it('removes devices the push service says are gone, and never pushes invitations', async () => {
+    const t = await setup();
+    t.device('d1', 'ada@example.com', 'https://fcm.googleapis.com/fcm/send/old');
+    t.setStatus(410);
+    const r = await t.run({ kind: 'assignment', recipients: ['ada@example.com'], ref: 'k1', data: { taskTitle: 'Retouch' } });
+    expect(r.pushed).toBe(0);
+    expect(t.s.tables.PushSubscription!.has('d1')).toBe(false);
+    t.device('d4', 'new@example.com', 'https://fcm.googleapis.com/fcm/send/new');
+    t.setStatus(201);
+    const inv = await t.run({ kind: 'invitation', recipients: ['new@example.com'], ref: 'm4' });
+    expect(inv.pushed).toBe(0);
+    expect(t.calls.filter((c) => c.url.endsWith('/new'))).toHaveLength(0);
+  });
+  it('holds back repeat pushes separately from emails', async () => {
+    const t = await setup();
+    t.device('d1', 'ada@example.com', 'https://fcm.googleapis.com/fcm/send/one');
+    await t.run({ kind: 'reply', recipients: ['ada@example.com'], ref: 't1' });
+    const again = await t.run({ kind: 'reply', recipients: ['ada@example.com'], ref: 't1', now: NOW + 60_000 });
+    expect(again).toMatchObject({ sent: 0, pushed: 0, skipped: 1 });
+    expect(t.calls).toHaveLength(1);
+  });
+  it('push text is short and links inside the app', () => {
+    const p = N.renderPush('mention', { tenantId: 'ws1', projectId: 'p1', actorName: 'Kofi Mensah', projectName: 'Spring glow launch', body: 'x'.repeat(500), ref: 'c9' });
+    expect(p.title).toBe('Kofi Mensah mentioned you');
+    expect(p.body.length).toBeLessThan(170);
+    expect(p).toMatchObject({ url: '/w/ws1/projects/p1?tab=comments', tag: 'comment-c9' });
+    expect(N.renderPush('due_reminder', { tenantId: 'ws1', items: [{ title: 'A', stage: 'today' }], ref: '2027-01-10' })).toMatchObject({ title: 'Due today', body: 'Due today: A', url: '/w/ws1/work' });
+    expect(N.renderPush('invitation', {})).toBeNull();
   });
 });

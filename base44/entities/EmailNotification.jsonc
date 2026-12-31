@@ -3,7 +3,7 @@
 {
   "name": "EmailNotification",
   "type": "object",
-  "description": "One notification email the app sent or tried to send. Used for flood limits and troubleshooting; holds no message text",
+  "description": "One notification the app sent or tried to send, by email or push. Used for flood limits and troubleshooting; holds no message text",
   "properties": {
     "tenant_id": {
       "type": "string",
@@ -28,6 +28,14 @@
     "ref_id": {
       "type": "string",
       "description": "What it was about (comment, thread, task, review link, membership id, or the local day for reminders)"
+    },
+    "channel": {
+      "type": "string",
+      "enum": [
+        "email",
+        "push"
+      ],
+      "description": "How it was sent; missing means email"
     },
     "status": {
       "type": "string",

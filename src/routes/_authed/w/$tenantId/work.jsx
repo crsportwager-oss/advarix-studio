@@ -113,7 +113,7 @@ function MyWorkPage() {
           )}
         </section>
       </div>
-      <p className="mt-8 text-xs text-muted-foreground">You also get emails for new mentions, assignments, replies and tasks coming due, unless you turn them off in Email settings.</p>
+      <p className="mt-8 text-xs text-muted-foreground">You also get emails, and push notifications on devices where you turn them on, for new mentions, assignments, replies and tasks coming due. Change this in Notification settings.</p>
     </>
   );
 }

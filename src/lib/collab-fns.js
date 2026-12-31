@@ -8,7 +8,9 @@ import { requireUser } from "@/lib/auth-middleware";
 import {
   COLLAB, COMMENT_ROLES, TASK_ROLES, checkCommentBody, checkTask, commentRights, extractMentions, sortTasks, taskRights, toThreads,
 } from "@/lib/collab";
-import { EMAIL_KINDS, REMINDER_HOUR, emailPrefs, validTimeZone } from "@/lib/notify";
+import { EMAIL_KINDS, REMINDER_HOUR, emailPrefs, oneLine, pushPrefs, validTimeZone } from "@/lib/notify";
+import { readVapid } from "@/lib/notify.server";
+import { checkSubscription, sendWebPush } from "@/lib/webpush.server";
 import { isEvidence } from "@/lib/uploads.server";
 import { AccessError, getOwned, normalizeEmail, requireWorkspaceRole } from "@/lib/workspace.server";
 
@@ -294,6 +296,7 @@ export const getMyWork = createServerFn({ method: "GET" })
   });
 
 const timeZoneInput = z.string().max(64).optional();
+const kindFlags = z.object(Object.fromEntries(Object.keys(EMAIL_KINDS).map((k) => [k, z.boolean()])));
 /** The browser's time zone, if it's real and different from what's saved. */
 const zoneChange = (membership, tz) => {
   const zone = validTimeZone(tz);
@@ -317,15 +320,85 @@ export const getEmailSettings = createServerFn({ method: "GET" })
   .middleware([requireUser])
   .validator(z.object({ tenantId: id }))
   .handler(async ({ data, context }) => {
-    const { membership } = await requireWorkspaceRole(context, data.tenantId);
-    return { prefs: emailPrefs(membership), email: normalizeEmail(context.user.email), timeZone: membership.reminder_timezone ?? null, reminderHour: REMINDER_HOUR };
+    const { entities, workspace, membership } = await requireWorkspaceRole(context, data.tenantId);
+    const email = normalizeEmail(context.user.email);
+    const vapid = await readVapid().catch(() => null);
+    const devices = await entities.PushSubscription.filter({ tenant_id: workspace.id, user_email: email }, "-created_date", 10);
+    return {
+      prefs: emailPrefs(membership), pushPrefs: pushPrefs(membership), email, timeZone: membership.reminder_timezone ?? null, reminderHour: REMINDER_HOUR,
+      // The VAPID public key isn't secret: browsers need it to subscribe.
+      push: { ready: Boolean(vapid), publicKey: vapid?.publicKey ?? null, devices: devices.map((d) => ({ id: d.id, label: d.label || "A browser", endpoint: d.endpoint, created_date: d.created_date, last_sent_at: d.last_sent_at ?? null })) },
+    };
   });
 
 export const saveEmailSettings = createServerFn({ method: "POST" })
   .middleware([requireUser])
-  .validator(z.object({ tenantId: id, prefs: z.object(Object.fromEntries(Object.keys(EMAIL_KINDS).map((k) => [k, z.boolean()]))), timeZone: timeZoneInput }))
+  .validator(z.object({ tenantId: id, prefs: kindFlags, pushPrefs: kindFlags.optional(), timeZone: timeZoneInput }))
   .handler(async ({ data, context }) => {
     const { entities, membership } = await requireWorkspaceRole(context, data.tenantId);
-    await entities.Membership.update(membership.id, { email_prefs: data.prefs, ...zoneChange(membership, data.timeZone) });
-    return { prefs: data.prefs };
+    await entities.Membership.update(membership.id, { email_prefs: data.prefs, ...(data.pushPrefs ? { push_prefs: data.pushPrefs } : {}), ...zoneChange(membership, data.timeZone) });
+    return { prefs: data.prefs, pushPrefs: data.pushPrefs ?? pushPrefs(membership) };
+  });
+
+// ---------- Push devices ----------
+
+const MAX_DEVICES = 10;
+
+/** Save this browser's push subscription for the caller in this workspace (replacing the same browser's old one). */
+export const addPushDevice = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .validator(z.object({
+    tenantId: id,
+    subscription: z.object({ endpoint: z.string().max(1000), keys: z.object({ p256dh: z.string().max(200), auth: z.string().max(100) }) }),
+    label: z.string().max(60).optional(),
+  }))
+  .handler(async ({ data, context }) => {
+    const { entities, workspace } = await requireWorkspaceRole(context, data.tenantId);
+    if (!(await readVapid().catch(() => null))) throw new AccessError("Push notifications aren't set up for this app yet.", 503);
+    const problems = checkSubscription(data.subscription);
+    if (problems.length) throw new AccessError(problems.join(" "), 400);
+    const email = normalizeEmail(context.user.email);
+    const mine = await entities.PushSubscription.filter({ tenant_id: workspace.id, user_email: email }, "-created_date", 50);
+    const same = mine.find((d) => d.endpoint === data.subscription.endpoint);
+    const fields = { p256dh: data.subscription.keys.p256dh, auth: data.subscription.keys.auth, label: oneLine(data.label || "A browser", 60), failures: 0 };
+    if (same) {
+      await entities.PushSubscription.update(same.id, fields);
+      return { id: same.id };
+    }
+    // Keep the newest few; a browser that stopped answering is cleaned up when sending fails.
+    for (const old of mine.slice(MAX_DEVICES - 1)) await entities.PushSubscription.delete(old.id).catch(() => null);
+    const created = await entities.PushSubscription.create({ tenant_id: workspace.id, user_email: email, endpoint: data.subscription.endpoint, ...fields });
+    return { id: created.id };
+  });
+
+export const removePushDevice = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .validator(z.object({ tenantId: id, deviceId: id.optional(), endpoint: z.string().max(1000).optional() }))
+  .handler(async ({ data, context }) => {
+    const { entities, workspace } = await requireWorkspaceRole(context, data.tenantId);
+    const email = normalizeEmail(context.user.email);
+    const mine = await entities.PushSubscription.filter({ tenant_id: workspace.id, user_email: email }, "-created_date", 50);
+    const gone = mine.filter((d) => d.id === data.deviceId || (data.endpoint && d.endpoint === data.endpoint));
+    for (const d of gone) await entities.PushSubscription.delete(d.id);
+    return { removed: gone.length };
+  });
+
+/** Send a test notification to the caller's own devices, so they can see push works. */
+export const sendTestPush = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .validator(z.object({ tenantId: id }))
+  .handler(async ({ data, context }) => {
+    const { entities, workspace } = await requireWorkspaceRole(context, data.tenantId);
+    const vapid = await readVapid().catch(() => null);
+    if (!vapid) throw new AccessError("Push notifications aren't set up for this app yet.", 503);
+    const email = normalizeEmail(context.user.email);
+    const devices = await entities.PushSubscription.filter({ tenant_id: workspace.id, user_email: email }, "-created_date", 10);
+    if (!devices.length) throw new AccessError("Turn on push on a device first.", 409);
+    const payload = { title: "Push notifications are on", body: `You'll get notifications from ${oneLine(workspace.name, 60)} here.`, url: `/w/${workspace.id}/work`, tag: "test" };
+    const results = await Promise.all(devices.map(async (d) => {
+      const r = await sendWebPush({ subscription: { endpoint: d.endpoint, keys: { p256dh: d.p256dh, auth: d.auth } }, payload, vapid });
+      if (r.gone) await entities.PushSubscription.delete(d.id).catch(() => null);
+      return r;
+    }));
+    return { sent: results.filter((r) => r.ok).length, removed: results.filter((r) => r.gone).length, total: devices.length };
   });

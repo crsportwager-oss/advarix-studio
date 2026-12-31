@@ -57,6 +57,7 @@ Built on the Base44 TanStack Start starter (copied unchanged from the owner's ad
 | My work: your tasks grouped by due date and comments that mention you, with new mentions marked | `/w/:id/work` | Built |
 | Email notifications: mentions, task assignments, replies, outside reviewer feedback and invitations; per-workspace email settings, one-click unsubscribe, repeat and daily limits | My work → Email settings; unsubscribe page at `/api/public-routes/email/:token` | Built |
 | Due-date reminder emails: one email per person around 8:00 their time, listing tasks due tomorrow, due today and overdue since yesterday; each reminder sent once per due date | Sent when the ledger wakes `/api/public-routes/tick/reminders` (signed) every 15 minutes | Built (needs the ledger running with `APP_URL`) |
+| Push notifications: each member turns them on per device (browser, Android, or iPhone/iPad from the Home Screen) and picks which kinds per workspace, next to the email switches; same kinds and limits as email, never invitations; encrypted end to end with standard Web Push, no third-party service; send a test from Notification settings | My work → Notification settings | Built (needs the `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY` secrets) |
 | Activity log: workspace activity (members, projects, assets, rights, creation, billing, budgets, reviews) with filters and CSV, and the ledger's spending audit | `/w/:id/activity` | Built |
 | Plan admin (platform admins) | `/admin/plans` | Built |
 | Paid image generation (price → approve → generate → charge for what's delivered), history | `/w/:id/projects/:pid?tab=create` | Built; switched off until billing is connected and a price is set |
@@ -64,7 +65,7 @@ Built on the Base44 TanStack Start starter (copied unchanged from the owner's ad
 | Credits and history | `/w/:id/credits` | Built; says "Billing isn't connected" until the ledger secrets are set |
 | Settings | `/w/:id/settings` | Built |
 
-How it was checked: the app builds and lints; 196 tests pass, including the workspace access checks; every screen was rendered in a browser with sample data (the browser stood in for Base44, so no real sign-in or data was used). **Not yet tested against a real Base44 app**, because none is connected.
+How it was checked: the app builds and lints; 207 tests pass, including the RFC 8291 push encryption example, including the workspace access checks; every screen was rendered in a browser with sample data (the browser stood in for Base44, so no real sign-in or data was used). **Not yet tested against a real Base44 app**, because none is connected.
 
 Briefs and assets, how they work:
 - Approved brief versions are locked; revising creates a new version that needs approval again (owner, admin or reviewer). Saving checks the project's brand kit for banned words.
@@ -92,7 +93,7 @@ Plans and subscriptions, how they work:
 - Plans live in the `Plan` table, edited at `/admin/plans`, with a monthly price, a yearly price or both, and credits per month. A plan can't go on sale below any model's margin floor.
 - A subscription starts only after the server confirms the first payment with the provider. Credits are added at the start of each month of the plan, once each (the ledger records every month by its own key), and only for months confirmed as paid: the first payment covers its whole first period; later renewals are confirmed by the provider's paid-through date, which only Base44 Payments reports (blocker 18).
 - Because Base44 sends no renewal notifications, subscriptions are brought up to date whenever the Plan page is opened.
-- Notification emails (mentions, assignments, replies, reviewer feedback, invitations) go through Base44's built-in email. They carry links only once `APP_URL` is set, and there are no push notifications. Due-date reminders need the ledger running with `APP_URL` set, because Base44 apps can't run timers themselves.
+- Notification emails (mentions, assignments, replies, reviewer feedback, invitations) go through Base44's built-in email. They carry links only once `APP_URL` is set. Push notifications need the VAPID keys stored as Base44 secrets; push hasn't been tried on real phones yet, because there's no deployed app to subscribe to. Due-date reminders need the ledger running with `APP_URL` set, because Base44 apps can't run timers themselves.
 - Upgrades start the new plan straight away and end the old one only after the new payment clears. Cheaper plans or periods wait until the current plan ends. Cancelling takes effect at the end of the paid period. There are no free trials (Section 42 requires trial abuse protection first).
 
 Next: connect the Base44 app, the ledger and a payment provider (Base44 Payments for confirmed renewals); decide refund terms and tax; create plans and packs; then try test-mode purchases.

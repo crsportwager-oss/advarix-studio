@@ -1,6 +1,9 @@
 /** Due-date reminder emails (src/lib/reminders.server.js, tick-auth.server.js, notify.js) and the ledger's app ticker. */
 import { createHmac } from 'node:crypto';
+import { createECDH } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
+// @ts-expect-error plain JavaScript module from the Base44 app
+import { importVapidKey } from '../../../src/lib/webpush.server.js';
 import { TICK_PATH, appOrigin, startAppTicker, tickApp } from '../src/appTicker.js';
 import { verifySignature } from '../src/server.js';
 // @ts-expect-error plain JavaScript module from the Base44 app
@@ -45,7 +48,7 @@ describe('reminder rules', () => {
 });
 
 function world() {
-  const tables: Record<string, Map<string, Rec>> = { Task: new Map(), Workspace: new Map(), Membership: new Map(), Project: new Map(), EmailNotification: new Map() };
+  const tables: Record<string, Map<string, Rec>> = { Task: new Map(), Workspace: new Map(), Membership: new Map(), Project: new Map(), EmailNotification: new Map(), PushSubscription: new Map() };
   let n = 0;
   const match = (r: Rec, q: Rec) => Object.entries(q).every(([k, v]) => {
     if (v && typeof v === 'object' && !Array.isArray(v)) {
@@ -69,8 +72,8 @@ function world() {
   member('m3', 'lena@example.com', { email_prefs: { due_reminder: false } });
   const task = (id: string, o: Rec) => tables.Task!.set(id, { id, tenant_id: 'ws1', project_id: 'p1', title: id, status: 'open', ...o });
   const sent: Rec[] = [];
-  const sweep = (now: number) => runReminderSweep({ entities, send: async (m: Rec) => { sent.push(m); }, appUrl: 'https://studio.example.com', now });
-  const sweepWith = (send: (m: Rec) => Promise<void>, now: number) => runReminderSweep({ entities, send, appUrl: null, now });
+  const sweep = (now: number, extra: Rec = {}) => runReminderSweep({ entities, send: async (m: Rec) => { sent.push(m); }, appUrl: 'https://studio.example.com', now, vapid: null, ...extra });
+  const sweepWith = (send: (m: Rec) => Promise<void>, now: number) => runReminderSweep({ entities, send, appUrl: null, now, vapid: null });
   return { tables, task, sent, sweep, sweepWith };
 }
 
@@ -109,6 +112,22 @@ describe('reminder sweep', () => {
     w.tables.Task!.set('Tokyo task', { ...w.tables.Task!.get('Tokyo task')!, due_date: '2027-01-12' });
     await w.sweep(at('2027-01-10T23:45:00Z'));
     expect(w.sent.map((m) => m.subject)).toEqual(['Due today: Tokyo task', 'Due tomorrow: Tokyo task']);
+  });
+  it('reaches people who chose push only, once push is set up and they have a device', async () => {
+    const w = world();
+    w.task('t1', { assignee_email: 'lena@example.com', due_date: '2027-01-10' }); // lena has reminder emails off
+    expect(await w.sweep(at('2027-01-10T09:00:00Z'))).toMatchObject({ people: 0 });
+    const v = createECDH('prime256v1'); v.generateKeys();
+    const vapid = { publicKey: v.getPublicKey().toString('base64url'), signingKey: await importVapidKey(v.getPublicKey().toString('base64url'), v.getPrivateKey().toString('base64url')), subject: 'https://studio.example.com' };
+    expect(await w.sweep(at('2027-01-10T09:00:00Z'), { vapid })).toMatchObject({ people: 0 });
+    const ua = createECDH('prime256v1'); ua.generateKeys();
+    w.tables.PushSubscription!.set('d1', { id: 'd1', tenant_id: 'ws1', user_email: 'lena@example.com', endpoint: 'https://fcm.googleapis.com/fcm/send/l', p256dh: ua.getPublicKey().toString('base64url'), auth: Buffer.alloc(16, 3).toString('base64url') });
+    const pushed: string[] = [];
+    const s = await w.sweep(at('2027-01-10T09:00:00Z'), { vapid, pushFetch: async (u: string) => { pushed.push(u); return { status: 201 }; } });
+    expect(s).toMatchObject({ people: 1, emails: 0, pushes: 1 });
+    expect(w.sent).toHaveLength(0);
+    expect(pushed).toEqual(['https://fcm.googleapis.com/fcm/send/l']);
+    expect(w.tables.Task!.get('t1')!.reminders_sent).toEqual(['2027-01-10:today']);
   });
   it('tries again next time when sending fails', async () => {
     const w = world();

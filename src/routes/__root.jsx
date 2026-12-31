@@ -13,11 +13,14 @@ export const Route = createRootRoute({
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
       { title: "Advarix Studio" },
+      { name: "theme-color", content: "#070a14" },
       { name: "description", content: "Advarix Studio: plan, produce and publish AI media for your brand, with clear costs up front." },
     ],
     // No icon link: the platform adds the app's logo when serving.
     links: [
       { rel: "stylesheet", href: appCss },
+      // Lets the app be added to a phone's Home Screen; iPhone and iPad allow push only from there.
+      { rel: "manifest", href: "/manifest.webmanifest" },
     ],
   }),
   errorComponent: DefaultCatchBoundary,

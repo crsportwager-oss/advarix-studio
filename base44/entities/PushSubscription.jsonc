@@ -1,0 +1,71 @@
+// Access: platform admins only. Workspace members reach this data through server functions
+// that check their membership and role first (see docs/BASE44_LAYOUT.md, "Access rules").
+{
+  "name": "PushSubscription",
+  "type": "object",
+  "description": "One browser or device that gets push notifications for a member of a workspace",
+  "properties": {
+    "tenant_id": {
+      "type": "string",
+      "description": "Workspace this record belongs to. Every server query must filter by this."
+    },
+    "user_email": {
+      "type": "string",
+      "description": "Member it belongs to"
+    },
+    "endpoint": {
+      "type": "string",
+      "description": "The browser push service address (Google, Mozilla, Apple or Microsoft only)"
+    },
+    "p256dh": {
+      "type": "string",
+      "description": "The browser's public encryption key (base64url)"
+    },
+    "auth": {
+      "type": "string",
+      "description": "The browser's push authentication secret (base64url)"
+    },
+    "label": {
+      "type": "string",
+      "description": "Device name shown to the member, e.g. Chrome on macOS"
+    },
+    "last_sent_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Last time a notification was accepted for it"
+    },
+    "failures": {
+      "type": "number",
+      "description": "Failed sends in a row; removed after 5"
+    }
+  },
+  "required": [
+    "tenant_id",
+    "user_email",
+    "endpoint",
+    "p256dh",
+    "auth"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}
