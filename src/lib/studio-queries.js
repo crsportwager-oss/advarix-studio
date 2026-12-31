@@ -8,6 +8,7 @@ import { getActivity, getSpendingAudit } from "@/lib/activity-fns";
 import { getComments, getEmailSettings, getMyWork, getTasks } from "@/lib/collab-fns";
 import { INBOX } from "@/lib/inbox";
 import { getInbox, getInboxSummary } from "@/lib/inbox-fns";
+import { getNotificationPolicy } from "@/lib/notify-admin-fns";
 import { getBriefs, listAssets } from "@/lib/library-fns";
 import { listConsents, listLicences } from "@/lib/rights-fns";
 import { getCredits, getMyWorkspaces, getProject, getWorkspace, listBrands, listMembers, listProjects } from "@/lib/server-fns";
@@ -84,5 +85,7 @@ export const inboxQuery = (tenantId, unreadOnly) =>
     initialPageParam: null,
     getNextPageParam: (last) => last.nextCursor ?? undefined,
   });
+export const notificationPolicyQuery = (tenantId) =>
+  queryOptions({ queryKey: ["ws", tenantId, "notification-policy"], queryFn: () => getNotificationPolicy({ data: { tenantId } }) });
 export const emailSettingsQuery = (tenantId) =>
   queryOptions({ queryKey: ["ws", tenantId, "email-settings"], queryFn: () => getEmailSettings({ data: { tenantId } }) });

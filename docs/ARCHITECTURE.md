@@ -49,6 +49,8 @@ Every notification also goes to the recipient's in-app inbox (`InboxItem`, writt
 
 The same wake-up then sends daily and weekly summary emails (`src/lib/digest.server.js`), after the reminders so a daily summary includes that morning's reminder. Members on a summary don't get emails one by one (`heldForDigest` in `src/lib/notify.js`); their summary lists the unread inbox items that arrived since the last one.
 
+Owners and admins set `Workspace.notification_policy` (Settings → Notifications): whether notification emails and push are allowed in the workspace, and the defaults for members who haven't made their own choices. Every notification decision reads it through `normalizePolicy`, `wants`, `wantsPush` and `deliveryOf` in `src/lib/notify.js`; a member's own saved choices always win over the defaults, and the workspace switches win over both. `default_email_delivery` copies the default delivery so the summary sweep can find those workspaces.
+
 A video job follows the same flow, with the worker polling the provider and assembly running on a render worker.
 
 ## Security boundaries

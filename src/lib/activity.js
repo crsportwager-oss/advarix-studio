@@ -19,6 +19,7 @@ export const ACTIONS = {
   "workspace.create": ["workspace", "created the workspace"],
   "workspace.rename": ["workspace", "renamed the workspace to"],
   "workspace.onboarding": ["workspace", "finished setting up"],
+  "workspace.notifications": ["workspace", "changed the workspace's notification settings"],
   "member.invite": ["members", "invited"],
   "member.join": ["members", "joined the workspace"],
   "member.decline": ["members", "declined the invitation"],

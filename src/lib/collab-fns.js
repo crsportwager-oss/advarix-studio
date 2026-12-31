@@ -8,7 +8,7 @@ import { requireUser } from "@/lib/auth-middleware";
 import {
   COLLAB, COMMENT_ROLES, TASK_ROLES, checkCommentBody, checkTask, commentRights, extractMentions, sortTasks, taskRights, toThreads,
 } from "@/lib/collab";
-import { DELIVERY, EMAIL_KINDS, REMINDER_HOUR, deliveryOf, emailPrefs, oneLine, pushPrefs, validTimeZone } from "@/lib/notify";
+import { DELIVERY, EMAIL_KINDS, REMINDER_HOUR, deliveryOf, emailPrefs, normalizePolicy, oneLine, pushPrefs, usesDefaults, validTimeZone } from "@/lib/notify";
 import { updateCommentText } from "@/lib/inbox.server";
 import { readVapid } from "@/lib/notify.server";
 import { checkSubscription, sendWebPush } from "@/lib/webpush.server";
@@ -300,6 +300,17 @@ export const getMyWork = createServerFn({ method: "GET" })
   });
 
 const timeZoneInput = z.string().max(64).optional();
+/**
+ * Saving makes the member's choices their own, so later changes to the workspace defaults don't
+ * move them. Switching to a summary starts its window now, so the first one doesn't repeat emails
+ * already sent; keeping the same delivery keeps the window, so nothing waiting is lost.
+ */
+function deliveryChange(membership, policy, delivery) {
+  if (delivery !== deliveryOf(membership, policy)) return { email_delivery: delivery, digest_last_at: new Date().toISOString(), digest_last_date: null };
+  if (membership.email_delivery) return {};
+  const window = membership.digest_last_at ?? normalizePolicy(policy).delivery_since;
+  return { email_delivery: delivery, ...(window ? { digest_last_at: window } : {}) };
+}
 const kindFlags = z.object(Object.fromEntries(Object.keys(EMAIL_KINDS).map((k) => [k, z.boolean()])));
 /** The browser's time zone, if it's real and different from what's saved. */
 const zoneChange = (membership, tz) => {
@@ -325,11 +336,14 @@ export const getEmailSettings = createServerFn({ method: "GET" })
   .validator(z.object({ tenantId: id }))
   .handler(async ({ data, context }) => {
     const { entities, workspace, membership } = await requireWorkspaceRole(context, data.tenantId);
+    const policy = workspace.notification_policy ?? null;
     const email = normalizeEmail(context.user.email);
     const vapid = await readVapid().catch(() => null);
     const devices = await entities.PushSubscription.filter({ tenant_id: workspace.id, user_email: email }, "-created_date", 10);
     return {
-      prefs: emailPrefs(membership), pushPrefs: pushPrefs(membership), delivery: deliveryOf(membership), email, timeZone: membership.reminder_timezone ?? null, reminderHour: REMINDER_HOUR,
+      prefs: emailPrefs(membership, policy), pushPrefs: pushPrefs(membership, policy), delivery: deliveryOf(membership, policy), email,
+      // What the workspace's admins allow; the dialog shows switches as off and locked when not.
+      allowed: { email: normalizePolicy(policy).email, push: normalizePolicy(policy).push }, usesDefaults: usesDefaults(membership), timeZone: membership.reminder_timezone ?? null, reminderHour: REMINDER_HOUR,
       // The VAPID public key isn't secret: browsers need it to subscribe.
       push: { ready: Boolean(vapid), publicKey: vapid?.publicKey ?? null, devices: devices.map((d) => ({ id: d.id, label: d.label || "A browser", endpoint: d.endpoint, created_date: d.created_date, last_sent_at: d.last_sent_at ?? null })) },
     };
@@ -339,17 +353,17 @@ export const saveEmailSettings = createServerFn({ method: "POST" })
   .middleware([requireUser])
   .validator(z.object({ tenantId: id, prefs: kindFlags, pushPrefs: kindFlags.optional(), delivery: z.enum(Object.keys(DELIVERY)).optional(), timeZone: timeZoneInput }))
   .handler(async ({ data, context }) => {
-    const { entities, membership } = await requireWorkspaceRole(context, data.tenantId);
-    const delivery = data.delivery ?? deliveryOf(membership);
+    const { entities, workspace, membership } = await requireWorkspaceRole(context, data.tenantId);
+    const policy = workspace.notification_policy ?? null;
+    const delivery = data.delivery ?? deliveryOf(membership, policy);
     const change = {
       email_prefs: data.prefs,
       ...(data.pushPrefs ? { push_prefs: data.pushPrefs } : {}),
       ...zoneChange(membership, data.timeZone),
-      // Switching to a summary starts its window now, so the first one doesn't repeat emails already sent.
-      ...(delivery !== deliveryOf(membership) ? { email_delivery: delivery, digest_last_at: new Date().toISOString(), digest_last_date: null } : {}),
+      ...deliveryChange(membership, policy, delivery),
     };
     await entities.Membership.update(membership.id, change);
-    return { prefs: data.prefs, pushPrefs: data.pushPrefs ?? pushPrefs(membership), delivery };
+    return { prefs: data.prefs, pushPrefs: data.pushPrefs ?? pushPrefs(membership, policy), delivery, usesDefaults: false };
   });
 
 // ---------- Push devices ----------
@@ -367,6 +381,7 @@ export const addPushDevice = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { entities, workspace } = await requireWorkspaceRole(context, data.tenantId);
     if (!(await readVapid().catch(() => null))) throw new AccessError("Push notifications aren't set up for this app yet.", 503);
+    if (!normalizePolicy(workspace.notification_policy).push) throw new AccessError("Push notifications are turned off for this workspace by its admins.", 409);
     const problems = checkSubscription(data.subscription);
     if (problems.length) throw new AccessError(problems.join(" "), 400);
     const email = normalizeEmail(context.user.email);
@@ -403,6 +418,7 @@ export const sendTestPush = createServerFn({ method: "POST" })
     const { entities, workspace } = await requireWorkspaceRole(context, data.tenantId);
     const vapid = await readVapid().catch(() => null);
     if (!vapid) throw new AccessError("Push notifications aren't set up for this app yet.", 503);
+    if (!normalizePolicy(workspace.notification_policy).push) throw new AccessError("Push notifications are turned off for this workspace by its admins.", 409);
     const email = normalizeEmail(context.user.email);
     const devices = await entities.PushSubscription.filter({ tenant_id: workspace.id, user_email: email }, "-created_date", 10);
     if (!devices.length) throw new AccessError("Turn on push on a device first.", 409);

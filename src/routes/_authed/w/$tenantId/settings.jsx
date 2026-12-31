@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { toast } from "sonner";
+import { WorkspaceNotifications } from "@/components/studio/WorkspaceNotifications";
 import { MODE_LABELS, PageHeader, TIER_LABELS, friendlyError } from "@/components/studio/parts";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -51,6 +52,8 @@ function SettingsPage() {
             <div><dt className="text-muted-foreground">Quality tier</dt><dd>{TIER_LABELS[ob?.tier] ?? "Economy"}</dd></div>
           </dl>
         </section>
+
+        {canManage && <WorkspaceNotifications tenantId={tenantId} />}
 
         <section className="rounded-2xl border border-border bg-card p-6" aria-labelledby="sec-h">
           <h2 id="sec-h" className="font-medium">Your security</h2>

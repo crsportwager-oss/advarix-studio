@@ -20,22 +20,43 @@ export const LIMITS = {
   subject: 150,
 };
 
-/** A member's choices with defaults filled in. */
-export function emailPrefs(membership) {
-  const saved = membership?.email_prefs ?? {};
-  return Object.fromEntries(Object.keys(EMAIL_KINDS).map((k) => [k, saved[k] !== false]));
+/**
+ * A workspace's notification rules, set by its owners and admins (Workspace.notification_policy):
+ * - email / push: whether notification emails or push are allowed at all in this workspace
+ *   (invitations and the in-app inbox are never affected);
+ * - defaults: what members who haven't changed their own settings get.
+ * Missing values mean everything on, one email at a time.
+ */
+export function normalizePolicy(raw) {
+  const p = raw && typeof raw === "object" ? raw : {};
+  const flags = (v) => Object.fromEntries(Object.keys(EMAIL_KINDS).map((k) => [k, v?.[k] !== false]));
+  return {
+    email: p.email !== false,
+    push: p.push !== false,
+    defaults: {
+      email: flags(p.defaults?.email),
+      push: flags(p.defaults?.push),
+      delivery: ["instant", "daily", "weekly"].includes(p.defaults?.delivery) ? p.defaults.delivery : "instant",
+    },
+    // When the default delivery last changed: a member on the default starts their summary window here.
+    delivery_since: typeof p.delivery_since === "string" ? p.delivery_since : null,
+  };
 }
 
-/** Whether a member wants this kind of email. */
-export const wants = (membership, kind) => TRANSACTIONAL.has(kind) || (EMAIL_KINDS[kind] ? emailPrefs(membership)[kind] : false);
+const choices = (saved, defaults) => Object.fromEntries(Object.keys(EMAIL_KINDS).map((k) => [k, typeof saved?.[k] === "boolean" ? saved[k] : defaults[k]]));
 
-/** A member's push choices, same kinds as email, all on until changed (they only matter once a device is added). */
-export function pushPrefs(membership) {
-  const saved = membership?.push_prefs ?? {};
-  return Object.fromEntries(Object.keys(EMAIL_KINDS).map((k) => [k, saved[k] !== false]));
-}
+/** A member's email choices: their own where they've made them, otherwise the workspace defaults. */
+export const emailPrefs = (membership, policy) => choices(membership?.email_prefs, normalizePolicy(policy).defaults.email);
+/** Whether a member wants this kind of email, and the workspace allows it. Invitations always go. */
+export const wants = (membership, kind, policy) => TRANSACTIONAL.has(kind) || (Boolean(EMAIL_KINDS[kind]) && normalizePolicy(policy).email && emailPrefs(membership, policy)[kind]);
+
+/** A member's push choices (they only matter once a device is added). */
+export const pushPrefs = (membership, policy) => choices(membership?.push_prefs, normalizePolicy(policy).defaults.push);
 /** Invitations never go by push: the person isn't a member yet. */
-export const wantsPush = (membership, kind) => Boolean(EMAIL_KINDS[kind]) && pushPrefs(membership)[kind];
+export const wantsPush = (membership, kind, policy) => Boolean(EMAIL_KINDS[kind]) && normalizePolicy(policy).push && pushPrefs(membership, policy)[kind];
+
+/** Whether a member has made any notification choices of their own (otherwise the defaults apply). */
+export const usesDefaults = (membership) => !membership?.email_prefs && !membership?.push_prefs && !membership?.email_delivery;
 
 /**
  * Whether the flood limits allow another email. `history` is this person's earlier emails in the
@@ -95,18 +116,18 @@ export const DELIVERY = {
   daily: { label: "Daily summary", help: `One email around ${REMINDER_HOUR}:00 your time with everything unread from the last day, due-date reminders included.` },
   weekly: { label: "Weekly summary", help: `One email on Monday around ${REMINDER_HOUR}:00 your time with everything unread from the week. Due-date reminders still come on the day.` },
 };
-export const deliveryOf = (membership) => (DELIVERY[membership?.email_delivery] ? membership.email_delivery : "instant");
+export const deliveryOf = (membership, policy) => (DELIVERY[membership?.email_delivery] ? membership.email_delivery : normalizePolicy(policy).defaults.delivery);
 
 /** Whether this email waits for the member's summary instead of going now. */
-export function heldForDigest(membership, kind) {
+export function heldForDigest(membership, kind, policy) {
   if (TRANSACTIONAL.has(kind) || !EMAIL_KINDS[kind]) return false;
-  const mode = deliveryOf(membership);
+  const mode = deliveryOf(membership, policy);
   return mode === "daily" || (mode === "weekly" && kind !== "due_reminder");
 }
 
 /** The local date a summary is due for this member right now, or null. Weekly summaries go on Mondays. */
-export function digestDue(membership, now = Date.now()) {
-  const mode = deliveryOf(membership);
+export function digestDue(membership, now = Date.now(), policy = null) {
+  const mode = deliveryOf(membership, policy);
   if (mode === "instant") return null;
   const clock = localClock(now, membership.reminder_timezone);
   if (clock.hour < REMINDER_HOUR) return null;
@@ -281,3 +302,21 @@ ${esc(why)}${manage === "unsubscribe" ? ` <a href="${esc(unsubscribeUrl)}" style
 </td></tr></table></td></tr></table></body></html>`;
   return { subject, html, text };
 }
+
+/** Counts for the overview: how members' notifications are set up in this workspace. */
+/** Counts only, never names: safe to show workspace admins. */
+export function policyOverview(members, devices, policy) {
+  const withPush = new Set(devices.map((d) => emailKey(d.user_email)));
+  const delivery = Object.fromEntries(Object.keys(DELIVERY).map((k) => [k, 0]));
+  const emailOff = Object.fromEntries(Object.keys(EMAIL_KINDS).map((k) => [k, 0]));
+  let defaults = 0;
+  for (const m of members) {
+    if (usesDefaults(m)) defaults += 1;
+    delivery[deliveryOf(m, policy)] += 1;
+    const prefs = emailPrefs(m, policy);
+    for (const k of Object.keys(EMAIL_KINDS)) if (!prefs[k]) emailOff[k] += 1;
+  }
+  return { members: members.length, usingDefaults: defaults, delivery, emailOff, withPush: members.filter((m) => withPush.has(emailKey(m.user_email))).length };
+}
+
+const emailKey = (e) => String(e ?? "").trim().toLowerCase();
