@@ -67,4 +67,10 @@ export const ledger = {
   reserve: (jobId, actorId) => callLedger(`/v1/jobs/${encodeURIComponent(jobId)}/reserve`, { actorId }),
   cancel: (jobId, actorId) => callLedger(`/v1/jobs/${encodeURIComponent(jobId)}/cancel`, { actorId }),
   approveOverrun: (jobId, input) => callLedger(`/v1/jobs/${encodeURIComponent(jobId)}/overrun`, input),
+  entries: (tenantId, actorId, limit = 50) => callLedger("/v1/ledger/entries", { tenantId, actorId, limit }),
+  syncTenant: (tenantId, name) => callLedger("/v1/tenants", { tenantId, name }),
+  syncMember: (tenantId, userId, role, status = "active") => callLedger("/v1/memberships", { tenantId, userId, role, status }),
 };
+
+/** True when the error means billing is simply not connected yet (no secrets set). */
+export const isLedgerOffline = (error) => error instanceof LedgerError && error.code === "PROVIDER_UNAVAILABLE";

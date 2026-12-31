@@ -29,3 +29,24 @@ Last updated 2026-12-31. Nothing is marked **Done**: under Section 0.4 a section
 ## Not done yet
 
 See `REQUIREMENTS_MATRIX.md` for every section and `BLOCKERS.md` for what is needed from the owner.
+
+## User interface (started 2026-12-31)
+
+Built on the Base44 TanStack Start starter (copied unchanged from the owner's advarixlive app), in the Advarix dark theme.
+
+| Screen | Path | State |
+|---|---|---|
+| Home page | `/` | Built |
+| Sign in, register, forgot/reset password, two-factor | `/login`, `/register`, `/forgot-password`, `/reset-password`, `/mfa` | Base44's own screens, wired in |
+| Workspaces (list, create, accept invitations) | `/workspaces` | Built |
+| Workspace overview | `/w/:id` | Built |
+| Onboarding (Section 5, five questions, skippable) | `/w/:id/onboarding` | Built |
+| Projects list and detail | `/w/:id/projects`, `/w/:id/projects/:projectId` | Built (generation shows "coming soon") |
+| Brand kits | `/w/:id/brands` | Built |
+| Team and roles | `/w/:id/team` | Built (invites appear on sign-in; no email provider yet) |
+| Credits and history | `/w/:id/credits` | Built; says "Billing isn't connected" until the ledger secrets are set |
+| Settings | `/w/:id/settings` | Built |
+
+How it was checked: the app builds and lints; 53 tests pass, including the workspace access checks; every screen was rendered in a browser with sample data (the browser stood in for Base44, so no real sign-in or data was used). **Not yet tested against a real Base44 app**, because none is connected.
+
+Next: connect the Base44 app; then briefs, asset library, consent records and the first paid job flow (estimate → approve → run).

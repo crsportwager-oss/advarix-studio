@@ -353,6 +353,48 @@ export class CostGateway {
     return toJob(r.rows[0]);
   }
 
+  /**
+   * Register a workspace (or update its name) and make sure it has a credit account. Idempotent.
+   * Called by the Base44 app's server code, which has already checked the caller owns the workspace.
+   */
+  async upsertTenant(p: { tenantId: string; name: string }): Promise<Balance> {
+    if (!p.tenantId?.trim() || !p.name?.trim()) throw new AdvarixError('VALIDATION_FAILED', 'tenantId and name are required.');
+    return withTx(this.db, async (tx) => {
+      await tx.query(
+        `INSERT INTO tenants (id, name) VALUES ($1, $2) ON CONFLICT (id) DO UPDATE SET name = EXCLUDED.name`,
+        [p.tenantId, p.name.slice(0, 200)],
+      );
+      await tx.query('INSERT INTO credit_accounts (tenant_id) VALUES ($1) ON CONFLICT DO NOTHING', [p.tenantId]);
+      return this.lockAccount(tx, p.tenantId);
+    });
+  }
+
+  /** Mirror a member's role from the Base44 app, so the ledger can enforce spending permissions itself. Idempotent. */
+  async upsertMembership(p: { tenantId: string; userId: string; role: Role; teamId?: string | null; status?: 'active' | 'revoked' }): Promise<void> {
+    const roles: Role[] = ['owner', 'admin', 'editor', 'reviewer', 'viewer', 'billing'];
+    if (!roles.includes(p.role)) throw new AdvarixError('VALIDATION_FAILED', 'Unknown role.');
+    if (!p.userId?.trim()) throw new AdvarixError('VALIDATION_FAILED', 'userId is required.');
+    await this.db.query(
+      `INSERT INTO memberships (tenant_id, user_id, role, team_id, status) VALUES ($1,$2,$3,$4,$5)
+       ON CONFLICT (tenant_id, user_id) DO UPDATE SET role = EXCLUDED.role, team_id = EXCLUDED.team_id, status = EXCLUDED.status`,
+      [p.tenantId, p.userId, p.role, p.teamId ?? null, p.status ?? 'active'],
+    );
+  }
+
+  /** A workspace's credit history, newest first, for the user-facing ledger (Section 14). */
+  async listEntries(p: { tenantId: string; actorId: string; limit?: number }): Promise<Array<Record<string, unknown>>> {
+    await this.requireRole(this.db, p.tenantId, p.actorId, 'credits.view');
+    const limit = Math.min(Math.max(Number(p.limit ?? 50), 1), 200);
+    const r = await this.db.query(
+      `SELECT e.id, e.type, e.amount, e.available_after, e.reserved_after, e.job_id, e.reason_code, e.created_at,
+              j.provider_model_id, j.project_id, j.state AS job_state
+         FROM ledger_entries e LEFT JOIN jobs j ON j.id = e.job_id
+        WHERE e.tenant_id = $1 ORDER BY e.id DESC LIMIT $2`,
+      [p.tenantId, limit],
+    );
+    return r.rows.map((row) => ({ ...row, id: Number(row.id), amount: Number(row.amount), available_after: Number(row.available_after), reserved_after: Number(row.reserved_after) }));
+  }
+
   /** Grant credits (admin or system). Idempotent on key. */
   async grant(p: { tenantId: string; credits: number; reason: string; key: string; actorId: string }): Promise<Balance> {
     assertPositiveInt('credits', p.credits);

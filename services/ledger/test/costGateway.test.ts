@@ -356,3 +356,32 @@ describe('Section 11 and 34 extras', () => {
     expect(await gw.verifyLedger()).toEqual([]);
   });
 });
+
+describe('Workspace sync and credit history (used by the app UI)', () => {
+  it('registers a workspace and its members idempotently', async () => {
+    await gw.upsertTenant({ tenantId: 'ws-sync', name: 'First name' });
+    await gw.upsertTenant({ tenantId: 'ws-sync', name: 'Renamed' });
+    await gw.upsertMembership({ tenantId: 'ws-sync', userId: 'owner@example.com', role: 'owner' });
+    await gw.upsertMembership({ tenantId: 'ws-sync', userId: 'owner@example.com', role: 'owner' });
+    expect(await gw.getBalance('ws-sync', 'owner@example.com')).toEqual({ tenant_id: 'ws-sync', available: 0, reserved: 0 });
+    const t = await db.query(`SELECT name FROM tenants WHERE id = 'ws-sync'`);
+    expect(t.rows[0].name).toBe('Renamed');
+  });
+
+  it('revoking a member removes their access', async () => {
+    await gw.upsertMembership({ tenantId: 'ws-sync', userId: 'gone@example.com', role: 'editor' });
+    await gw.upsertMembership({ tenantId: 'ws-sync', userId: 'gone@example.com', role: 'editor', status: 'revoked' });
+    await expectCode(gw.getBalance('ws-sync', 'gone@example.com'), 'FORBIDDEN');
+  });
+
+  it('lists credit history newest first, only for members', async () => {
+    const t = 't-history';
+    await seedTenant(db, t, 100);
+    const job = await runningJob(t, 2);
+    await gw.complete(job.id, { unitsUsed: 1 });
+    const entries = await gw.listEntries({ tenantId: t, actorId: `${t}-viewer` });
+    expect(entries.map((e) => e.type)).toEqual(['release', 'consume', 'reserve', 'grant']);
+    expect(entries[1]).toMatchObject({ amount: 10, provider_model_id: MODEL, job_state: 'succeeded' });
+    await expectCode(gw.listEntries({ tenantId: t, actorId: 'stranger' }), 'FORBIDDEN');
+  });
+});
