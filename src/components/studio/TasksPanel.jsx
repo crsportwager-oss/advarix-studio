@@ -99,7 +99,9 @@ export function TasksPanel({ tenantId, projectId }) {
                     <p className={cn("break-words font-medium", done && "text-muted-foreground line-through")}>{t.title}</p>
                     {t.notes && <p className="mt-0.5 line-clamp-2 whitespace-pre-wrap text-sm text-muted-foreground">{t.notes}</p>}
                     <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                      <span className="flex items-center gap-1"><UserRound className="h-3.5 w-3.5" />{t.assignee_email ? (t.assignee_email === me ? "You" : t.assignee_email) : "Unassigned"}</span>
+                      {t.assignee_email && !members.includes(t.assignee_email)
+                        ? <span className="flex items-center gap-1 text-amber-400"><UserRound className="h-3.5 w-3.5" />{t.assignee_email} (left the workspace)</span>
+                        : <span className="flex items-center gap-1"><UserRound className="h-3.5 w-3.5" />{t.assignee_email ? (t.assignee_email === me ? "You" : t.assignee_email) : "Unassigned"}</span>}
                       {t.due_date && <Badge className={cn("gap-1", DUE_STYLE[due ?? "upcoming"])}><CalendarDays className="h-3 w-3" />{due === "overdue" ? "Overdue · " : due === "today" ? "Due today · " : "Due "}{dueLabel(t.due_date)}</Badge>}
                       {t.asset_id && <span className="flex items-center gap-1"><FileImage className="h-3.5 w-3.5" />{assetName[t.asset_id] ?? "Removed asset"}</span>}
                       {done && t.completed_by && <span>Done by {t.completed_by === me ? "you" : t.completed_by}</span>}
@@ -147,7 +149,7 @@ function TaskDialog({ tenantId, projectId, task, members, assets, me, onClose, o
               <Label>Assigned to</Label>
               <Select value={form.assignee_email ?? NONE} onValueChange={(v) => set("assignee_email")(v === NONE ? null : v)}>
                 <SelectTrigger aria-label="Assigned to"><SelectValue /></SelectTrigger>
-                <SelectContent><SelectItem value={NONE}>Unassigned</SelectItem>{members.map((m) => <SelectItem key={m} value={m}>{m === me ? `${m} (you)` : m}</SelectItem>)}</SelectContent>
+                <SelectContent><SelectItem value={NONE}>Unassigned</SelectItem>{form.assignee_email && !members.includes(form.assignee_email) && <SelectItem value={form.assignee_email} disabled>{form.assignee_email} (left)</SelectItem>}{members.map((m) => <SelectItem key={m} value={m}>{m === me ? `${m} (you)` : m}</SelectItem>)}</SelectContent>
               </Select>
             </div>
             <div className="space-y-1.5"><Label htmlFor="task-due">Due <span className="font-normal text-muted-foreground">(optional)</span></Label><Input id="task-due" type="date" value={form.due_date ?? ""} onChange={(e) => set("due_date")(e.target.value || null)} /></div>

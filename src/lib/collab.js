@@ -52,7 +52,7 @@ export function checkTask(task, members) {
   else if (title.length > COLLAB.MAX_TITLE) problems.push(`Keep the title under ${COLLAB.MAX_TITLE} characters.`);
   if (String(task?.notes ?? "").length > COLLAB.MAX_NOTES) problems.push(`Keep the notes under ${COLLAB.MAX_NOTES.toLocaleString("en-US")} characters.`);
   if (task?.assignee_email && !(members ?? []).includes(String(task.assignee_email).toLowerCase())) {
-    problems.push("Tasks can only be assigned to active members of this workspace.");
+    problems.push(`${String(task.assignee_email).toLowerCase()} isn't in this workspace any more. Assign the task to someone else or leave it unassigned.`);
   }
   if (task?.due_date && !validDay(task.due_date)) problems.push("The due date isn't a real date.");
   return problems;
@@ -110,3 +110,9 @@ export function sortTasks(tasks) {
     return String(a.created_date).localeCompare(String(b.created_date));
   });
 }
+
+/** Open tasks assigned to this person (a member being removed): they stay assigned, so the remover is told. */
+export const openTasksFor = (tasks, email) => {
+  const who = String(email ?? "").trim().toLowerCase();
+  return (tasks ?? []).filter((t) => t.status !== "done" && String(t.assignee_email ?? "").toLowerCase() === who).length;
+};

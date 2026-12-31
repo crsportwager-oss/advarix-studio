@@ -11,6 +11,7 @@ import { logActivity } from "@/lib/activity.server";
 import { requireUser } from "@/lib/auth-middleware";
 import { isLedgerOffline, ledger } from "@/lib/ledger.server";
 import { INVITE_DAYS, inviteAction } from "@/lib/invitations";
+import { openTasksFor } from "@/lib/collab";
 import { isLiveWorkspace } from "@/lib/workspace-deletion";
 import {
   AccessError,
@@ -403,11 +404,15 @@ export const removeMember = createServerFn({ method: "POST" })
     if (!isSelf && target.role === "owner" && membership.role !== "owner") throw new AccessError("Only an owner can remove an owner.");
     await assertNotLastOwner(entities, workspace.id, target);
     await entities.Membership.update(target.id, { status: "revoked" });
+    // Their open tasks stay assigned (nothing is changed for them); the remover is told so they can reassign.
+    const openTasks = target.status === "active"
+      ? openTasksFor(await entities.Task.filter({ tenant_id: workspace.id, assignee_email: normalizeEmail(target.user_email) }, "-created_date", 500), target.user_email)
+      : 0;
     if (target.status === "active") {
       await syncLedger(() => ledger.syncMember(workspace.id, normalizeEmail(target.user_email), target.role, "revoked", target.team_id ?? null));
     }
     await logActivity({ context, entities, tenantId: workspace.id, action: isSelf ? "member.leave" : "member.remove", target: { type: "member", id: target.id, name: isSelf ? null : normalizeEmail(target.user_email) }, detail: { role: target.role, was: target.status } });
-    return { ok: true, leftWorkspace: isSelf };
+    return { ok: true, leftWorkspace: isSelf, openTasks };
   });
 
 // ───────────────────────────── credits ─────────────────────────────
