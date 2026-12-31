@@ -29,7 +29,7 @@ const withBom = (csv) => `\uFEFF${csv}`;
 export function memberHistoryCsv({ inbox, deliveries }) {
   const rows = [
     ...inbox.map((i) => ({ at: i.last_at ?? i.created_date, cells: ["Inbox", kindLabel(i.kind), i.title ?? "", i.body ?? "", i.count > 1 ? i.count : 1, i.read ? "Read" : "Unread", ""] })),
-    ...deliveries.map((d) => ({ at: d.created_date, cells: [CHANNEL[d.channel] ?? "Email", kindLabel(d.kind), "", "", 1, d.status === "sent" ? "Sent" : "Failed", d.status === "sent" ? "" : String(d.error ?? "").slice(0, 200)] })),
+    ...deliveries.map((d) => ({ at: d.created_date, cells: [CHANNEL[d.channel] ?? "Email", String(d.ref_id ?? "").startsWith("test:") ? `${kindLabel(d.kind)} (test)` : kindLabel(d.kind), "", "", 1, d.status === "sent" ? "Sent" : "Failed", d.status === "sent" ? "" : String(d.error ?? "").slice(0, 200)] })),
   ].sort((a, b) => String(b.at).localeCompare(String(a.at)));
   return withBom(toCsv([["Date (UTC)", "Where", "Kind", "Title", "Details", "Count", "Status", "Problem"], ...rows.map((r) => [utc(r.at), ...r.cells])]));
 }
@@ -38,6 +38,7 @@ export function memberHistoryCsv({ inbox, deliveries }) {
 export function deliverySummary(deliveries) {
   const counts = new Map();
   for (const d of deliveries) {
+    if (String(d.ref_id ?? "").startsWith("test:")) continue; // admins' test sends
     const key = [String(d.created_date ?? "").slice(0, 10), kindLabel(d.kind), CHANNEL[d.channel] ?? "Email", d.status === "sent" ? "Sent" : "Failed"].join("\u0000");
     counts.set(key, (counts.get(key) ?? 0) + 1);
   }

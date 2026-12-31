@@ -61,6 +61,8 @@ Notification exports (`src/lib/notify-export-fns.js`, CSV layout in `src/lib/not
 
 Notification analytics (`getNotificationAnalytics` in `src/lib/notify-analytics-fns.js`) read up to 20,000 of the workspace's delivery records and inbox items in the range with `readAll` (`src/lib/entity-pages.server.js`) and reduce them on the server with `notificationAnalytics` (`src/lib/notification-analytics.js`), which looks only at kind, channel, status and times. The page draws its charts as plain SVG (`src/components/studio/NotificationCharts.jsx`); the two series colours are validated for colour-blind separation and contrast on the card surface, and every chart has a table view.
 
+The summary email preview (`src/lib/digest-preview.server.js`, functions in `src/lib/digest-preview-fns.js`) renders the same `renderEmail("digest")` the summary run sends, from fixed sample items or the admin's own unread inbox items; it never reads another member's inbox. The page shows it in an `<iframe sandbox>` with links made inert. Test sends go only to the admin, are recorded with `ref_id` "test:digest" (at most 5 a day), and that prefix keeps them out of analytics, the delivery summary and the daily email limit.
+
 A video job follows the same flow, with the worker polling the provider and assembly running on a render worker.
 
 ## Security boundaries
