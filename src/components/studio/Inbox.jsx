@@ -1,11 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { AtSign, Bell, CalendarClock, CheckCheck, ClipboardCheck, MessageSquareReply, MessagesSquare } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { friendlyError } from "@/components/studio/parts";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { buzz, newestUnread, playChime, readInAppAlerts } from "@/lib/in-app-alerts";
 import { timeAgo, unreadLabel } from "@/lib/inbox";
 import { markInbox } from "@/lib/inbox-fns";
 import { inboxSummaryQuery } from "@/lib/studio-queries";
@@ -54,11 +55,29 @@ export function InboxRow({ item, tenantId, onOpen, compact = false }) {
 }
 
 /** The bell in the top bar: unread count, the latest few items, and a link to the full inbox. */
+/** Chime and/or buzz when something new arrives while the app is open and visible, if this browser asked for it. */
+function useInAppAlerts(data) {
+  const seen = useRef(null);
+  useEffect(() => {
+    if (!data) return;
+    const newest = newestUnread(data.items);
+    const first = seen.current === null;
+    const fresh = !first && newest && newest > seen.current;
+    if (newest > (seen.current ?? "")) seen.current = newest;
+    if (first) { seen.current = newest || ""; return; }
+    if (!fresh || data.quiet || document.visibilityState !== "visible") return;
+    const prefs = readInAppAlerts();
+    if (prefs.sound) playChime();
+    if (prefs.vibrate) buzz();
+  }, [data]);
+}
+
 export function NotificationBell({ tenantId }) {
   const [open, setOpen] = useState(false);
   const { data } = useQuery(inboxSummaryQuery(tenantId));
   const mark = useMarkInbox(tenantId);
   const unread = data?.unread ?? 0;
+  useInAppAlerts(data);
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>

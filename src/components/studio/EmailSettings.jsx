@@ -1,11 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { BellRing, Loader2, Mail, Smartphone, Trash2 } from "lucide-react";
+import { BellRing, ChevronDown, Loader2, Mail, Smartphone, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { ErrorState, Loading, friendlyError } from "@/components/studio/parts";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { DeviceAlerts, InAppAlerts } from "@/components/studio/AlertSettings";
 import { QuietHoursEditor } from "@/components/studio/QuietHours";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
@@ -14,6 +15,7 @@ import { DELIVERY, EMAIL_KINDS } from "@/lib/notify";
 import { addPushDevice, removePushDevice, saveEmailSettings, sendTestPush } from "@/lib/collab-fns";
 import { currentSubscription, deviceLabel, pushSupport, subscribeHere } from "@/lib/push-client";
 import { emailSettingsQuery } from "@/lib/studio-queries";
+import { cn } from "@/lib/utils";
 
 const browserZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
 
@@ -95,6 +97,7 @@ function SettingsDialog({ tenantId, onClose }) {
             </table>
             <p className="text-xs text-muted-foreground">Everything also appears in your inbox (the bell at the top), whatever you choose here.</p>
             <MemberQuietHours key={JSON.stringify(data.quiet)} quiet={data.quiet} quietNow={data.quietNow} zone={data.timeZone ?? browserZone() ?? "UTC"} saving={save.isPending} onSave={setQuiet} />
+            <InAppAlerts />
             <PushDevices tenantId={tenantId} push={data.push} allowed={data.allowed.push} onChange={() => queryClient.invalidateQueries({ queryKey: key })} />
             <p className="text-xs text-muted-foreground">Reminders arrive soon after {data.reminderHour}:00 in {data.timeZone ?? browserZone() ?? "UTC"}. Your time zone is taken from your browser when you open My work.</p>
             <p className="text-xs text-muted-foreground">To stop repeats, you get at most one reply notification per thread every 15 minutes, one reviewer notification per review link every 30 minutes, and 50 a day from a workspace, for email and push each.</p>
@@ -134,6 +137,7 @@ const SUPPORT_TEXT = {
 function PushDevices({ tenantId, push, allowed, onChange }) {
   const [support, setSupport] = useState("checking");
   const [hereEndpoint, setHereEndpoint] = useState(null);
+  const [openDevice, setOpenDevice] = useState(null);
   useEffect(() => {
     setSupport(pushSupport());
     currentSubscription().then((s) => setHereEndpoint(s?.endpoint ?? null)).catch(() => null);
@@ -192,9 +196,17 @@ function PushDevices({ tenantId, push, allowed, onChange }) {
           {push.devices.length > 0 && (
             <ul className="mt-3 divide-y divide-border text-sm">
               {push.devices.map((d) => (
-                <li key={d.id} className="flex items-center justify-between gap-2 py-2">
-                  <span>{d.label}{d.endpoint === hereEndpoint && <span className="text-muted-foreground"> (this device)</span>}</span>
-                  <Button size="icon" variant="ghost" className="h-8 w-8" aria-label={`Stop push on ${d.label}`} disabled={remove.isPending} onClick={() => remove.mutate(d)}><Trash2 className="h-4 w-4" /></Button>
+                <li key={d.id} className="py-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span>{d.label}{d.endpoint === hereEndpoint && <span className="text-muted-foreground"> (this device)</span>}</span>
+                    <div className="flex items-center gap-1">
+                      <Button size="sm" variant="ghost" className="h-8" aria-expanded={openDevice === d.id} onClick={() => setOpenDevice(openDevice === d.id ? null : d.id)}>
+                        Sound and vibration <ChevronDown className={cn("ml-1 h-3.5 w-3.5 transition-transform", openDevice === d.id && "rotate-180")} aria-hidden />
+                      </Button>
+                      <Button size="icon" variant="ghost" className="h-8 w-8" aria-label={`Stop push on ${d.label}`} disabled={remove.isPending} onClick={() => remove.mutate(d)}><Trash2 className="h-4 w-4" /></Button>
+                    </div>
+                  </div>
+                  {openDevice === d.id && <DeviceAlerts key={JSON.stringify(d.alerts)} tenantId={tenantId} device={d} onSaved={onChange} />}
                 </li>
               ))}
             </ul>

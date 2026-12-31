@@ -7,9 +7,17 @@ self.addEventListener("push", (event) => {
   let data = {};
   try { data = event.data ? event.data.json() : {}; } catch { data = {}; }
   const title = typeof data.title === "string" && data.title ? data.title.slice(0, 120) : "Advarix Studio";
+  const tag = typeof data.tag === "string" ? data.tag.slice(0, 64) : undefined;
+  const silent = data.silent === true;
+  // A short vibration pattern only (at most 6 steps of 1 second each); browsers that can't vibrate ignore it.
+  const vibrate = !silent && Array.isArray(data.vibrate) && data.vibrate.length <= 6 && data.vibrate.every((n) => Number.isInteger(n) && n >= 0 && n <= 1000) ? data.vibrate : undefined;
   event.waitUntil(self.registration.showNotification(title, {
     body: typeof data.body === "string" ? data.body.slice(0, 300) : "",
-    tag: typeof data.tag === "string" ? data.tag.slice(0, 64) : undefined,
+    tag,
+    silent,
+    // An update to a notification already showing (a new reply in the same thread) alerts again unless silent.
+    renotify: Boolean(tag) && !silent,
+    ...(vibrate ? { vibrate } : {}),
     data: { url: typeof data.url === "string" ? data.url : "/" },
   }));
 });

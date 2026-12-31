@@ -29,6 +29,18 @@
       "type": "string",
       "description": "Device name shown to the member, e.g. Chrome on macOS"
     },
+    "sound_kinds": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Notification kinds that make a sound or vibrate on this device; others arrive silently. Missing means all"
+    },
+    "vibration": {
+      "type": "string",
+      "enum": ["default", "short", "double", "long"],
+      "description": "Vibration pattern on devices that can vibrate for web notifications"
+    },
     "last_sent_at": {
       "type": "string",
       "format": "date-time",
