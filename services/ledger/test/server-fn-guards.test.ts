@@ -1,0 +1,84 @@
+/**
+ * Every Base44 server function signs the caller in and checks what they may do (AGENTS.md rules).
+ * Static: reads the app's source, so a new server function without these fails CI.
+ */
+import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+
+const SRC = '../../src';
+const walk = (d: string): string[] => readdirSync(d).flatMap((f) => { const p = join(d, f); return statSync(p).isDirectory() ? walk(p) : /\.(js|jsx)$/.test(f) ? [p] : []; });
+
+// Server functions that act only on the caller's own records, so no workspace or admin role applies.
+// Each is scoped by the signed-in user's email; adding one here needs the same care.
+const SELF_SCOPED: Record<string, string> = {
+  'server-fns.js:getMyWorkspaces': 'lists the memberships of the signed-in email',
+  'server-fns.js:createWorkspace': 'makes the caller owner of a new workspace; capped at 20',
+  'server-fns.js:answerInvitation': 'only an invitation addressed to the signed-in email',
+};
+const ROLE_CHECK = /requireWorkspaceRole\(|requirePlatformAdmin\(/;
+
+const fns = walk(SRC).flatMap((file) => {
+  const s = readFileSync(file, 'utf8');
+  return s.split(/(?=export const \w+ = createServerFn)/).slice(1).map((body) => ({
+    key: `${file.split('/').pop()}:${body.match(/export const (\w+)/)![1]}`,
+    file,
+    body: body.split(/\nexport /)[0]!,
+  }));
+});
+
+describe('server function guards', () => {
+  it('finds the server functions', () => {
+    expect(fns.length).toBeGreaterThan(100);
+    // Every createServerFn is an exported const we can see (no anonymous or re-wrapped ones slipping past).
+    const code = (f: string) => readFileSync(f, 'utf8').split('\n').filter((l) => !/^\s*\/\//.test(l)).join('\n');
+    const total = walk(SRC).reduce((n, f) => n + (code(f).match(/createServerFn\(/g)?.length ?? 0), 0);
+    expect(fns.length).toBe(total);
+  });
+
+  it('every one requires a signed-in user', () => {
+    const missing = fns.filter((f) => !/\.middleware\(\[requireUser\]\)/.test(f.body)).map((f) => f.key);
+    expect(missing).toEqual([]);
+  });
+
+  it('every one checks a workspace role or platform admin, unless it only touches the caller\'s own records', () => {
+    const missing = fns.filter((f) => !ROLE_CHECK.test(f.body) && !SELF_SCOPED[f.key]).map((f) => f.key);
+    expect(missing).toEqual([]);
+    // The exceptions list stays honest: each still exists and still has no role check.
+    for (const key of Object.keys(SELF_SCOPED)) {
+      const f = fns.find((x) => x.key === key);
+      expect(f, key).toBeDefined();
+      expect(ROLE_CHECK.test(f!.body), `${key} now has a role check; remove it from SELF_SCOPED`).toBe(false);
+    }
+  });
+
+  it('every one that reads input validates it first', () => {
+    const missing = fns.filter((f) => /handler\(async \(\{[^}]*\bdata\b/.test(f.body) && !/\.validator\(/.test(f.body)).map((f) => f.key);
+    expect(missing).toEqual([]);
+  });
+
+  it('checks access before using service-role data', () => {
+    // In each handler, the role check comes before the first service-role read or write.
+    const late = fns.filter((f) => !SELF_SCOPED[f.key]).filter((f) => {
+      const h = f.body.slice(f.body.indexOf('.handler('));
+      const check = h.search(ROLE_CHECK);
+      const use = h.search(/asServiceRole|serviceEntities\(/);
+      return check === -1 || (use !== -1 && use < check);
+    }).map((f) => f.key);
+    expect(late).toEqual([]);
+  });
+
+  it('never forwards, logs or returns request headers: only reads named ones', () => {
+    // Allowed reads: a size limit, the review page's own cookie, and the ledger tick's signature. Anything else (the whole headers
+    // object, another header) needs a review against the AGENTS.md rule first.
+    const ALLOWED = /^request\.headers\.get\("(content-length|cookie|x-advarix-timestamp|x-advarix-signature)"\)/;
+    const offenders = walk(SRC).filter((f) => !f.includes('error-capture') && !f.endsWith('src/server.js')).flatMap((f) => {
+      const s = readFileSync(f, 'utf8');
+      const uses = [...s.matchAll(/request\.headers\b[^;\n]*/g)].map((m) => m[0]);
+      const bad = uses.filter((u) => !ALLOWED.test(u));
+      if (/getRequestHeaders?\(/.test(s)) bad.push('getRequestHeader(s)');
+      return bad.map((u) => `${f}: ${u.slice(0, 60)}`);
+    });
+    expect(offenders).toEqual([]);
+  });
+});
