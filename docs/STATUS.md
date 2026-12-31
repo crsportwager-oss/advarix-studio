@@ -65,6 +65,7 @@ Built on the Base44 TanStack Start starter (copied unchanged from the owner's ad
 | Thread snooze: anyone can snooze one comment thread for themselves (1 hour, until tomorrow 8:00 their time, a week, or until they unsnooze it). Replies there send no email or push and stay out of summaries; they still go to the inbox, already read. @mentions of them still notify | Project → Comments | Built |
 | Sound and vibration: for each push device, choose which kinds make a sound (the rest arrive silently) and a vibration pattern; a new notification replacing one already showing alerts again unless silent. While the app is open, an optional chime (and vibration on phones) for new notifications, saved per browser and silent during quiet hours. The device's own settings (Do Not Disturb, Focus) still apply | Notification settings | Built |
 | Notification history export: each member downloads their own history as a CSV (inbox items plus every email and push sent to them, with status) for the last 30 days, 90 days or 12 months. Owners and admins download a delivery summary: counts by day, kind, channel and status, with no names, addresses or message text; those downloads are in the activity log. Up to 5,000 rows of each kind per download; formulas are defused | Inbox → Download history; Settings → Notifications | Built |
+| Notification analytics (owners and admins): for the last 7, 30 or 90 days, notifications sent (email and push), delivery success, inbox read rate and typical time to read; sent per day, by kind, and read rate by kind, each with a table view. Counts and rates only, no names, addresses or text. Shown in the sidebar to owners and admins only | Notifications | Built |
 | Activity log: workspace activity (members, projects, assets, rights, creation, billing, budgets, reviews) with filters and CSV, and the ledger's spending audit | `/w/:id/activity` | Built |
 | Plan admin (platform admins) | `/admin/plans` | Built |
 | Paid image generation (price → approve → generate → charge for what's delivered), history | `/w/:id/projects/:pid?tab=create` | Built; switched off until billing is connected and a price is set |
@@ -72,7 +73,7 @@ Built on the Base44 TanStack Start starter (copied unchanged from the owner's ad
 | Credits and history | `/w/:id/credits` | Built; says "Billing isn't connected" until the ledger secrets are set |
 | Settings | `/w/:id/settings` | Built |
 
-How it was checked: the app builds and lints; 250 tests pass, including the RFC 8291 push encryption example, including the workspace access checks; every screen was rendered in a browser with sample data (the browser stood in for Base44, so no real sign-in or data was used). **Not yet tested against a real Base44 app**, because none is connected.
+How it was checked: the app builds and lints; 255 tests pass, including the RFC 8291 push encryption example, including the workspace access checks; every screen was rendered in a browser with sample data (the browser stood in for Base44, so no real sign-in or data was used). **Not yet tested against a real Base44 app**, because none is connected.
 
 Briefs and assets, how they work:
 - Approved brief versions are locked; revising creates a new version that needs approval again (owner, admin or reviewer). Saving checks the project's brand kit for banned words.

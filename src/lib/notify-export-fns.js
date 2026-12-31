@@ -5,24 +5,11 @@ import { z } from "zod";
 import { logActivity } from "@/lib/activity.server";
 import { requireUser } from "@/lib/auth-middleware";
 import { EXPORT_MAX_ROWS, EXPORT_RANGES, deliverySummaryCsv, exportFilename, memberHistoryCsv, sinceFor } from "@/lib/notification-export";
+import { readAll } from "@/lib/entity-pages.server";
 import { CAN, normalizeEmail, requireWorkspaceRole } from "@/lib/workspace.server";
 
 const id = z.string().min(1).max(64);
 const days = z.coerce.number().refine((d) => Object.keys(EXPORT_RANGES).map(Number).includes(d), "Choose a range.");
-
-/** Every record matching `query`, newest first, a page at a time, up to `max`. Returns the records and whether there were more. */
-async function readAll(entity, query, sort, max = EXPORT_MAX_ROWS) {
-  const out = [];
-  let cursor = null;
-  for (let pages = 0; pages < 60 && out.length < max; pages += 1) {
-    const page = await entity.filter(query, { sort, limit: Math.min(200, max - out.length), cursor });
-    if (Array.isArray(page)) { out.push(...page); return { items: out.slice(0, max), more: page.length > max }; }
-    out.push(...(page.items ?? []));
-    if (!page.has_more || !page.next_cursor) return { items: out.slice(0, max), more: false };
-    cursor = page.next_cursor;
-  }
-  return { items: out.slice(0, max), more: true };
-}
 
 export const exportMyNotifications = createServerFn({ method: "POST" })
   .middleware([requireUser])
