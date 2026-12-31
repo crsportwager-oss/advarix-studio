@@ -3,6 +3,7 @@ import { getBilling, listCreditPacks } from "@/lib/billing-fns";
 import { getCreateOptions, listGenerations } from "@/lib/job-fns";
 import { getPlans, listPlansAdmin } from "@/lib/plan-fns";
 import { getBudgets } from "@/lib/budget-fns";
+import { getReview, listReviews } from "@/lib/review-fns";
 import { getBriefs, listAssets } from "@/lib/library-fns";
 import { listConsents, listLicences } from "@/lib/rights-fns";
 import { getCredits, getMyWorkspaces, getProject, getWorkspace, listBrands, listMembers, listProjects } from "@/lib/server-fns";
@@ -45,3 +46,7 @@ export const plansQuery = (tenantId) =>
 export const plansAdminQuery = queryOptions({ queryKey: ["admin", "plans"], queryFn: () => listPlansAdmin() });
 export const budgetsQuery = (tenantId) =>
   queryOptions({ queryKey: ["ws", tenantId, "budgets"], queryFn: () => getBudgets({ data: { tenantId } }) });
+export const reviewsQuery = (tenantId, projectId) =>
+  queryOptions({ queryKey: ["ws", tenantId, "reviews", projectId], queryFn: () => listReviews({ data: { tenantId, projectId } }) });
+export const reviewQuery = (tenantId, linkId) =>
+  queryOptions({ queryKey: ["ws", tenantId, "review", linkId], queryFn: () => getReview({ data: { tenantId, linkId } }) });

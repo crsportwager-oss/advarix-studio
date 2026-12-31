@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { AssetLibrary } from "@/components/studio/AssetLibrary";
 import { BriefPanel } from "@/components/studio/BriefPanel";
 import { GeneratePanel } from "@/components/studio/GeneratePanel";
+import { ReviewPanel } from "@/components/studio/ReviewPanel";
 import { ProjectFields } from "@/components/studio/ProjectForm";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ErrorState, Loading, STATUS_LABELS, formatDate, friendlyError } from "@/components/studio/parts";
@@ -18,7 +19,7 @@ import { projectQuery } from "@/lib/studio-queries";
 
 export const Route = createFileRoute("/_authed/w/$tenantId/projects/$projectId")({
   head: () => ({ meta: [{ title: "Project · Advarix Studio" }] }),
-  validateSearch: z.object({ tab: z.enum(["details", "brief", "create", "assets"]).catch("details").default("details") }),
+  validateSearch: z.object({ tab: z.enum(["details", "brief", "create", "assets", "review"]).catch("details").default("details") }),
   component: ProjectPage,
 });
 
@@ -77,6 +78,7 @@ function ProjectPage() {
           <TabsTrigger value="brief">Brief</TabsTrigger>
           <TabsTrigger value="create">Create</TabsTrigger>
           <TabsTrigger value="assets">Assets</TabsTrigger>
+          <TabsTrigger value="review">Review</TabsTrigger>
         </TabsList>
         <TabsContent value="details">
           <div className="grid gap-6 lg:grid-cols-5">
@@ -110,6 +112,7 @@ function ProjectPage() {
         <TabsContent value="brief"><BriefPanel tenantId={tenantId} projectId={projectId} /></TabsContent>
         <TabsContent value="create"><GeneratePanel tenantId={tenantId} projectId={projectId} /></TabsContent>
         <TabsContent value="assets"><AssetLibrary tenantId={tenantId} projectId={projectId} /></TabsContent>
+        <TabsContent value="review"><ReviewPanel tenantId={tenantId} projectId={projectId} /></TabsContent>
       </Tabs>
     </>
   );
