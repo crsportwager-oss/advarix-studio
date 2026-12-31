@@ -38,6 +38,7 @@ function EscalationHistoryPage() {
         <ToggleGroup type="single" variant="outline" value={days} onValueChange={(v) => v && setDays(v)} aria-label="Time range">
           {Object.entries(HISTORY_RANGES).map(([k, label]) => <ToggleGroupItem key={k} value={k} className="px-3 text-sm">{label}</ToggleGroupItem>)}
         </ToggleGroup>
+        <Button asChild variant="ghost" size="sm" className="ml-auto"><Link to="/w/$tenantId/escalation-analytics" params={{ tenantId }}>Analytics</Link></Button>
       </div>
       {isPending ? <Loading /> : error ? <ErrorState error={error} onRetry={refetch} /> : <HistoryView tenantId={tenantId} days={Number(days)} data={data} workspaceName={ws.name} />}
     </div>

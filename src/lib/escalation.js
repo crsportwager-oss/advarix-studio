@@ -4,11 +4,13 @@
 export const ESCALATION_TRIGGERS = {
   task_overdue: {
     label: "A task is overdue",
+    short: "Overdue",
     help: "An assigned task is still open this many days after its due date.",
     unit: "days overdue", min: 1, max: 30, default: 2,
   },
   task_unassigned: {
     label: "A task due soon has no one assigned",
+    short: "No one assigned",
     help: "An open task is due within this many days (or is already overdue) and nobody is assigned.",
     unit: "days before it's due", min: 0, max: 14, default: 2,
   },

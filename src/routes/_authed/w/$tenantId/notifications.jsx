@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { AlertTriangle, BarChart3, Table2 } from "lucide-react";
 import { useState } from "react";
-import { DailyBars, DataTable, FailedNote, HBars, Legend, SERIES, formatCount, shortDate } from "@/components/studio/NotificationCharts";
+import { DailyBars, DataTable, FailedNote, HBars, Legend, SERIES, Section, Tile, formatCount, shortDate } from "@/components/studio/NotificationCharts";
 import { EmptyState, ErrorState, Loading, PageHeader } from "@/components/studio/parts";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -32,38 +32,11 @@ function NotificationAnalyticsPage() {
           {Object.entries(ANALYTICS_RANGES).map(([k, label]) => <ToggleGroupItem key={k} value={k} className="px-3 text-sm">{label}</ToggleGroupItem>)}
         </ToggleGroup>
         <span className="text-xs text-muted-foreground">Days are in UTC.</span>
-        <Button asChild variant="ghost" size="sm" className="ml-auto"><Link to="/w/$tenantId/settings" params={{ tenantId }}>Notification settings</Link></Button>
+        <Button asChild variant="ghost" size="sm" className="ml-auto"><Link to="/w/$tenantId/escalation-analytics" params={{ tenantId }}>Escalations</Link></Button>
+        <Button asChild variant="ghost" size="sm"><Link to="/w/$tenantId/settings" params={{ tenantId }}>Notification settings</Link></Button>
       </div>
       {isPending ? <Loading /> : error ? <ErrorState error={error} onRetry={refetch} /> : <Dashboard data={data} />}
     </div>
-  );
-}
-
-function Tile({ label, value, sub }) {
-  return (
-    <Card className="p-5">
-      <p className="text-sm text-muted-foreground">{label}</p>
-      <p className="mt-1 text-3xl font-semibold tabular-nums">{value}</p>
-      {sub && <div className="mt-1 text-xs text-muted-foreground">{sub}</div>}
-    </Card>
-  );
-}
-
-function Section({ title, description, legend, chart, table }) {
-  const [asTable, setAsTable] = useState(false);
-  return (
-    <Card className="p-5">
-      <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h2 className="font-medium">{title}</h2>
-          {description && <p className="text-sm text-muted-foreground">{description}</p>}
-        </div>
-        <Button size="sm" variant="ghost" className="h-8" aria-pressed={asTable} onClick={() => setAsTable((v) => !v)}>
-          {asTable ? <><BarChart3 className="mr-1 h-3.5 w-3.5" aria-hidden />Show chart</> : <><Table2 className="mr-1 h-3.5 w-3.5" aria-hidden />Show table</>}
-        </Button>
-      </div>
-      {asTable ? table : <>{legend && <div className="mb-3">{legend}</div>}{chart}</>}
-    </Card>
   );
 }
 
