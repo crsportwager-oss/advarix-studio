@@ -18,7 +18,7 @@ const overdue = { id: 'rule0001', name: 'Overdue tasks', enabled: true, trigger:
 const unassigned = { id: 'rule0002', name: '', enabled: true, trigger: 'task_unassigned', after: 1, notify: { owners: false, admins: false, creator: true, members: ['lena@example.com'] } };
 
 function world(rules: Rec[] = [overdue, unassigned]) {
-  const tables: Record<string, Map<string, Rec>> = { Workspace: new Map(), Membership: new Map(), EmailNotification: new Map(), PushSubscription: new Map(), InboxItem: new Map(), Task: new Map(), Project: new Map() };
+  const tables: Record<string, Map<string, Rec>> = { Workspace: new Map(), Membership: new Map(), EmailNotification: new Map(), PushSubscription: new Map(), InboxItem: new Map(), Task: new Map(), Project: new Map(), EscalationEvent: new Map() };
   let n = 0;
   const match = (r: Rec, q: Rec) => Object.entries(q).every(([k, v]) => {
     if (v && typeof v === 'object' && !Array.isArray(v)) {

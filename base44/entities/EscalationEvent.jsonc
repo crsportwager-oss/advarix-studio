@@ -1,0 +1,117 @@
+// Access: platform admins only. Workspace members reach this data through server functions
+// that check their membership and role first (see docs/BASE44_LAYOUT.md, "Access rules").
+{
+  "name": "EscalationEvent",
+  "type": "object",
+  "description": "One escalation rule firing for one task, with counts of how it was delivered. Holds no names or addresses; kept for a year",
+  "properties": {
+    "tenant_id": {
+      "type": "string",
+      "description": "Workspace this record belongs to. Every server query must filter by this."
+    },
+    "rule_id": {
+      "type": "string",
+      "description": "The escalation rule that fired"
+    },
+    "rule_name": {
+      "type": "string",
+      "description": "The rule's name when it fired (may be empty)"
+    },
+    "trigger": {
+      "type": "string",
+      "enum": [
+        "task_overdue",
+        "task_unassigned"
+      ],
+      "description": "What the rule watches for"
+    },
+    "after": {
+      "type": "number",
+      "description": "The rule's number of days when it fired"
+    },
+    "task_id": {
+      "type": "string",
+      "description": "The task it fired for"
+    },
+    "task_title": {
+      "type": "string",
+      "description": "The task's title when it fired"
+    },
+    "project_id": {
+      "type": "string",
+      "description": "The task's project"
+    },
+    "project_name": {
+      "type": "string",
+      "description": "The project's name when it fired"
+    },
+    "due_date": {
+      "type": "string",
+      "description": "The task's due date when it fired (YYYY-MM-DD)"
+    },
+    "days_late": {
+      "type": "number",
+      "description": "Days past the due date when it fired; negative means not due yet"
+    },
+    "assigned": {
+      "type": "boolean",
+      "description": "Whether the task had someone assigned"
+    },
+    "notified": {
+      "type": "number",
+      "description": "How many people the rule named for this task"
+    },
+    "inboxed": {
+      "type": "number",
+      "description": "How many of them got it in their inbox"
+    },
+    "emailed": {
+      "type": "number",
+      "description": "How many got it by email"
+    },
+    "pushed": {
+      "type": "number",
+      "description": "How many got it by push"
+    },
+    "waiting": {
+      "type": "number",
+      "description": "How many had it saved for after their quiet hours, or held by the email limits"
+    },
+    "turned_off": {
+      "type": "number",
+      "description": "How many have escalation emails and push turned off (inbox only)"
+    },
+    "failed": {
+      "type": "number",
+      "description": "How many deliveries failed"
+    }
+  },
+  "required": [
+    "tenant_id",
+    "rule_id",
+    "trigger",
+    "task_id"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

@@ -32,8 +32,33 @@ export function planEscalations({ rules, tasks, members, projects, today }) {
   return plan;
 }
 
+/** The history record for one rule firing for one task: counts of how it reached the people named, no names. */
+export function escalationEvent(tenantId, p, results) {
+  const count = (f) => results.filter(f).length;
+  return {
+    tenant_id: tenantId, rule_id: p.rule.id, rule_name: p.rule.name || "", trigger: p.rule.trigger, after: p.rule.after,
+    task_id: p.task.id, task_title: String(p.task.title ?? "").slice(0, 200), project_id: p.project.id, project_name: String(p.project.name ?? "").slice(0, 120),
+    due_date: p.task.due_date, days_late: p.late, assigned: Boolean(p.task.assignee_email),
+    notified: p.to.length,
+    inboxed: count((r) => r.inboxed > 0),
+    emailed: count((r) => r.sent > 0),
+    pushed: count((r) => r.pushed > 0),
+    waiting: count((r) => r.quieted > 0 || r.held > 0),
+    turned_off: count((r) => r.skipped > 0 && !r.sent && !r.held && !r.quieted && !r.failed),
+    failed: count((r) => r.failed > 0),
+  };
+}
+
+/** History older than a year is removed, a few hundred records per run. */
+export async function pruneEscalationEvents(entities, now = Date.now()) {
+  const old = await entities.EscalationEvent.filter({ created_date: { $lt: new Date(now - 365 * 864e5).toISOString() } }, "created_date", 200).catch(() => []);
+  await Promise.all(old.map((e) => entities.EscalationEvent.delete(e.id).catch(() => null)));
+  return old.length;
+}
+
 export async function runEscalationSweep({ entities, send, appUrl, now = Date.now(), vapid, pushFetch }) {
-  const summary = { workspaces: 0, tasks: 0, people: 0, emails: 0, pushes: 0, inboxed: 0, skipped: 0, failed: 0 };
+  const summary = { workspaces: 0, tasks: 0, people: 0, emails: 0, pushes: 0, inboxed: 0, skipped: 0, failed: 0, pruned: 0 };
+  summary.pruned = await pruneEscalationEvents(entities, now);
   const workspaces = await entities.Workspace.filter({ escalations_on: true }, "-updated_date", MAX_WORKSPACES);
   if (!workspaces.length) return summary;
   const today = utcDay(now);
@@ -63,6 +88,7 @@ export async function runEscalationSweep({ entities, send, appUrl, now = Date.no
     }
     const delivered = new Map(); // task id -> keys that reached everyone they were meant for
     const reached = new Set(); // task|key pairs that reached at least one person
+    const outcomes = new Map(); // email -> that person's delivery result this run
     const ref = `escalation:${new Date(now).toISOString().slice(0, 16)}`;
     for (const [email, theirs] of byPerson) {
       // One line per task, even if two rules flag it.
@@ -78,6 +104,7 @@ export async function runEscalationSweep({ entities, send, appUrl, now = Date.no
         entities, send, appUrl, tenantId: workspace.id, kind: "escalation", recipients: [email], ref, now, vapid: push, ...(pushFetch ? { pushFetch } : {}),
         data: { workspaceName: workspace.name, items: items.slice(0, ESCALATION_LIMITS.itemsPerEmail * 5) },
       });
+      outcomes.set(email, result);
       summary.emails += result.sent;
       summary.pushes += result.pushed;
       summary.inboxed += result.inboxed;
@@ -87,8 +114,10 @@ export async function runEscalationSweep({ entities, send, appUrl, now = Date.no
       // so people who got it aren't sent it twice. Failed emails are recorded as usual.
       if (result.inboxed || result.sent || result.pushed) theirs.forEach((p) => reached.add(`${p.task.id}|${p.key}`));
     }
+    const events = [];
     for (const p of plan) {
       if (p.to.length && !reached.has(`${p.task.id}|${p.key}`)) continue;
+      events.push(escalationEvent(workspace.id, p, p.to.map((e) => outcomes.get(e)).filter(Boolean)));
       if (!delivered.has(p.task.id)) delivered.set(p.task.id, { task: p.task, keys: [] });
       delivered.get(p.task.id).keys.push(p.key);
     }
@@ -97,6 +126,8 @@ export async function runEscalationSweep({ entities, send, appUrl, now = Date.no
       escalations_sent: [...(task.escalations_sent ?? []), ...keys].slice(-40),
     }).catch(() => null)));
     summary.tasks += delivered.size;
+    // History for admins (counts only). Best effort: a failure here never re-sends anything.
+    await Promise.all(events.map((e) => entities.EscalationEvent.create(e).catch(() => null)));
   }
   return summary;
 }

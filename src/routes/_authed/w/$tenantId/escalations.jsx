@@ -1,6 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, createFileRoute } from "@tanstack/react-router";
-import { ArrowLeft, Loader2, Plus, Siren, Trash2 } from "lucide-react";
+import { ArrowLeft, History, Loader2, Plus, Siren, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { EmptyState, ErrorState, Loading, PageHeader, friendlyError } from "@/components/studio/parts";
@@ -39,7 +39,10 @@ function EscalationsPage() {
   if (!canManage) return <EmptyState icon={Siren} title="For owners and admins" description="Only this workspace's owners and admins can set escalation rules." />;
   return (
     <div className="max-w-4xl">
-      <Button asChild variant="ghost" size="sm" className="mb-4 -ml-2"><Link to="/w/$tenantId/settings" params={{ tenantId }}><ArrowLeft className="mr-1 h-4 w-4" aria-hidden />Settings</Link></Button>
+      <div className="mb-4 flex items-center justify-between gap-2">
+        <Button asChild variant="ghost" size="sm" className="-ml-2"><Link to="/w/$tenantId/settings" params={{ tenantId }}><ArrowLeft className="mr-1 h-4 w-4" aria-hidden />Settings</Link></Button>
+        <Button asChild variant="outline" size="sm"><Link to="/w/$tenantId/escalation-history" params={{ tenantId }}><History className="mr-1 h-4 w-4" aria-hidden />History</Link></Button>
+      </div>
       <PageHeader title="Escalation rules" description="When a task waits too long, tell the people who can unblock it. Checked every 15 minutes; each rule tells people about a task once per due date, in one notification that lists everything flagged for them." />
       {isPending ? <Loading /> : error ? <ErrorState error={error} onRetry={refetch} /> : <Editor tenantId={tenantId} saved={data.rules} people={data.people} />}
     </div>
