@@ -44,7 +44,7 @@ async function syncLedger(work) {
 const pick = (record, fields) => Object.fromEntries(fields.map((f) => [f, record[f] ?? null]));
 const WORKSPACE_FIELDS = ["id", "name", "type", "status", "onboarding", "created_date", "deletion_due_at"];
 const PROJECT_FIELDS = ["id", "tenant_id", "name", "brand_id", "mode", "tier", "status", "max_approved_spend", "currency", "created_date", "updated_date"];
-const BRAND_FIELDS = ["id", "tenant_id", "name", "colours", "fonts", "voice_rules", "banned_terms", "required_disclaimers", "created_date"];
+const BRAND_FIELDS = ["id", "tenant_id", "name", "colours", "fonts", "image_style", "voice_rules", "banned_terms", "required_disclaimers", "created_date"];
 const MEMBER_FIELDS = ["id", "user_email", "role", "status", "invited_by", "invite_expires_at", "created_date"];
 
 // ───────────────────────────── workspaces ─────────────────────────────
@@ -292,6 +292,7 @@ export const saveBrand = createServerFn({ method: "POST" })
         name,
         colours: z.array(hex).max(12).default([]),
         fonts: shortList(6),
+        image_style: z.string().trim().max(500).default(""),
         voice_rules: z.string().max(4000).default(""),
         banned_terms: shortList(100),
         required_disclaimers: shortList(20),

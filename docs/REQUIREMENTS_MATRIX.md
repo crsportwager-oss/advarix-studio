@@ -15,7 +15,7 @@ No section is marked **Done** yet: even finished logic is not verified in a runn
 | 7 | Specialist agents | 6 | Not started | — | — | — | Scheduled for wave 6 |
 | 8 | Operating modes | 6 | Not started | — | — | — | Scheduled for wave 6 |
 | 9 | Multi-model gateway | 3 | Not started | ProviderModel (capability registry) schema | `base44/entities/ProviderModel.jsonc` | Entity validator | No providers verified yet (Appendix E #3) |
-| 10 | Model routing | 3 | Not started | — | — | — | Scheduled for wave 3 |
+| 10 | Model routing | 3 | Not started | — | — | — | Scheduled for wave 3. Deliberately waits for a second confirmed provider: with one model (Base44 image) there is nothing to route between |
 | 11 | Hard cost gateway | 2 | In progress | Estimate → atomic worst-case reserve → idempotent settle → release; role, breaker, balance and budget checks; no provider calls outside `providers/` | `services/ledger/src/gateway.ts` | C1–C5, C7, C10, C11, C14, C15, C19, C20 | Not connected to Base44 or deployed; no real provider adapters yet |
 | 12 | Token optimization | 3 | Not started | — | — | — | Scheduled for wave 3 |
 | 13 | Project budgets | 2 | In progress | Daily, monthly, lifetime limits for tenant, team, project, user; overrun approvals by owner/admin/billing | `gateway.ts` (holdBudgets, approveOverrun) | C4, C12, C12b, C13, C20 | Budget screens built (`/w/:id/budgets`); estimate range display and currency conversion not built |
@@ -36,7 +36,7 @@ No section is marked **Done** yet: even finished logic is not verified in a runn
 | 28 | Music studio | 5 | Not started | — | — | — | Scheduled for wave 5 |
 | 29 | Multilingual production | 5 | Not started | — | — | — | Scheduled for wave 5 |
 | 30 | Professional editor | 5 | Not started | — | — | — | Scheduled for wave 5 |
-| 31 | Brand memory | 1 | In progress | Brand and ApprovedClaim entity schemas | `base44/entities/Brand.jsonc`, `ApprovedClaim.jsonc` | Entity validator | Brand kit screens (`/w/:id/brands`) and banned-word warnings on briefs built; enforcing brand rules during generation not built |
+| 31 | Brand memory | 1 | In progress | Brand and ApprovedClaim entity schemas | `base44/entities/Brand.jsonc`, `ApprovedClaim.jsonc` | Entity validator | Brand kit screens (`/w/:id/brands`), banned-word warnings on briefs, and brand rules at generation (banned terms blocked, image style and colours added on request) built; logos as references and checking outputs against the brand need the quality-control layer (wave 5) |
 | 32 | Asset management | 1 | In progress | Asset, AssetVersion, Collection, Licence, ConsentRecord schemas | `base44/entities/` | Entity validator | Storage, signed URLs, scanning, quotas, deletion blocked on storage provider |
 | 33 | Quality control | 5 | Not started | — | — | — | Scheduled for wave 5 |
 | 34 | Failure recovery | 3 | In progress | Idempotent job IDs, duplicate callback handling, crash resume, stuck-job reconciliation | `gateway.ts` (reconcileStuckJobs, firstCallback) | C7, C15, reconciliation test | Retries with backoff and provider switching need the worker layer (Wave 3) |

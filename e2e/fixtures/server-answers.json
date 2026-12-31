@@ -25,7 +25,8 @@
    "estimated_credits": 10,
    "charged_credits": null,
    "requested_by": "owner@example.com",
-   "created_date": "2026-12-31T20:52:54.410Z"
+   "created_date": "2026-12-31T20:52:54.410Z",
+   "brand_style": "Brand style: Soft natural light, warm neutral backgrounds. Use the brand colour palette #D4AF37, #1A1A1A."
   },
   "pricePerUnit": 5
  },
@@ -792,7 +793,11 @@
     "expires_at": "2027-11-21T20:52:54.410Z"
    }
   ],
-  "canRun": true
+  "canRun": true,
+  "brand": {
+   "name": "Golden Touch",
+   "style": "Brand style: Soft natural light, warm neutral backgrounds. Use the brand colour palette #D4AF37, #1A1A1A."
+  }
  },
  "getCredits": {
   "connected": true,
@@ -2365,7 +2370,8 @@
     "required_disclaimers": [
      "Results may vary."
     ],
-    "created_date": "2026-12-31T20:52:54.408Z"
+    "created_date": "2026-12-31T20:52:54.408Z",
+    "image_style": "Soft natural light, warm neutral backgrounds"
    }
   ],
   "canEdit": true

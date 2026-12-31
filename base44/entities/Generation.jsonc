@@ -25,6 +25,10 @@
       "type": "string",
       "description": "Model from the app's model registry (src/lib/models.js)"
     },
+    "brand_style": {
+      "type": "string",
+      "description": "Text the brand kit added to the description sent to the model; empty if not used"
+    },
     "prompt": {
       "type": "string",
       "description": "What to make, after the user's edits"

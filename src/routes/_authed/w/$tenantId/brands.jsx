@@ -19,7 +19,7 @@ export const Route = createFileRoute("/_authed/w/$tenantId/brands")({
   component: BrandsPage,
 });
 
-const blank = { name: "", colours: [], fonts: [], voice_rules: "", banned_terms: [], required_disclaimers: [] };
+const blank = { name: "", colours: [], fonts: [], image_style: "", voice_rules: "", banned_terms: [], required_disclaimers: [] };
 
 function BrandsPage() {
   const { tenantId } = Route.useParams();
@@ -67,6 +67,7 @@ function BrandsPage() {
               )}
               <dl className="mt-4 space-y-2 text-sm">
                 {b.fonts?.length > 0 && <Row label="Fonts">{b.fonts.join(", ")}</Row>}
+                {b.image_style && <Row label="Image style"><span className="line-clamp-2">{b.image_style}</span></Row>}
                 {b.voice_rules && <Row label="Voice"><span className="line-clamp-2">{b.voice_rules}</span></Row>}
                 {b.banned_terms?.length > 0 && <Row label="Never say">{b.banned_terms.length} term{b.banned_terms.length === 1 ? "" : "s"}</Row>}
                 {b.required_disclaimers?.length > 0 && <Row label="Disclaimers">{b.required_disclaimers.length}</Row>}
@@ -90,8 +91,8 @@ function BrandDialog({ tenantId, brand, onClose }) {
   const queryClient = useQueryClient();
   const save = useMutation({
     mutationFn: () => {
-      const { id, name, colours, fonts, voice_rules, banned_terms, required_disclaimers } = form;
-      return saveBrand({ data: { tenantId, brandId: id, brand: { name: name.trim(), colours, fonts, voice_rules, banned_terms, required_disclaimers } } });
+      const { id, name, colours, fonts, image_style, voice_rules, banned_terms, required_disclaimers } = form;
+      return saveBrand({ data: { tenantId, brandId: id, brand: { name: name.trim(), colours, fonts, image_style: image_style ?? "", voice_rules, banned_terms, required_disclaimers } } });
     },
     onSuccess: async () => { await queryClient.invalidateQueries({ queryKey: ["ws", tenantId] }); toast.success("Brand kit saved"); onClose(); },
     onError: (e) => toast.error(friendlyError(e)),
@@ -111,6 +112,11 @@ function BrandDialog({ tenantId, brand, onClose }) {
               <TagInput id="b-colours" value={form.colours} onChange={set("colours")} placeholder="#1EE8F5 then Enter" validate={(v) => /^#[0-9a-fA-F]{6}$/.test(v)} />
             </div>
             <div className="space-y-2"><Label htmlFor="b-fonts">Fonts</Label><TagInput id="b-fonts" value={form.fonts} onChange={set("fonts")} placeholder="e.g. Montserrat" /></div>
+            <div className="space-y-2">
+              <Label htmlFor="b-image-style">Image style</Label>
+              <Textarea id="b-image-style" rows={2} maxLength={500} aria-describedby="b-image-style-hint" placeholder="e.g. Soft natural light, warm neutral backgrounds, minimal and premium" value={form.image_style ?? ""} onChange={(e) => set("image_style")(e.target.value)} />
+              <p id="b-image-style-hint" className="text-xs text-muted-foreground">Added, with the brand colours, to image descriptions in projects using this kit. Members can switch it off for a job.</p>
+            </div>
             <div className="space-y-2">
               <Label htmlFor="b-voice">Tone of voice</Label>
               <Textarea id="b-voice" rows={4} maxLength={4000} placeholder="e.g. Warm, confident and simple. Speak to the customer as 'you'." value={form.voice_rules} onChange={(e) => set("voice_rules")(e.target.value)} />

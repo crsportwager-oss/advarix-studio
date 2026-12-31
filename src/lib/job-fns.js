@@ -6,6 +6,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { logActivity } from "@/lib/activity.server";
 import { requireUser } from "@/lib/auth-middleware";
+import { brandStyleText, composePrompt } from "@/lib/brand-style";
 import { checkGenerationRequest } from "@/lib/job-rules";
 import { runAndSettle } from "@/lib/job-runner";
 import { LedgerError, isLedgerOffline, ledger } from "@/lib/ledger.server";
@@ -39,7 +40,7 @@ async function loadRequestContext(entities, workspace, project, { referenceAsset
 }
 
 const view = (g) => ({
-  id: g.id, project_id: g.project_id, model_id: g.model_id, prompt: g.prompt, count: g.count, state: g.state,
+  id: g.id, project_id: g.project_id, model_id: g.model_id, prompt: g.prompt, brand_style: g.brand_style ?? "", count: g.count, state: g.state,
   reference_asset_ids: g.reference_asset_ids ?? [], consent_id: g.consent_id ?? null, output_asset_ids: g.output_asset_ids ?? [],
   estimated_credits: g.estimated_credits ?? null, charged_credits: g.charged_credits ?? null,
   error_message: g.error_message ?? null, requested_by: g.requested_by, approved_by: g.approved_by ?? null,
@@ -55,6 +56,7 @@ export const getCreateOptions = createServerFn({ method: "GET" })
     const project = await getOwned(entities, "Project", data.projectId, workspace.id);
     const email = normalizeEmail(context.user.email);
     const now = Date.now();
+    const { brand } = await loadRequestContext(entities, workspace, project, {});
 
     let prices = [];
     let balance = null;
@@ -80,6 +82,7 @@ export const getCreateOptions = createServerFn({ method: "GET" })
 
     return {
       project: { id: project.id, name: project.name },
+      brand: brand ? { name: brand.name, style: brandStyleText(brand) } : null,
       models: MODELS.map((m) => ({ ...m, credits_per_unit: prices.find((p) => p.provider_model_id === m.id)?.credits_per_unit ?? null })),
       balance,
       billing,
@@ -102,6 +105,7 @@ export const estimateGeneration = createServerFn({ method: "POST" })
     count: z.number().int(),
     referenceAssetIds: z.array(id).max(10).default([]),
     consentId: id.nullable().default(null),
+    useBrandStyle: z.boolean().default(true),
     idempotencyKey: z.string().uuid(),
   }))
   .handler(async ({ data, context }) => {
@@ -113,7 +117,8 @@ export const estimateGeneration = createServerFn({ method: "POST" })
     const model = getModel(data.modelId);
     const refs = [...new Set(data.referenceAssetIds)];
     const ctx = await loadRequestContext(entities, workspace, project, { referenceAssetIds: refs, consentId: data.consentId });
-    const problems = checkGenerationRequest({ model, prompt: data.prompt, count: data.count, ...ctx });
+    const brandStyle = data.useBrandStyle ? brandStyleText(ctx.brand) : "";
+    const problems = checkGenerationRequest({ model, prompt: data.prompt, count: data.count, brandStyle, ...ctx });
     if (problems.length) throw requestBlocked(problems);
 
     const email = normalizeEmail(context.user.email);
@@ -123,7 +128,7 @@ export const estimateGeneration = createServerFn({ method: "POST" })
     });
     const generation = await entities.Generation.create({
       tenant_id: workspace.id, project_id: project.id, ledger_job_id: job.id, idempotency_key: data.idempotencyKey,
-      model_id: model.id, prompt: data.prompt.trim(), count: data.count, reference_asset_ids: refs, consent_id: data.consentId,
+      model_id: model.id, prompt: data.prompt.trim(), brand_style: brandStyle, count: data.count, reference_asset_ids: refs, consent_id: data.consentId,
       state: job.state, estimated_credits: job.worst_case_credits, output_asset_ids: [], requested_by: email,
     });
     return { generation: view(generation), pricePerUnit: job.approved_credits_per_unit };
@@ -146,7 +151,7 @@ export const approveGeneration = createServerFn({ method: "POST" })
     const project = await getOwned(entities, "Project", gen.project_id, workspace.id);
     const ctx = await loadRequestContext(entities, workspace, project, { referenceAssetIds: gen.reference_asset_ids ?? [], consentId: gen.consent_id ?? null });
 
-    const problems = checkGenerationRequest({ model, prompt: gen.prompt, count: gen.count, ...ctx });
+    const problems = checkGenerationRequest({ model, prompt: gen.prompt, count: gen.count, brandStyle: gen.brand_style ?? "", ...ctx });
     if (problems.length) {
       const job = await ledger.cancel(gen.ledger_job_id, email).catch(() => null);
       await entities.Generation.update(gen.id, { state: job?.state ?? "cancelled", error_code: problems[0].code, error_message: problems.map((p) => p.message).join(" "), finished_at: new Date().toISOString() });
@@ -172,7 +177,7 @@ export const approveGeneration = createServerFn({ method: "POST" })
 
     const referenceUrls = (await Promise.all(ctx.references.map((r) => signedUrl(context, r.asset, 3600)))).filter(Boolean);
     const produce = async (i) => {
-      const image = await generateImage(context, job, { prompt: gen.prompt, referenceUrls });
+      const image = await generateImage(context, job, { prompt: composePrompt(gen.prompt, gen.brand_style), referenceUrls });
       const name = `${gen.prompt.slice(0, 40).replace(/[^\p{L}\p{N} -]/gu, "").trim() || "Generated image"} ${i + 1}.${image.ext}`;
       const { asset } = await storeUpload(context, entities, workspace, new File([image.bytes], name, { type: image.mime }), {
         projectId: project.id,

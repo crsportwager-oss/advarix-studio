@@ -34,6 +34,10 @@
         "type": "string"
       }
     },
+    "image_style": {
+      "type": "string",
+      "description": "Look for generated images (light, setting, mood), added to image descriptions when the member chooses"
+    },
     "voice_rules": {
       "type": "string",
       "description": "Brand voice guidelines"
