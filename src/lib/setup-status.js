@@ -4,14 +4,16 @@
 /** The newest ledger migration this version of the app expects. */
 export const LEDGER_SCHEMA = "003_erasure.sql";
 
+import { tickHealth } from "@/lib/tick-run";
+
 const item = (id, label, status, detail, fix, unlocks) => ({ id, label, status, detail, fix: status === "ok" || status === "waiting" ? null : fix, unlocks });
 
 /**
  * facts: { ledgerUrl: { set, https }, secretLength, health: { reached, ok, database, schema } | null,
  *   signed: "ok" | "mismatch" | "error" | "skipped", appUrl: { set, valid }, prices: [{ id, label, priced }] | null,
- *   push: "ok" | "invalid" | "missing", alertEmails: number, payments: "ok" | "error" }
+ *   push: "ok" | "invalid" | "missing", alertEmails: number, payments: "ok" | "error", tickRuns: [TickRun] (newest first) }
  */
-export function setupChecklist(f) {
+export function setupChecklist(f, now = Date.now()) {
   const out = [];
   out.push(item("ledger_url", "Credit ledger address", !f.ledgerUrl.set ? "missing" : f.ledgerUrl.https ? "ok" : "problem",
     !f.ledgerUrl.set ? "LEDGER_URL isn't set." : f.ledgerUrl.https ? "LEDGER_URL is set." : "LEDGER_URL must start with https://.",
@@ -35,6 +37,14 @@ export function setupChecklist(f) {
     !f.appUrl.set ? "APP_URL isn't set." : f.appUrl.valid ? "APP_URL is set." : "APP_URL must be the app's https address.",
     "Run: base44 secrets set APP_URL (the app's https address), and set the same APP_URL on the ledger host so it can wake the app every 15 minutes.",
     "Links in emails, reminders, escalations, summary emails, safety alerts"));
+  const tick = tickHealth(f.tickRuns ?? [], now);
+  const tickReady = f.appUrl.valid && f.health?.reached && f.signed === "ok";
+  out.push(item("background_run", "Background run every 15 minutes", tick.status === "missing" && !tickReady ? "waiting" : tick.status,
+    tick.status === "missing" && !tickReady ? "Waits for the ledger and APP_URL: the ledger wakes the app every 15 minutes." : tick.detail,
+    tick.status === "missing" || tick.detail.includes("should run")
+      ? "Set APP_URL on the ledger host to this app's https address, with the same LEDGER_SHARED_SECRET, and check the ledger's logs for \"app tick failed\"."
+      : "Open the app's server logs in Base44 and look for \"step failed\" to see the error; the step is retried on the next run.",
+    "Reminders, escalations, summary emails, safety alerts, erasures"));
   const unpriced = (f.prices ?? []).filter((p) => !p.priced);
   out.push(item("prices", "Model prices", f.prices == null ? "waiting" : unpriced.length ? "missing" : "ok",
     f.prices == null ? "Waits for the ledger." : unpriced.length ? `No confirmed price for: ${unpriced.map((p) => p.label).join(", ")}.` : "Every model has a confirmed price.",

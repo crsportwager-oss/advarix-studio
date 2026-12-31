@@ -2070,6 +2070,14 @@
     "unlocks": "Links in emails, reminders, escalations, summary emails, safety alerts"
    },
    {
+    "id": "background_run",
+    "label": "Background run every 15 minutes",
+    "status": "waiting",
+    "detail": "Waits for the ledger and APP_URL: the ledger wakes the app every 15 minutes.",
+    "fix": null,
+    "unlocks": "Reminders, escalations, summary emails, safety alerts, erasures"
+   },
+   {
     "id": "prices",
     "label": "Model prices",
     "status": "waiting",

@@ -15,7 +15,8 @@ const allSet: Record<string, string> = {
   LEDGER_URL: 'https://ledger.example.com/', LEDGER_SHARED_SECRET: SECRET, APP_URL: 'https://studio.example.com',
   VAPID_PUBLIC_KEY: 'pub', VAPID_PRIVATE_KEY: 'priv', ADMIN_ALERT_EMAILS: 'ops@example.com, owner@example.com',
 };
-function facts(over: { secrets?: Record<string, string | undefined>; health?: () => Promise<Response>; prices?: () => Promise<unknown>; vapid?: () => Promise<unknown>; payments?: boolean } = {}) {
+const minutesAgo = (m: number) => new Date(Date.now() - m * 60000).toISOString();
+function facts(over: { secrets?: Record<string, string | undefined>; health?: () => Promise<Response>; prices?: () => Promise<unknown>; vapid?: () => Promise<unknown>; payments?: boolean; tickRuns?: () => Promise<unknown[]> } = {}) {
   const env: Record<string, string | undefined> = { ...allSet, ...over.secrets };
   const calls: string[] = [];
   return {
@@ -27,6 +28,7 @@ function facts(over: { secrets?: Record<string, string | undefined>; health?: ()
       ledgerApi: { prices: over.prices ?? (async () => [{ provider_model_id: 'base44.generate-image', credits_per_unit: 5 }]) },
       vapid: over.vapid ?? (async () => ({ publicKey: 'pub' })),
       appUrl: () => (env.APP_URL?.startsWith('https://') ? env.APP_URL : null),
+      tickRuns: over.tickRuns ?? (async () => [{ started_at: minutesAgo(4), ok: true, failed_steps: [] }]),
     }),
   };
 }
@@ -43,7 +45,7 @@ describe('setup status', () => {
     const items = setupChecklist(await f.run());
     expect(items.every((i: any) => i.status === 'ok')).toBe(true);
     expect(items.every((i: any) => i.fix === null)).toBe(true);
-    expect(setupSummary(items)).toEqual({ done: 9, total: 9, problems: 0 });
+    expect(setupSummary(items)).toEqual({ done: 10, total: 10, problems: 0 });
     expect(f.calls).toEqual(['https://ledger.example.com/health']);
   });
 
@@ -105,5 +107,17 @@ describe('setup status', () => {
   it('spots push keys that are set but broken', async () => {
     const items = byId(setupChecklist(await facts({ vapid: async () => null }).run()));
     expect(items.push.status).toBe('problem');
+  });
+
+  it('checks the background run: waiting before setup, then missing, late or failing', async () => {
+    const none = async () => [];
+    expect(byId(setupChecklist(await facts({ tickRuns: none, secrets: { APP_URL: undefined } }).run())).background_run.status).toBe('waiting');
+    expect(byId(setupChecklist(await facts({ tickRuns: none }).run())).background_run).toMatchObject({ status: 'missing', fix: expect.stringContaining('APP_URL on the ledger host') });
+    const late = byId(setupChecklist(await facts({ tickRuns: async () => [{ started_at: minutesAgo(50), ok: true, failed_steps: [] }] }).run())).background_run;
+    expect(late).toMatchObject({ status: 'problem', detail: expect.stringContaining('50 min ago') });
+    const failing = byId(setupChecklist(await facts({ tickRuns: async () => [{ started_at: minutesAgo(3), ok: false, failed_steps: ['digests', 'erasure'] }] }).run())).background_run;
+    expect(failing).toMatchObject({ status: 'problem', detail: expect.stringContaining('Summary emails, Workspace erasure'), fix: expect.stringContaining('step failed') });
+    const broken = byId(setupChecklist(await facts({ tickRuns: async () => { throw new Error('db'); } }).run())).background_run;
+    expect(broken.status).toBe('missing');
   });
 });

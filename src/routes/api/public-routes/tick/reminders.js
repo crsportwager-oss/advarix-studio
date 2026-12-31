@@ -13,6 +13,7 @@ import { runReminderSweep } from "@/lib/reminders.server";
 import { verifyTick } from "@/lib/tick-auth.server";
 import { runWorkspaceErasure } from "@/lib/workspace-deletion.server";
 import { runAccountErasures } from "@/lib/account-deletion.server";
+import { runTickSteps } from "@/lib/tick-run.server";
 import { serviceEntities } from "@/lib/workspace.server";
 
 const verify = ({ request }) => verifyTick({ request, secret: secrets.get("LEDGER_SHARED_SECRET") });
@@ -20,39 +21,24 @@ const verify = ({ request }) => verifyTick({ request, secret: secrets.get("LEDGE
 async function run({ context }) {
   try {
     const deps = { entities: serviceEntities(context), send: emailSender(context), appUrl: readAppUrl() };
-    // Reminders first, so today's reminder is in a daily summary sent in the same run.
-    const reminders = await runReminderSweep(deps);
-    const escalations = await runEscalationSweep(deps).catch((error) => {
-      console.error("escalation sweep failed", String(error?.message ?? "").slice(0, 200));
-      return { failed: 1 };
+    // Each step runs on its own: one failing doesn't stop the rest. Reminders first, so today's reminder
+    // is in a daily summary sent in the same run. The run is recorded for Setup status (counts only).
+    const record = await runTickSteps({
+      entities: deps.entities,
+      steps: [
+        ["reminders", () => runReminderSweep(deps)],
+        ["escalations", () => runEscalationSweep(deps)],
+        ["digests", () => runDigestSweep(deps)],
+        ["quiet", () => runQuietCatchUp(deps)],
+        ["escalationDigests", () => runEscalationDigests(deps)],
+        ["breakerAlerts", () => runBreakerAlerts(deps)],
+        ["erasure", () => runWorkspaceErasure({ entities: deps.entities })],
+        ["accounts", () => runAccountErasures({ entities: deps.entities })],
+      ],
     });
-    const digests = await runDigestSweep(deps).catch((error) => {
-      console.error("summary sweep failed", String(error?.message ?? "").slice(0, 200));
-      return { failed: 1 };
-    });
-    const quiet = await runQuietCatchUp(deps).catch((error) => {
-      console.error("quiet-hours sweep failed", String(error?.message ?? "").slice(0, 200));
-      return { failed: 1 };
-    });
-    const escalationDigests = await runEscalationDigests(deps).catch((error) => {
-      console.error("escalation summary sweep failed", String(error?.message ?? "").slice(0, 200));
-      return { failed: 1 };
-    });
-    const breakerAlerts = await runBreakerAlerts(deps).catch((error) => {
-      console.error("breaker alerts failed", String(error?.message ?? "").slice(0, 200));
-      return { failed: 1 };
-    });
-    const erasure = await runWorkspaceErasure({ entities: deps.entities }).catch((error) => {
-      console.error("workspace erasure failed", String(error?.message ?? "").slice(0, 200));
-      return { failed: 1 };
-    });
-    const accounts = await runAccountErasures({ entities: deps.entities }).catch((error) => {
-      console.error("account erasure failed", String(error?.message ?? "").slice(0, 200));
-      return { failed: 1 };
-    });
-    return Response.json({ ok: true, ...reminders, escalations, digests, quiet, escalationDigests, breakerAlerts, erasure, accounts });
+    return Response.json({ ok: record.ok, failed: record.failed_steps, ...record.steps });
   } catch (error) {
-    console.error("reminder sweep failed", String(error?.message ?? "").slice(0, 200));
+    console.error("background run failed", String(error?.message ?? "").slice(0, 200));
     return Response.json({ ok: false }, { status: 500 });
   }
 }

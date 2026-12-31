@@ -1,0 +1,21 @@
+// Access: platform admins only. Written by the 15-minute background run; read by Setup status.
+// Counts only: never names, addresses or message text. The newest 96 runs (about a day) are kept.
+{
+  "name": "TickRun",
+  "type": "object",
+  "description": "One 15-minute background run (reminders, summaries, alerts, erasures) and how each step went",
+  "properties": {
+    "started_at": { "type": "string", "format": "date-time", "description": "When the run started" },
+    "duration_ms": { "type": "number", "description": "How long it took" },
+    "ok": { "type": "boolean", "description": "Every step finished without an error" },
+    "failed_steps": { "type": "array", "items": { "type": "string" }, "description": "Steps that hit an error" },
+    "steps": { "type": "object", "description": "Per step: counts the step reported, and its time in milliseconds" }
+  },
+  "required": ["started_at", "ok"],
+  "rls": {
+    "create": { "user_condition": { "role": "admin" } },
+    "read": { "user_condition": { "role": "admin" } },
+    "update": { "user_condition": { "role": "admin" } },
+    "delete": { "user_condition": { "role": "admin" } }
+  }
+}
