@@ -11,7 +11,7 @@ export const Route = createFileRoute("/")({
 
 const FEATURES = [
   { icon: Sparkles, title: "Autopilot or Professional", body: "Describe what you need and let Studio plan it, or take control of every shot, voice and edit." },
-  { icon: Coins, title: "Know the cost first", body: "Every job shows its price before it starts. Credits are held, not spent, until the work is done — and failed work is refunded." },
+  { icon: Coins, title: "Know the cost first", body: "Every job shows its price before it starts. Credits are held, not spent, until the work is done — and failed work isn't charged." },
   { icon: BadgeCheck, title: "On-brand by default", body: "Brand kits keep your colours, fonts, voice, banned words and required disclaimers in every project." },
   { icon: Users, title: "Built for teams", body: "Owners, admins, editors, reviewers, viewers and billing roles, each with exactly the access they need." },
   { icon: ShieldCheck, title: "Consent and licences", body: "Track consent for every face and voice, and the licence for every asset you publish." },

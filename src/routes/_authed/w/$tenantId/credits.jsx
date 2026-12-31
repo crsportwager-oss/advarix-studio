@@ -21,7 +21,7 @@ const TYPE_LABELS = {
   reserve: "Held for a job",
   consume: "Charged for a job",
   release: "Unused hold returned",
-  restore: "Refund",
+  restore: "Credits restored",
   overrun_reserve: "Extra hold approved",
   adjust: "Adjustment",
   refund: "Refunded",
@@ -39,7 +39,7 @@ function CreditsPage() {
   }, [cancelled, clearSearch]);
   return (
     <>
-      <PageHeader title="Credits" description="Every paid job shows its price first. Credits are held while it runs, you're charged only for what's used, and failed work is refunded." />
+      <PageHeader title="Credits" description="Every paid job shows its price first. Credits are held while it runs, you're charged only for what's used, and failed work isn't charged." />
       {isPending && <Loading />}
       {error && <ErrorState error={error} onRetry={refetch} />}
       {data && !data.connected && (
