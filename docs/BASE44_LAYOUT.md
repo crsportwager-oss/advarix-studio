@@ -30,7 +30,7 @@ This repository is **not yet connected to a Base44 app**. The facts below marked
 | `services/ledger/` | External ledger service (Node.js + PostgreSQL) | Not part of the Base44 app; runs on its own host |
 | `docs/`, `scripts/` | Planning docs and checks | Not part of the Base44 app |
 
-**When the Base44 app is created:** let Base44 add its starter files (TanStack Start, `src/routes/`, `src/server.js`, `vite.config.js`, `wrangler.jsonc`, `base44/config.jsonc`) without moving them. The existing `base44/entities/` and `src/lib/ledger.server.js` are already in the places Base44 uses.
+The Base44 starter files (TanStack Start, `src/server.js`, `vite.config.js`, `wrangler.jsonc`, `base44/config.jsonc`, `src/components/auth/`, `src/components/ui/`) were copied unchanged from the first commit of advarixlive, with packages at advarixlive's current versions. **When the Base44 app is connected:** run `base44 link`, then set the app ID; never edit `src/server.js` or the error-capture files.
 
 ## Access rules
 

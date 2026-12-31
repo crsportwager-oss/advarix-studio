@@ -2,6 +2,8 @@ import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
+  // Tests have no CSS; don't pick up the Studio app's PostCSS/Tailwind config from the repository root.
+  css: { postcss: {} },
   resolve: {
     // The Base44 app's server code imports secrets from this virtual module; tests use a fake.
     alias: { 'base44:runtime': fileURLToPath(new URL('./test/fakes/base44-runtime.ts', import.meta.url)) },
