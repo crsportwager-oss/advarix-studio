@@ -65,6 +65,8 @@ The summary email preview (`src/lib/digest-preview.server.js`, functions in `src
 
 Email wording (`src/lib/email-templates.js`, functions in `src/lib/email-template-fns.js`, preview in `src/lib/email-template-preview.server.js`) is stored on `Workspace.email_templates`. `renderEmail` takes it as `templates` and replaces only the subject and opening line, plus an optional sign-off; links, buttons, quoted text and the footer are fixed. Custom text is checked on save (no links, email addresses, angle brackets or unknown fill-ins) and cleaned again when rendering, and every value is escaped, so saved wording can't break or spoof an email.
 
+Escalation rules (`src/lib/escalation.js`, sweep in `src/lib/escalation.server.js`, functions in `src/lib/escalation-fns.js`) are stored on `Workspace.escalation_rules`, with `Workspace.escalations_on` so the 15-minute run (after reminders, before summaries) reads only workspaces that use them. A rule flags open tasks by days overdue or by an approaching due date with no assignee, and names who to tell (owners, admins, the task's creator, chosen active members, never the assignee). Each person gets one `escalation` notification per run through `sendNotifications`, so members' own email, push and quiet-hours choices apply; escalations skip daily and weekly summaries. Fired rules are recorded on `Task.escalations_sent` as rule id and due date, so each fires once per due date, and again only if it reached nobody. The rules page shows per-rule counts only.
+
 A video job follows the same flow, with the worker polling the provider and assembly running on a render worker.
 
 ## Security boundaries

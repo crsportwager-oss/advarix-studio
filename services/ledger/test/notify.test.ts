@@ -41,7 +41,7 @@ function store() {
 
 describe('settings and limits', () => {
   it('every kind starts on; invitations ignore settings', () => {
-    expect(N.emailPrefs({})).toEqual({ mention: true, assignment: true, reply: true, review_feedback: true, due_reminder: true });
+    expect(N.emailPrefs({})).toEqual({ mention: true, assignment: true, reply: true, review_feedback: true, due_reminder: true, escalation: true });
     expect(N.emailPrefs({ email_prefs: { reply: false } }).reply).toBe(false);
     expect(N.wants({ email_prefs: { mention: false } }, 'mention')).toBe(false);
     expect(N.wants({}, 'invitation')).toBe(true);
@@ -150,9 +150,9 @@ describe('unsubscribe page', () => {
     expect(page.headers['Content-Security-Policy']).toContain("default-src 'none'");
     expect(s.tables.Membership!.get('m1')!.email_prefs).toBeUndefined();
     await call('POST', 'a'.repeat(43), { form: { kind: 'reply' } });
-    expect(N.emailPrefs(s.tables.Membership!.get('m1'))).toEqual({ mention: true, assignment: true, reply: false, review_feedback: true, due_reminder: true });
+    expect(N.emailPrefs(s.tables.Membership!.get('m1'))).toEqual({ mention: true, assignment: true, reply: false, review_feedback: true, due_reminder: true, escalation: true });
     await call('POST', 'a'.repeat(43), { form: { kind: 'all' } });
-    expect(Object.values(N.emailPrefs(s.tables.Membership!.get('m1')))).toEqual([false, false, false, false, false]);
+    expect(Object.values(N.emailPrefs(s.tables.Membership!.get('m1')))).toEqual([false, false, false, false, false, false]);
   });
   it('refuses unknown tokens, ended memberships and unknown kinds', async () => {
     const { call } = setup();

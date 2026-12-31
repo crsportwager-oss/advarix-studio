@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { BellRing, Loader2, Mail, PenLine, Smartphone } from "lucide-react";
+import { BellRing, Loader2, Mail, PenLine, Siren, Smartphone } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { ErrorState, Loading, friendlyError } from "@/components/studio/parts";
@@ -43,10 +43,11 @@ export function WorkspaceNotifications({ tenantId }) {
       <div className="mt-6 flex flex-wrap items-center gap-3 rounded-xl border border-border p-4">
         <div className="min-w-0 flex-1">
           <h3 className="font-medium">Notification emails</h3>
-          <p className="text-sm text-muted-foreground">Change the wording of each email, or see what members on a daily or weekly summary, or with quiet hours, get.</p>
+          <p className="text-sm text-muted-foreground">Change the wording of each email, set rules that escalate tasks that wait too long, or see what members on a daily or weekly summary, or with quiet hours, get.</p>
         </div>
         <div className="flex flex-wrap gap-2">
           <Button asChild variant="outline"><Link to="/w/$tenantId/email-templates" params={{ tenantId }}><PenLine className="mr-1 h-4 w-4" aria-hidden />Edit email wording</Link></Button>
+          <Button asChild variant="outline"><Link to="/w/$tenantId/escalations" params={{ tenantId }}><Siren className="mr-1 h-4 w-4" aria-hidden />Escalation rules</Link></Button>
           <DigestPreviewButton tenantId={tenantId} />
         </div>
       </div>

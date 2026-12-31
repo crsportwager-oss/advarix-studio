@@ -10,6 +10,7 @@ export const SAMPLE_DATA = {
   assignment: { actorName: "A teammate", projectName: "Sample project", taskTitle: "Write the launch captions", dueDate: "Jan 15" },
   review_feedback: { actorName: "An outside reviewer", projectName: "Sample project", linkTitle: "Banner v2", decision: "changes_requested", body: "The logo needs more space around it." },
   due_reminder: { items: [{ stage: "today", title: "Export final assets", projectName: "Sample project" }] },
+  escalation: { items: [{ title: "Export final assets", detail: "3 days overdue", projectName: "Sample project", projectId: "sample", assignee: "a teammate", rule: "Overdue tasks" }] },
   digest: { period: "daily", items: SAMPLE_ITEMS },
   invitation: { actorName: "A teammate", roleLabel: "Editor", expires: "in 14 days" },
 };
