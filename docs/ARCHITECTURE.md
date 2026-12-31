@@ -77,6 +77,8 @@ Escalation summary emails (`src/lib/escalation-digest.js`, `escalation-digest.se
 
 Workspace data export (`src/lib/workspace-export.js`, `exportWorkspaceData` in `src/lib/workspace-export-fns.js`) is owner-only. `EXPORT_TABLES` lists each exported entity with the fields to keep or drop, and a fixed set of secret fields (tokens, password hashes, storage keys, device keys) is removed from every table. Members' personal notification records (`InboxItem`, `EmailNotification`, `PushSubscription`) are left out; a test fails if a new workspace entity is neither exported nor listed as left out.
 
+Automatic circuit breakers (`services/ledger/src/breakerWatch.ts`) run in the ledger once a minute. They read finished jobs per provider model and recent spending per workspace from `jobs`, change breakers through `setBreaker` as `system:breaker-watch` (audited with actor type `system`), and record each automatic change in `breaker_trips`. An admin's change is left alone for `BREAKER_ADMIN_GRACE_MINUTES`; an admin-opened breaker is never half-opened automatically. The app's 15-minute run claims new openings with `/v1/breakers/alerts/claim` (each claimed once, `FOR UPDATE SKIP LOCKED`) and emails the `ADMIN_ALERT_EMAILS` addresses; without addresses nothing is claimed. Platform admins see and change breakers on `/admin/safety` through `/v1/breakers/list` and `/v1/breakers/set`.
+
 A video job follows the same flow, with the worker polling the provider and assembly running on a render worker.
 
 ## Security boundaries

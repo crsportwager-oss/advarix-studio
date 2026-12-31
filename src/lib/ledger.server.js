@@ -86,6 +86,10 @@ export const ledger = {
   syncTenant: (tenantId, name) => callLedger("/v1/tenants", { tenantId, name }),
   // teamId must always be sent: the ledger replaces the stored team with it, and team limits depend on it.
   syncMember: (tenantId, userId, role, status = "active", teamId = null) => callLedger("/v1/memberships", { tenantId, userId, role, status, teamId }),
+  // Section 36: circuit breakers (platform admins only; the caller checks).
+  breakers: (limit = 50) => callLedger("/v1/breakers/list", { limit }),
+  setBreaker: ({ scope, scopeId, state, reason, actorId }) => callLedger("/v1/breakers/set", { scope, scopeId, state, reason, actorId }),
+  claimBreakerAlerts: () => callLedger("/v1/breakers/alerts/claim", {}),
 };
 
 /** True when the error means billing is simply not connected yet (no secrets set). */

@@ -98,7 +98,7 @@ function periodStart(period: 'daily' | 'monthly' | 'lifetime', now: Date): strin
 }
 
 export class CostGateway {
-  constructor(private readonly db: Db, private readonly clock: () => Date = () => new Date()) {}
+  constructor(readonly db: Db, private readonly clock: () => Date = () => new Date()) {}
 
   // ───────────────────────── permissions and audit ─────────────────────────
 
@@ -313,17 +313,17 @@ export class CostGateway {
     }
   }
 
-  async setBreaker(p: { scope: 'platform' | 'provider_model' | 'tenant' | 'workflow'; scopeId: string; state: 'closed' | 'open' | 'half_open'; reason: string; actorId: string }): Promise<void> {
+  async setBreaker(p: { scope: 'platform' | 'provider_model' | 'tenant' | 'workflow'; scopeId: string; state: 'closed' | 'open' | 'half_open'; reason: string; actorId: string; actorType?: 'admin' | 'system'; at?: Date }): Promise<void> {
     const correlationId = randomUUID();
     await withTx(this.db, async (tx) => {
       await tx.query(
-        `INSERT INTO circuit_breakers (scope, scope_id, state, tripped_reason, changed_by) VALUES ($1,$2,$3,$4,$5)
+        `INSERT INTO circuit_breakers (scope, scope_id, state, tripped_reason, changed_by, changed_at) VALUES ($1,$2,$3,$4,$5,coalesce($6, now()))
          ON CONFLICT (scope, scope_id) DO UPDATE SET state = EXCLUDED.state, tripped_reason = EXCLUDED.tripped_reason,
-           changed_by = EXCLUDED.changed_by, changed_at = now()`,
-        [p.scope, p.scopeId, p.state, p.reason, p.actorId],
+           changed_by = EXCLUDED.changed_by, changed_at = EXCLUDED.changed_at`,
+        [p.scope, p.scopeId, p.state, p.reason, p.actorId, p.at ?? null],
       );
       await this.audit(tx, {
-        tenantId: p.scope === 'tenant' ? p.scopeId : null, actorId: p.actorId, actorType: 'admin', action: `breaker.${p.state}`,
+        tenantId: p.scope === 'tenant' ? p.scopeId : null, actorId: p.actorId, actorType: p.actorType ?? 'admin', action: `breaker.${p.state}`,
         targetType: 'circuit_breaker', targetId: `${p.scope}:${p.scopeId}`, outcome: 'done', detail: { reason: p.reason }, correlationId,
       });
     });
