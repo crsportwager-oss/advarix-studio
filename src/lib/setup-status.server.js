@@ -4,10 +4,11 @@ import { alertAddresses } from "@/lib/breakers";
 import { LedgerError, ledger } from "@/lib/ledger.server";
 import { MODELS } from "@/lib/models";
 import { readAppUrl, readVapid } from "@/lib/notify.server";
+import { recentTickRuns } from "@/lib/tick-run.server";
 
 const isHttps = (v) => { try { return new URL(v).protocol === "https:"; } catch { return false; } };
 
-export async function setupFacts({ context, read = (k) => secrets.get(k), fetchImpl = fetch, ledgerApi = ledger, vapid = readVapid, appUrl = readAppUrl }) {
+export async function setupFacts({ context, read = (k) => secrets.get(k), fetchImpl = fetch, ledgerApi = ledger, vapid = readVapid, appUrl = readAppUrl, tickRuns = () => recentTickRuns(context.getBase44().asServiceRole.entities) }) {
   const url = read("LEDGER_URL") ?? "";
   const secret = read("LEDGER_SHARED_SECRET") ?? "";
   const facts = {
@@ -20,6 +21,7 @@ export async function setupFacts({ context, read = (k) => secrets.get(k), fetchI
     push: "missing",
     alertEmails: alertAddresses(read("ADMIN_ALERT_EMAILS")).length,
     payments: "error",
+    tickRuns: [],
   };
   if (facts.ledgerUrl.https) {
     try {
@@ -40,6 +42,7 @@ export async function setupFacts({ context, read = (k) => secrets.get(k), fetchI
     }
   }
   if (read("VAPID_PUBLIC_KEY") || read("VAPID_PRIVATE_KEY")) facts.push = (await vapid().catch(() => null)) ? "ok" : "invalid";
+  facts.tickRuns = await Promise.resolve().then(tickRuns).then((runs) => runs.map((r) => ({ started_at: r.started_at, ok: r.ok, failed_steps: r.failed_steps ?? [] }))).catch(() => []);
   try {
     await context.getBase44().asServiceRole.payments.listPurchases({ limit: 1 });
     facts.payments = "ok";
