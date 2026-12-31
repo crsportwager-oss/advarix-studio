@@ -191,7 +191,7 @@ export function GeneratePanel({ tenantId, projectId }) {
         {approve.isPending && (
           <div className="flex items-center gap-3 rounded-2xl border border-border bg-card p-5 text-sm" role="status">
             <Loader2 className="h-5 w-5 animate-spin text-primary" />
-            <div><p className="font-medium">Generating…</p><p className="text-muted-foreground">This usually takes under a minute. Keep this page open. If it doesn't finish, the credits are refunded automatically.</p></div>
+            <div><p className="font-medium">Generating…</p><p className="text-muted-foreground">This usually takes under a minute. Keep this page open. If it doesn't finish, the held credits are released and you aren't charged.</p></div>
           </div>
         )}
 

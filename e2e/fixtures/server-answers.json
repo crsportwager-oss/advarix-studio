@@ -2079,7 +2079,7 @@
    "brand_id": null,
    "mode": "professional",
    "tier": "professional",
-   "status": "active",
+   "status": "in_production",
    "max_approved_spend": 2000,
    "currency": "usd",
    "created_date": "2026-12-01T10:00:00Z"

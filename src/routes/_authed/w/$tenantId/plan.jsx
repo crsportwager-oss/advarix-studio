@@ -183,7 +183,7 @@ function PlanPage() {
         )}
         <div className="mt-4 space-y-1 text-xs text-muted-foreground">
           {!canManage && <p>Only owners, admins and billing members can change the plan.</p>}
-          <p>Plans renew automatically until cancelled. Upgrading starts the new plan now and ends the current one once the new payment clears; the unused time on the current plan isn't refunded, and you keep the credits it added. To move to a cheaper plan, cancel and choose it after your current plan ends.</p>
+          <p>Plans renew automatically until cancelled. Upgrading starts the new plan now and ends the current one once the new payment clears; the unused time on the current plan isn't credited automatically, and you keep the credits it added. To move to a cheaper plan, cancel and choose it after your current plan ends.</p>
           <p>Credits are added at the start of each month of your plan and don't expire. Prices are in US dollars; you pay on the payment provider's secure checkout.</p>
         </div>
       </section>
