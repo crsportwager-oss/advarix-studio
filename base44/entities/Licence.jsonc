@@ -38,7 +38,12 @@
       "type": "string",
       "description": "Expiry",
       "format": "date-time"
-    }
+    },
+    "name": { "type": "string", "description": "Short name shown in lists, e.g. Getty royalty-free 2026" },
+    "licensor": { "type": "string", "description": "Who granted the licence" },
+    "attribution_text": { "type": "string", "description": "Exact credit line when attribution is required" },
+    "territory": { "type": "string", "description": "Where the asset may be used, e.g. Worldwide or Canada" },
+    "reference": { "type": "string", "description": "Invoice, order or licence number" }
   },
   "required": [
     "tenant_id",

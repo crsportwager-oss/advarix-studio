@@ -13,6 +13,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ACCEPT_ATTR, MAX_UPLOAD_BYTES, formatBytes } from "@/lib/file-types";
 import { createCollection, deleteAsset, deleteCollection, getAssetLink, setInCollection, updateAsset, uploadAsset } from "@/lib/library-fns";
+import { licenceStatus } from "@/lib/rights";
 import { assetsQuery } from "@/lib/studio-queries";
 import { cn } from "@/lib/utils";
 
@@ -196,6 +197,7 @@ export function AssetLibrary({ tenantId, projectId }) {
           asset={openAsset}
           collections={data.collections}
           projects={data.projects}
+          licences={data.licences ?? []}
           canEdit={canEdit}
           onClose={() => setOpenId(null)}
           onChanged={refresh}
@@ -258,10 +260,13 @@ function UploadList({ uploads, onClear }) {
   );
 }
 
-function AssetDialog({ tenantId, asset, collections, projects, canEdit, onClose, onChanged }) {
+function AssetDialog({ tenantId, asset, collections, projects, licences, canEdit, onClose, onChanged }) {
   const [name, setName] = useState(asset.name ?? "");
   const [tags, setTags] = useState(asset.tags ?? []);
   const [projectId, setProjectId] = useState(asset.project_id ?? NONE);
+  const [licenceId, setLicenceId] = useState(asset.licence_id ?? NONE);
+  const licence = licences.find((l) => l.id === licenceId);
+  const lStatus = licence ? licenceStatus(licence) : "missing";
   const [mediaUrl, setMediaUrl] = useState(asset.preview_url);
   const onError = (e) => toast.error(friendlyError(e));
 
@@ -291,7 +296,7 @@ function AssetDialog({ tenantId, asset, collections, projects, canEdit, onClose,
     onError,
   });
 
-  const dirty = name.trim() !== (asset.name ?? "") || JSON.stringify(tags) !== JSON.stringify(asset.tags ?? []) || projectId !== (asset.project_id ?? NONE);
+  const dirty = name.trim() !== (asset.name ?? "") || JSON.stringify(tags) !== JSON.stringify(asset.tags ?? []) || projectId !== (asset.project_id ?? NONE) || licenceId !== (asset.licence_id ?? NONE);
   const Icon = TYPE_ICONS[asset.type] ?? FileType;
 
   return (
@@ -355,7 +360,23 @@ function AssetDialog({ tenantId, asset, collections, projects, canEdit, onClose,
               <p className="text-muted-foreground">
                 {asset.provenance?.source === "upload" ? `Uploaded by ${asset.provenance.uploaded_by ?? "a team member"}` : asset.provenance?.model ? `Generated with ${asset.provenance.model}` : "Unknown"}
               </p>
-              <p className="text-xs text-muted-foreground">{asset.licence_id ? "Licence recorded" : "No licence recorded yet"}</p>
+            </div>
+            <div className="space-y-2">
+              <Label>Licence</Label>
+              <Select disabled={!canEdit} value={licenceId} onValueChange={setLicenceId}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={NONE}>No licence recorded</SelectItem>
+                  {licences.map((l) => <SelectItem key={l.id} value={l.id}>{l.name}</SelectItem>)}
+                </SelectContent>
+              </Select>
+              <p className={cn("text-xs", lStatus === "active" && licence?.commercial_use ? "text-muted-foreground" : "text-amber-400")}>
+                {lStatus === "missing" ? "Can't be used in paid work until a licence is recorded."
+                  : lStatus === "expired" ? "This licence has expired."
+                  : !licence.commercial_use ? "This licence doesn't allow commercial use."
+                  : lStatus === "expiring" ? "This licence expires soon."
+                  : licence.attribution_required ? `OK for commercial use with credit${licence.attribution_text ? `: "${licence.attribution_text}"` : ""}.` : "OK for commercial use."}
+              </p>
             </div>
           </div>
         </div>
@@ -378,7 +399,7 @@ function AssetDialog({ tenantId, asset, collections, projects, canEdit, onClose,
             <Button variant="outline" disabled={download.isPending} onClick={() => download.mutate()}><Download className="mr-1 h-4 w-4" /> Download</Button>
             {canEdit && (
               <Button disabled={!dirty || !name.trim() || update.isPending}
-                onClick={() => update.mutate({ name: name.trim(), tags, project_id: projectId === NONE ? null : projectId }, { onSuccess: () => toast.success("Saved") })}>
+                onClick={() => update.mutate({ name: name.trim(), tags, project_id: projectId === NONE ? null : projectId, licence_id: licenceId === NONE ? null : licenceId }, { onSuccess: () => toast.success("Saved") })}>
                 Save
               </Button>
             )}

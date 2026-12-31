@@ -5,7 +5,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth-middleware";
 import { findBannedTerms } from "@/lib/brand-check";
-import { MAX_UPLOAD_BYTES, cleanFileName, detectFileType, sha256Hex } from "@/lib/file-types";
+import { isEvidence, signedUrl, storeUpload } from "@/lib/uploads.server";
 import { AccessError, CAN, getOwned, normalizeEmail, requireWorkspaceRole } from "@/lib/workspace.server";
 
 const id = z.string().min(1).max(100);
@@ -14,7 +14,6 @@ const PREVIEW_SECONDS = 3600;
 const DOWNLOAD_SECONDS = 300;
 
 const pick = (record, fields) => Object.fromEntries(fields.map((f) => [f, record[f] ?? null]));
-const core = (context) => context.getBase44().asServiceRole.integrations.Core;
 
 // ───────────────────────────── briefs ─────────────────────────────
 
@@ -119,18 +118,6 @@ export const approveBrief = createServerFn({ method: "POST" })
 const ASSET_FIELDS = ["id", "project_id", "name", "type", "mime_type", "size_bytes", "width", "height", "duration_seconds", "status", "tags", "favourite", "provenance", "licence_id", "created_date"];
 const ASSET_TYPES = ["image", "video", "audio", "text", "font", "other"];
 
-/** A short-lived link to a private file, or null if the storage service can't make one right now. */
-async function signedUrl(context, asset, seconds) {
-  if (!asset.storage_key) return null;
-  try {
-    const { signed_url } = await core(context).CreateFileSignedUrl({ file_uri: asset.storage_key, expires_in: seconds });
-    return signed_url;
-  } catch (error) {
-    console.error("signed url failed", error?.status ?? error?.message);
-    return null;
-  }
-}
-
 /** The library: newest first, with filters. Images and videos come with preview links valid for an hour. */
 export const listAssets = createServerFn({ method: "GET" })
   .middleware([requireUser])
@@ -151,12 +138,13 @@ export const listAssets = createServerFn({ method: "GET" })
     if (data.type) query.type = data.type;
     if (data.favourites) query.favourite = true;
 
-    const [rows, collections, projects] = await Promise.all([
+    const [rows, collections, projects, licences] = await Promise.all([
       entities.Asset.filter(query, "-created_date", 500),
       entities.Collection.filter({ tenant_id: workspace.id }, "name", 200),
       entities.Project.filter({ tenant_id: workspace.id }, "name", 200),
+      entities.Licence.filter({ tenant_id: workspace.id }, "name", 500),
     ]);
-    let assets = rows;
+    let assets = rows.filter((a) => !isEvidence(a));
     if (data.collectionId) {
       const collection = collections.find((c) => c.id === data.collectionId);
       if (!collection) throw new AccessError("Collection not found.", 404);
@@ -175,6 +163,7 @@ export const listAssets = createServerFn({ method: "GET" })
       total,
       collections: collections.map((c) => ({ id: c.id, name: c.name, asset_ids: c.asset_ids ?? [] })),
       projects: projects.filter((p) => p.status !== "archived").map((p) => ({ id: p.id, name: p.name })),
+      licences: licences.map((l) => ({ id: l.id, name: l.name || l.type, type: l.type, commercial_use: !!l.commercial_use, attribution_required: !!l.attribution_required, attribution_text: l.attribution_text ?? null, expires_at: l.expires_at ?? null })),
       canEdit: CAN.edit.includes(membership.role),
     };
   });
@@ -217,41 +206,11 @@ export const uploadAsset = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { entities, workspace } = await requireWorkspaceRole(context, data.tenantId, CAN.edit);
     if (data.projectId) await getOwned(entities, "Project", data.projectId, workspace.id);
-    const { file } = data;
-    const name = cleanFileName(file.name);
-    if (file.size === 0) throw new AccessError(`"${name}" is empty.`, 400);
-    if (file.size > MAX_UPLOAD_BYTES) throw new AccessError(`"${name}" is larger than ${MAX_UPLOAD_BYTES / 1024 / 1024} MB.`, 413);
-
-    const buffer = await file.arrayBuffer();
-    const kind = detectFileType(new Uint8Array(buffer, 0, Math.min(64, buffer.byteLength)));
-    if (!kind) throw new AccessError(`"${name}" isn't a supported image, video, audio or font file.`, 415);
-
-    const checksum = await sha256Hex(buffer);
-    const [existing] = await entities.Asset.filter({ tenant_id: workspace.id, checksum, status: "ready" }, "-created_date", 1);
-    if (existing) return { id: existing.id, duplicate: true, name: existing.name };
-
-    const email = normalizeEmail(context.user.email);
-    const stored = new File([buffer], `${checksum.slice(0, 16)}.${kind.ext}`, { type: kind.mime });
-    const { file_uri } = await core(context).UploadPrivateFile({ file: stored });
-    const asset = await entities.Asset.create({
-      tenant_id: workspace.id,
-      project_id: data.projectId ?? null,
-      name,
-      type: kind.type,
-      storage_key: file_uri,
-      mime_type: kind.mime,
-      size_bytes: file.size,
-      checksum,
-      width: kind.type === "image" || kind.type === "video" ? (data.width ?? null) : null,
-      height: kind.type === "image" || kind.type === "video" ? (data.height ?? null) : null,
-      duration_seconds: kind.type === "video" || kind.type === "audio" ? (data.duration_seconds ?? null) : null,
-      // No malware scanner is connected yet (docs/BLOCKERS.md); only checked media and font types are accepted.
-      status: "ready",
-      tags: [],
-      favourite: false,
-      provenance: { source: "upload", uploaded_by: email },
+    const { asset, duplicate } = await storeUpload(context, entities, workspace, data.file, {
+      projectId: data.projectId ?? null,
+      dims: { width: data.width, height: data.height, duration_seconds: data.duration_seconds },
     });
-    return { id: asset.id, duplicate: false, name };
+    return { id: asset.id, duplicate, name: asset.name };
   });
 
 const tag = z.string().trim().min(1).max(40);
@@ -268,6 +227,7 @@ export const updateAsset = createServerFn({ method: "POST" })
           tags: z.array(tag).max(30),
           favourite: z.boolean(),
           project_id: id.nullable(),
+          licence_id: id.nullable(),
         })
         .partial(),
     }),
@@ -275,7 +235,8 @@ export const updateAsset = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { entities, workspace } = await requireWorkspaceRole(context, data.tenantId, CAN.edit);
     const asset = await getOwned(entities, "Asset", data.assetId, workspace.id);
-    if (asset.status !== "ready") throw new AccessError("Not found.", 404);
+    if (asset.status !== "ready" || isEvidence(asset)) throw new AccessError("Not found.", 404);
+    if (data.changes.licence_id) await getOwned(entities, "Licence", data.changes.licence_id, workspace.id);
     if (data.changes.project_id) await getOwned(entities, "Project", data.changes.project_id, workspace.id);
     const changes = { ...data.changes };
     if (changes.tags) changes.tags = [...new Set(changes.tags.map((t) => t.toLowerCase()))];
@@ -290,6 +251,7 @@ export const deleteAsset = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { entities, workspace } = await requireWorkspaceRole(context, data.tenantId, CAN.edit);
     const asset = await getOwned(entities, "Asset", data.assetId, workspace.id);
+    if (isEvidence(asset)) throw new AccessError("Consent documents are kept with their consent record and can't be deleted here.", 409);
     await entities.Asset.update(asset.id, { status: "deleted", deleted_at: new Date().toISOString() });
     const collections = await entities.Collection.filter({ tenant_id: workspace.id }, "name", 200);
     await Promise.all(
@@ -307,7 +269,7 @@ export const getAssetLink = createServerFn({ method: "GET" })
   .handler(async ({ data, context }) => {
     const { entities, workspace } = await requireWorkspaceRole(context, data.tenantId);
     const asset = await getOwned(entities, "Asset", data.assetId, workspace.id);
-    if (asset.status !== "ready") throw new AccessError("Not found.", 404);
+    if (asset.status !== "ready" || isEvidence(asset)) throw new AccessError("Not found.", 404);
     const url = await signedUrl(context, asset, DOWNLOAD_SECONDS);
     if (!url) throw new AccessError("The file can't be opened right now. Please try again.", 503);
     return { url, expires_in: DOWNLOAD_SECONDS };
@@ -345,6 +307,7 @@ export const setInCollection = createServerFn({ method: "POST" })
     const { entities, workspace } = await requireWorkspaceRole(context, data.tenantId, CAN.edit);
     const collection = await getOwned(entities, "Collection", data.collectionId, workspace.id);
     const asset = await getOwned(entities, "Asset", data.assetId, workspace.id);
+    if (isEvidence(asset)) throw new AccessError("Not found.", 404);
     const ids = new Set(collection.asset_ids ?? []);
     if (data.included) {
       if (ids.size >= 1000) throw new AccessError("A collection can hold up to 1,000 assets.");
