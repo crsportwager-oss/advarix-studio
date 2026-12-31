@@ -43,6 +43,23 @@ async function world(linkOver: Rec = {}, password: string | null = null) {
 const cookieFrom = (res: Rec) => String(res.headers['Set-Cookie']).split(';')[0];
 
 describe('review page', () => {
+  it('shares nothing and takes no comments once the workspace is closed, locked for deletion or erased', async () => {
+    for (const status of ['deleting', 'closed', 'erased']) {
+      const w = await world();
+      w.tables.Workspace!.set('ws1', { id: 'ws1', name: 'Golden', status });
+      const view = await w.call();
+      expect(view.status).toBe(410);
+      expect(view.body).not.toContain('files.example');
+      expect(view.body).not.toContain('Hero');
+      const post = await w.call({ method: 'POST', form: { action: 'comment', asset_id: 'a1', name: 'Kim', body: 'Looks good', decision: 'approved' } });
+      expect(post.status).toBe(410);
+      expect(w.tables.ReviewComment!.size).toBe(0);
+    }
+    const missing = await world();
+    missing.tables.Workspace!.delete('ws1');
+    expect((await missing.call()).status).toBe(410);
+  });
+
   it('shows only the shared assets of this workspace, escaped, with no-referrer and no-store', async () => {
     const w = await world();
     const res = await w.call();
