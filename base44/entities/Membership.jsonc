@@ -37,6 +37,10 @@
       "type": "string",
       "description": "Random value in the member's unsubscribe links. It can only turn this member's emails off"
     },
+    "reminder_timezone": {
+      "type": "string",
+      "description": "The member's time zone (IANA name, from their browser), so reminders arrive in their morning"
+    },
     "inbox_seen_at": {
       "type": "string",
       "format": "date-time",

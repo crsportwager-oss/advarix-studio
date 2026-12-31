@@ -32,7 +32,7 @@ function MyWorkPage() {
   const status = useTaskStatus(tenantId, [["ws", tenantId, "my-work"], ["ws", tenantId, "project"]]);
   // Keep the "new" markers for this visit, then remember the visit for next time.
   const seenAt = useRef(undefined);
-  const seen = useMutation({ mutationFn: () => markWorkSeen({ data: { tenantId } }) });
+  const seen = useMutation({ mutationFn: () => markWorkSeen({ data: { tenantId, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone } }) });
   useEffect(() => {
     if (data && seenAt.current === undefined) {
       seenAt.current = data.seenAt;
@@ -113,7 +113,7 @@ function MyWorkPage() {
           )}
         </section>
       </div>
-      <p className="mt-8 text-xs text-muted-foreground">You also get an email for new mentions, assignments and replies unless you turn them off in Email settings.</p>
+      <p className="mt-8 text-xs text-muted-foreground">You also get emails for new mentions, assignments, replies and tasks coming due, unless you turn them off in Email settings.</p>
     </>
   );
 }

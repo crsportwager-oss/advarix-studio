@@ -47,6 +47,13 @@
       "type": "string",
       "description": "Member who created it"
     },
+    "reminders_sent": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Due-date reminders already emailed, as due-date:stage, so each goes once"
+    },
     "completed_at": {
       "type": "string",
       "format": "date-time",

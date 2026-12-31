@@ -8,7 +8,7 @@ import { requireUser } from "@/lib/auth-middleware";
 import {
   COLLAB, COMMENT_ROLES, TASK_ROLES, checkCommentBody, checkTask, commentRights, extractMentions, sortTasks, taskRights, toThreads,
 } from "@/lib/collab";
-import { EMAIL_KINDS, emailPrefs } from "@/lib/notify";
+import { EMAIL_KINDS, REMINDER_HOUR, emailPrefs, validTimeZone } from "@/lib/notify";
 import { isEvidence } from "@/lib/uploads.server";
 import { AccessError, getOwned, normalizeEmail, requireWorkspaceRole } from "@/lib/workspace.server";
 
@@ -293,13 +293,20 @@ export const getMyWork = createServerFn({ method: "GET" })
     };
   });
 
-/** Remember that the caller has seen My work, so older mentions stop showing as new. */
+const timeZoneInput = z.string().max(64).optional();
+/** The browser's time zone, if it's real and different from what's saved. */
+const zoneChange = (membership, tz) => {
+  const zone = validTimeZone(tz);
+  return zone && zone !== membership.reminder_timezone ? { reminder_timezone: zone } : {};
+};
+
+/** Remember that the caller has seen My work (so older mentions stop showing as new) and their time zone. */
 export const markWorkSeen = createServerFn({ method: "POST" })
   .middleware([requireUser])
-  .validator(z.object({ tenantId: id }))
+  .validator(z.object({ tenantId: id, timeZone: timeZoneInput }))
   .handler(async ({ data, context }) => {
     const { entities, membership } = await requireWorkspaceRole(context, data.tenantId);
-    await entities.Membership.update(membership.id, { inbox_seen_at: nowIso() });
+    await entities.Membership.update(membership.id, { inbox_seen_at: nowIso(), ...zoneChange(membership, data.timeZone) });
     return { ok: true };
   });
 
@@ -311,14 +318,14 @@ export const getEmailSettings = createServerFn({ method: "GET" })
   .validator(z.object({ tenantId: id }))
   .handler(async ({ data, context }) => {
     const { membership } = await requireWorkspaceRole(context, data.tenantId);
-    return { prefs: emailPrefs(membership), email: normalizeEmail(context.user.email) };
+    return { prefs: emailPrefs(membership), email: normalizeEmail(context.user.email), timeZone: membership.reminder_timezone ?? null, reminderHour: REMINDER_HOUR };
   });
 
 export const saveEmailSettings = createServerFn({ method: "POST" })
   .middleware([requireUser])
-  .validator(z.object({ tenantId: id, prefs: z.object(Object.fromEntries(Object.keys(EMAIL_KINDS).map((k) => [k, z.boolean()]))) }))
+  .validator(z.object({ tenantId: id, prefs: z.object(Object.fromEntries(Object.keys(EMAIL_KINDS).map((k) => [k, z.boolean()]))), timeZone: timeZoneInput }))
   .handler(async ({ data, context }) => {
     const { entities, membership } = await requireWorkspaceRole(context, data.tenantId);
-    await entities.Membership.update(membership.id, { email_prefs: data.prefs });
+    await entities.Membership.update(membership.id, { email_prefs: data.prefs, ...zoneChange(membership, data.timeZone) });
     return { prefs: data.prefs };
   });
