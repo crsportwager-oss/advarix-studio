@@ -39,7 +39,7 @@ export const test = base.extend({
 export { expect };
 
 export const SCREENS = [
-  "/workspaces", "/account", `/w/${T}`, `/w/${T}/onboarding`, `/w/${T}/projects`, `/w/${T}/projects/${P}`,
+  "/workspaces", "/account", "/help", "/admin/support", `/w/${T}`, `/w/${T}/onboarding`, `/w/${T}/projects`, `/w/${T}/projects/${P}`,
   `/w/${T}/projects/${P}?tab=brief`, `/w/${T}/projects/${P}?tab=tasks`, `/w/${T}/projects/${P}?tab=comments`, `/w/${T}/projects/${P}?tab=create`,
   `/w/${T}/assets`, `/w/${T}/brands`, `/w/${T}/rights`, `/w/${T}/rights?tab=licences`, `/w/${T}/team`, `/w/${T}/credits`,
   `/w/${T}/budgets`, `/w/${T}/plan`, `/w/${T}/activity`, `/w/${T}/work`, `/w/${T}/inbox`, `/w/${T}/notifications`,

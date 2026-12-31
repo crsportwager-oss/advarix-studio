@@ -71,6 +71,9 @@ export async function eraseAccount({ entities, marker, ledgerApi = ledger, ledge
       counts.deleted += Number(r?.deleted ?? 0);
     }
   }
+  // Their support requests (they belong to the person, not a workspace).
+  counts.deleted += Number((await entities.SupportRequest.deleteMany({ requester_email: email }))?.deleted ?? 0);
+  if ((await entities.SupportRequest.filter({ requester_email: email }, "created_date", 1)).length) throw new Error("SupportRequest not clear");
   // Confirm nothing that identifies them is left in their workspaces.
   for (const tenantId of tenants) {
     for (const [entity, field] of [...PERSON_DELETE, ...PERSON_CLEAR.filter(([, , r]) => typeof r !== "string"), ["Comment", "author_email"]]) {

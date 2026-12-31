@@ -1,0 +1,31 @@
+// Access: platform admins only. Customers reach their own requests through server functions that
+// match the signed-in email; platform admins answer them from the support inbox.
+// Belongs to a person, not a workspace: removed when their account is deleted.
+{
+  "name": "SupportRequest",
+  "type": "object",
+  "description": "A question or problem a signed-in person sent to Advarix support, with the replies (Section 43)",
+  "properties": {
+    "requester_email": { "type": "string", "description": "Signed-in email of the person who asked" },
+    "requester_name": { "type": "string", "description": "Their display name when they asked" },
+    "workspace_id": { "type": "string", "description": "Workspace it's about, if any (the person was a member when asking)" },
+    "workspace_name": { "type": "string", "description": "That workspace's name when asked; cleared if the workspace is erased" },
+    "category": { "type": "string", "enum": ["billing", "problem", "account", "safety", "other"], "description": "What it's about" },
+    "subject": { "type": "string", "description": "Short summary" },
+    "status": { "type": "string", "enum": ["open", "answered", "closed"], "default": "open", "description": "open: waiting for support; answered: waiting for the customer; closed" },
+    "messages": {
+      "type": "array",
+      "description": "The conversation, oldest first: { from: customer | support, body, at }",
+      "items": { "type": "object" }
+    },
+    "last_message_at": { "type": "string", "format": "date-time", "description": "When the latest message was added" },
+    "closed_at": { "type": "string", "format": "date-time", "description": "When it was closed" }
+  },
+  "required": ["requester_email", "category", "subject", "status"],
+  "rls": {
+    "create": { "user_condition": { "role": "admin" } },
+    "read": { "user_condition": { "role": "admin" } },
+    "update": { "user_condition": { "role": "admin" } },
+    "delete": { "user_condition": { "role": "admin" } }
+  }
+}

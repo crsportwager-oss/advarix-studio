@@ -47,6 +47,10 @@ export async function runWorkspaceErasure({ entities, ledgerApi = ledger, ledger
           if (page.length < PAGE) break;
         }
       }
+      // Support requests belong to the people who sent them; only the workspace's name is removed.
+      for (const r of await entities.SupportRequest.filter({ workspace_id: ws.id }, "created_date", 200)) {
+        if (r.workspace_name) await entities.SupportRequest.update(r.id, { workspace_name: null });
+      }
       await entities.Workspace.update(ws.id, { status: "erased", name: ERASED_NAME, erased_at: now.toISOString(), ...Object.fromEntries(WORKSPACE_CLEAR.map((f) => [f, null])) });
       summary.erased += 1;
     } catch (error) {
