@@ -16,3 +16,4 @@ Each item stops one or more sections from being marked done. Steps to resolve ar
 | 10 | No malware scanner connected for uploads | 32 | Owner | Choose a scanning service (or confirm Base44 scans private files). Until then only checked image, video, audio and font types are accepted |
 | 11 | Deleted assets are hidden but their stored files are kept | 32, 47 | Claude | Base44's file-delete call needs its file-buckets preview; add permanent deletion and a retention period once available |
 | 12 | Base44 upload size and storage limits unverified | 32 | Owner | Confirm limits for your plan; uploads are capped at 25 MB until then |
+| 13 | No consent form template | 44 | Owner + counsel | Provide a lawyer-reviewed consent form (likeness, voice, AI uses, withdrawal) for people to sign; Studio records the signed copy |

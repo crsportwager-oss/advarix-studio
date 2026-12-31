@@ -1,5 +1,6 @@
 import { queryOptions } from "@tanstack/react-query";
 import { getBriefs, listAssets } from "@/lib/library-fns";
+import { listConsents, listLicences } from "@/lib/rights-fns";
 import { getCredits, getMyWorkspaces, getProject, getWorkspace, listBrands, listMembers, listProjects } from "@/lib/server-fns";
 
 // Query keys start with the workspace id, so switching workspaces never shows another workspace's cached data.
@@ -22,3 +23,7 @@ export const briefsQuery = (tenantId, projectId) =>
 // Preview links last an hour; refresh the list well before they expire.
 export const assetsQuery = (tenantId, filters) =>
   queryOptions({ queryKey: ["ws", tenantId, "assets", filters], queryFn: () => listAssets({ data: { tenantId, ...filters } }), staleTime: 5 * 60_000, refetchInterval: 45 * 60_000 });
+export const consentsQuery = (tenantId) =>
+  queryOptions({ queryKey: ["ws", tenantId, "consents"], queryFn: () => listConsents({ data: { tenantId } }) });
+export const licencesQuery = (tenantId) =>
+  queryOptions({ queryKey: ["ws", tenantId, "licences"], queryFn: () => listLicences({ data: { tenantId } }) });

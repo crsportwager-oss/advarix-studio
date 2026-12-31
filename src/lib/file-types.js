@@ -5,10 +5,14 @@
 const ascii = (b, start, text) => [...text].every((ch, i) => b[start + i] === ch.charCodeAt(0));
 const bytesAt = (b, start, list) => list.every((v, i) => b[start + i] === v);
 
-/** Returns { mime, type, ext } or null when the file isn't an accepted type. `head` is a Uint8Array of the first 64+ bytes. */
-export function detectFileType(head) {
+/**
+ * Returns { mime, type, ext } or null when the file isn't an accepted type. `head` is a Uint8Array of
+ * the first 64+ bytes. PDFs are accepted only with `allowDocuments` (signed consent forms).
+ */
+export function detectFileType(head, { allowDocuments = false } = {}) {
   const b = head;
   if (!b || b.length < 12) return null;
+  if (ascii(b, 0, "%PDF-")) return allowDocuments ? { mime: "application/pdf", type: "other", ext: "pdf" } : null;
   if (bytesAt(b, 0, [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) return { mime: "image/png", type: "image", ext: "png" };
   if (bytesAt(b, 0, [0xff, 0xd8, 0xff])) return { mime: "image/jpeg", type: "image", ext: "jpg" };
   if (ascii(b, 0, "GIF87a") || ascii(b, 0, "GIF89a")) return { mime: "image/gif", type: "image", ext: "gif" };
@@ -34,6 +38,7 @@ export function detectFileType(head) {
 }
 
 export const MAX_UPLOAD_BYTES = 25 * 1024 * 1024;
+export const EVIDENCE_ACCEPT_ATTR = "application/pdf,image/png,image/jpeg,image/webp";
 export const ACCEPT_ATTR = "image/png,image/jpeg,image/gif,image/webp,image/avif,video/mp4,video/quicktime,video/webm,audio/mpeg,audio/wav,audio/ogg,audio/flac,audio/mp4,.m4a,.woff,.woff2,.ttf,.otf";
 
 /** Hex SHA-256 of the bytes, used to spot duplicates within a workspace. */

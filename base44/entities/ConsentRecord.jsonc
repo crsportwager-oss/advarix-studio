@@ -51,7 +51,15 @@
       "type": "string",
       "description": "Withdrawn at",
       "format": "date-time"
-    }
+    },
+    "subject_type": { "type": "string", "enum": ["adult", "minor_with_guardian"], "description": "Whether the person is an adult, or a minor whose parent or guardian signed" },
+    "guardian_name": { "type": "string", "description": "Parent or guardian who signed for a minor" },
+    "jurisdiction": { "type": "string", "description": "Country or region where consent was given" },
+    "evidence_checksum": { "type": "string", "description": "SHA-256 of the evidence file when recorded, to show it has not changed" },
+    "recorded_by": { "type": "string", "description": "Email of the member who recorded the consent" },
+    "withdrawn_by": { "type": "string", "description": "Email of the member who recorded the withdrawal" },
+    "withdrawal_reason": { "type": "string", "description": "Why consent was withdrawn, as told by the person" },
+    "notes": { "type": "string", "description": "Internal notes" }
   },
   "required": [
     "tenant_id",
