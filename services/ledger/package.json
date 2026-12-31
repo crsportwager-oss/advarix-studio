@@ -8,10 +8,12 @@
     "node": ">=20"
   },
   "scripts": {
-    "build": "tsc -p tsconfig.json",
+    "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "migrate": "tsx src/migrate.ts",
+    "dev": "tsx src/server.ts",
     "start": "tsx src/server.ts",
+    "start:prod": "node dist/migrate.js && node dist/server.js",
     "test": "vitest run",
     "set-price": "tsx src/setPrice.ts"
   },

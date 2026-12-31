@@ -4,7 +4,7 @@
  * endpoint every 15 minutes. The call is signed exactly like the app's calls to the ledger:
  * hex HMAC-SHA256 of `${timestamp}.POST.${path}.${body}` with LEDGER_SHARED_SECRET.
  */
-import { sign } from './server.js';
+import { sign } from './signature.js';
 
 export const TICK_PATH = '/api/public-routes/tick/reminders';
 export const TICK_INTERVAL_MS = 15 * 60_000;
