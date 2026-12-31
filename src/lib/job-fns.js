@@ -10,7 +10,7 @@ import { brandStyleText, composePrompt } from "@/lib/brand-style";
 import { checkGenerationRequest } from "@/lib/job-rules";
 import { runAndSettle } from "@/lib/job-runner";
 import { LedgerError, isLedgerOffline, ledger } from "@/lib/ledger.server";
-import { FINAL_STATES, MODELS, getModel } from "@/lib/models";
+import { FINAL_STATES, MODELS, getModel, syncFromJob } from "@/lib/models";
 import { ProviderError, generateImage } from "@/lib/providers/base44-image.server";
 import { consentStatus, licenceStatus } from "@/lib/rights";
 import { isEvidence, signedUrl, storeUpload } from "@/lib/uploads.server";
@@ -230,8 +230,8 @@ export const listGenerations = createServerFn({ method: "GET" })
       if (FINAL_STATES.has(g.state) || g.state === "estimated") return g;
       try {
         const job = await ledger.getJob(workspace.id, email, g.ledger_job_id);
-        if (job.state === g.state) return g;
-        return await entities.Generation.update(g.id, { state: job.state, charged_credits: job.consumed_credits, ...(FINAL_STATES.has(job.state) ? { finished_at: new Date().toISOString() } : {}) });
+        const change = syncFromJob(g, job);
+        return change ? await entities.Generation.update(g.id, change) : g;
       } catch {
         return g;
       }
