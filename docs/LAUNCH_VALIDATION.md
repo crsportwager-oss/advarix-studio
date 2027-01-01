@@ -1,6 +1,6 @@
 # Launch validation (pricing document, Section 30)
 
-Where each Section 30 check stands, as of 2027-01-01. **Automated** means a test runs it on every change (CI); these use a real PostgreSQL ledger and fake provider and payment answers, never paid calls. **Needs a real test** means the code is built and tested with fakes, but has to be tried once against the real Base44 app, Stripe or provider before launch. Nothing here has been tried against real Base44, Stripe or providers yet.
+Where each Section 30 check stands, as of 2027-01-01. **Automated** means a test runs it on every change (CI); these use a real PostgreSQL ledger and fake provider and payment answers, never paid calls. **Needs a real test** means the code is built and tested with fakes, but has to be tried once against the real Base44 app, Stripe or provider before launch. Nothing here has been tried against real Base44, Stripe or providers yet. The real-service tests are written up step by step in `docs/STRIPE_LAUNCH_TESTS.md`.
 
 ## Measurable pass conditions
 
