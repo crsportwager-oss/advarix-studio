@@ -1,4 +1,5 @@
 // Credit-pack rules (Section 42). Pure functions, tested directly.
+import { planCreditsFor, yearlyOnSale } from "@/lib/subscriptions";
 
 /** Who can buy credits and see purchases for a workspace. */
 export const BILLING_ROLES = ["owner", "admin", "billing"];
@@ -76,12 +77,29 @@ export function marginProblem({ label, priceUsd, credits, recurring = false, mon
   return `${label} keeps ${Math.floor(m * 100)}% after payment fees if every credit is used, below the ${Math.round(target * 100)}% target. Raise the price or lower the credits.`;
 }
 
+/**
+ * The yearly price's margin and how much is left above its target, for the admin dialog. A yearly price
+ * that only just meets the target leaves almost nothing for storage, hosting and support (Section 16).
+ */
+export function yearlyMargin(plan, target = MARGIN_TARGET) {
+  if (!(plan?.yearly_price > 0) || !(planCreditsFor(plan, "year") > 0)) return null;
+  const base = plan.margin_target > 0 && plan.margin_target < 1 ? plan.margin_target : target;
+  const t = plan.yearly_margin_target > 0 && plan.yearly_margin_target < 1 ? plan.yearly_margin_target : base;
+  const margin = fullUseMargin({ priceUsd: plan.yearly_price, credits: planCreditsFor(plan, "year"), recurring: true, months: 12 });
+  return { margin, target: t, headroom: margin - t, thin: margin >= t && margin - t < THIN_MARGIN };
+}
+export const THIN_MARGIN = 0.05; // less than 5 points above target counts as too thin to run on
+
 /** Margin problems for a plan going on sale: its monthly price, and its yearly price spread over 12 months. */
 export function planMarginProblems(plan, target = MARGIN_TARGET) {
   const out = [];
   const t = plan.margin_target > 0 && plan.margin_target < 1 ? plan.margin_target : target;
   if (plan.monthly_price > 0) out.push(marginProblem({ label: "The monthly price", priceUsd: plan.monthly_price, credits: plan.included_credits, recurring: true, target: t }));
-  if (plan.yearly_price > 0) out.push(marginProblem({ label: "The yearly price", priceUsd: plan.yearly_price, credits: plan.included_credits, recurring: true, months: 12, target: t }));
+  // Yearly is checked only when it's on sale, with its own credits and, if set, its own target (Section 16).
+  if (yearlyOnSale(plan)) {
+    const yt = plan.yearly_margin_target > 0 && plan.yearly_margin_target < 1 ? plan.yearly_margin_target : t;
+    out.push(marginProblem({ label: "The yearly price", priceUsd: plan.yearly_price, credits: planCreditsFor(plan, "year"), recurring: true, months: 12, target: yt }));
+  }
   return out.filter(Boolean);
 }
 

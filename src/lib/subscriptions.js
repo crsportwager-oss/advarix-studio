@@ -21,8 +21,24 @@ export function addMonths(date, months) {
 
 export const intervalMonths = (interval) => (interval === "year" ? 12 : 1);
 
+/**
+ * Whether the yearly price is on sale (pricing v2.1, Section 16). Off until an admin switches it on after
+ * checking its margin. Plans saved before the switch existed (yearly_enabled empty) keep selling yearly:
+ * their yearly price already passed the margin check when they went on sale.
+ */
+export function yearlyOnSale(plan) {
+  if (!(plan?.yearly_price > 0)) return false;
+  return plan.yearly_enabled == null ? true : plan.yearly_enabled === true;
+}
+
+/** Credits added each month for an interval: yearly subscribers can get a different allowance. */
+export function planCreditsFor(plan, interval) {
+  return interval === "year" && plan?.yearly_credits > 0 ? plan.yearly_credits : plan?.included_credits;
+}
+
 /** Price for one interval in minor units (cents), or null if the plan isn't sold that way. Plan prices are in dollars. */
 export function planPriceMinor(plan, interval) {
+  if (interval === "year" && !yearlyOnSale(plan)) return null;
   const dollars = interval === "year" ? plan.yearly_price : plan.monthly_price;
   return dollars > 0 ? Math.round(dollars * 100) : null;
 }
@@ -52,13 +68,17 @@ export function checkPlan(plan) {
     if (v != null && !(v >= 0.5 && v <= 100_000)) problems.push(`The ${label} price must be from $0.50 to $100,000.`);
   }
   if (m >= 0.5 && y >= 0.5 && y >= m * 12) problems.push("The yearly price should be less than 12 monthly payments.");
+  if (plan.yearly_credits != null && (!Number.isInteger(plan.yearly_credits) || plan.yearly_credits < 1 || plan.yearly_credits > 10_000_000)) problems.push("Yearly credits per month must be a whole number from 1 to 10,000,000.");
+  if (plan.yearly_margin_target != null && !(plan.yearly_margin_target > 0 && plan.yearly_margin_target < 1)) problems.push("The yearly margin target must be between 0% and 100%.");
+  if (plan.yearly_enabled === true && !(y >= 0.5)) problems.push("Set a yearly price before putting it on sale.");
+  if (m == null && y != null && plan.yearly_enabled === false) problems.push("A plan sold only yearly needs its yearly price on sale.");
   return problems;
 }
 
 /** Credit prices this plan sells at, in millionths of a dollar per credit, for the margin-floor check. */
 export function planCreditPricesMicros(plan) {
   return INTERVALS.map((i) => planPriceMinor(plan, i))
-    .map((p, idx) => (p == null ? null : (p * 10_000) / (plan.included_credits * intervalMonths(INTERVALS[idx]))))
+    .map((p, idx) => (p == null ? null : (p * 10_000) / (planCreditsFor(plan, INTERVALS[idx]) * intervalMonths(INTERVALS[idx]))))
     .filter((v) => v != null);
 }
 
@@ -126,3 +146,16 @@ export function checkProviderSubscription(record, provider) {
 }
 
 export const isDaysOld = (iso, days, now = Date.now()) => now - Date.parse(iso) > days * DAY;
+
+/**
+ * Suggested refund for a yearly plan stopped early (pricing v2.1, Section 16): months whose credits were
+ * already added count as used, whether or not the credits were spent, and the rest is refunded pro rata.
+ * Months not yet started were never credited, so no credits need taking back.
+ * The owner's refund terms decide whether a refund is given at all; this only works out the amount.
+ */
+export function yearlyRefund({ amountMinor, creditedMonths }) {
+  const used = Math.min(12, Math.max(0, Math.floor(Number(creditedMonths) || 0)));
+  const amount = Math.max(0, Math.round(Number(amountMinor) || 0));
+  const refundMinor = Math.floor((amount * (12 - used)) / 12);
+  return { usedMonths: used, unusedMonths: 12 - used, refundMinor, keptMinor: amount - refundMinor };
+}

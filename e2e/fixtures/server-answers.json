@@ -2935,7 +2935,12 @@
         "status": "active",
         "sort_order": 1,
         "monthly_price": 20,
-        "yearly_price": 192
+        "yearly_price": 192,
+        "yearly_enabled": true,
+        "yearly_credits": 1500,
+        "yearly_credits_set": null,
+        "yearly_margin_target": null,
+        "margin_target": 0.6
       },
       {
         "id": "p2",
@@ -2953,7 +2958,12 @@
         "status": "active",
         "sort_order": 2,
         "monthly_price": 50,
-        "yearly_price": 480
+        "yearly_price": 480,
+        "yearly_enabled": true,
+        "yearly_credits": 5000,
+        "yearly_credits_set": null,
+        "yearly_margin_target": null,
+        "margin_target": 0.6
       },
       {
         "id": "p3",
@@ -2972,7 +2982,12 @@
         "status": "active",
         "sort_order": 3,
         "monthly_price": 200,
-        "yearly_price": 1920
+        "yearly_price": 1920,
+        "yearly_enabled": true,
+        "yearly_credits": 20000,
+        "yearly_credits_set": null,
+        "yearly_margin_target": null,
+        "margin_target": 0.6
       },
       {
         "id": "p4",
@@ -2986,7 +3001,31 @@
         "status": "draft",
         "sort_order": 4,
         "monthly_price": 500,
-        "yearly_price": 4800
+        "yearly_price": 4800,
+        "yearly_enabled": true,
+        "yearly_credits": 50000,
+        "yearly_credits_set": null,
+        "yearly_margin_target": null,
+        "margin_target": 0.6
+      },
+      {
+        "id": "p9",
+        "name": "Studio",
+        "description": "For teams and agencies.",
+        "included_credits": 24000,
+        "monthly_minor": 7999,
+        "yearly_minor": null,
+        "yearly_saving": 0,
+        "features": [],
+        "status": "draft",
+        "sort_order": 40,
+        "monthly_price": 79.99,
+        "yearly_price": 799.9,
+        "yearly_enabled": false,
+        "yearly_credits": 24000,
+        "yearly_credits_set": null,
+        "yearly_margin_target": null,
+        "margin_target": 0.6
       }
     ]
   },
@@ -4172,6 +4211,187 @@
     }
   },
   "setModelPaused": {
+    "ok": true
+  },
+  "listCompetitors": {
+    "competitors": [
+      {
+        "id": "c1",
+        "name": "Alpha Images",
+        "website": "https://alpha.example",
+        "source_url": "https://alpha.example/pricing",
+        "collection_method": "manual",
+        "verified_at": "2026-12-28T12:00:00.000Z",
+        "freshness": "fresh",
+        "plans": [
+          {
+            "name": "Basic",
+            "monthly_usd": 10,
+            "yearly_usd": 96,
+            "allowance": "1,000 images a month",
+            "credits_per_month": null,
+            "images_per_month": 1000
+          },
+          {
+            "name": "Pro",
+            "monthly_usd": 30,
+            "yearly_usd": 288,
+            "allowance": "4,000 images a month",
+            "credits_per_month": null,
+            "images_per_month": 4000
+          }
+        ],
+        "models": [
+          "Image v3"
+        ],
+        "features": [
+          "Upscaling"
+        ],
+        "promotions": "20% off the first month",
+        "notes": "",
+        "status": "active",
+        "updated_by": "fin@example.com",
+        "updated_date": "2026-12-28T12:00:00.000Z"
+      },
+      {
+        "id": "c2",
+        "name": "Beta Video",
+        "website": "https://beta.example",
+        "source_url": "https://beta.example/plans",
+        "collection_method": "manual",
+        "verified_at": "2026-12-26T12:00:00.000Z",
+        "freshness": "fresh",
+        "plans": [
+          {
+            "name": "Standard",
+            "monthly_usd": 12,
+            "yearly_usd": null,
+            "allowance": "660 credits",
+            "credits_per_month": 660,
+            "images_per_month": null
+          }
+        ],
+        "models": [],
+        "features": [],
+        "promotions": "",
+        "notes": "",
+        "status": "active",
+        "updated_by": "fin@example.com",
+        "updated_date": "2026-12-26T12:00:00.000Z"
+      },
+      {
+        "id": "c3",
+        "name": "OpenArt",
+        "website": "https://openart.ai",
+        "source_url": null,
+        "collection_method": null,
+        "verified_at": null,
+        "freshness": "unverified",
+        "plans": [],
+        "models": [],
+        "features": [],
+        "promotions": "",
+        "notes": "",
+        "status": "active",
+        "updated_by": null,
+        "updated_date": "2026-12-30T12:00:00.000Z"
+      }
+    ],
+    "archived": [
+      {
+        "id": "c4",
+        "name": "Gamma Old",
+        "website": null,
+        "source_url": null,
+        "collection_method": null,
+        "verified_at": null,
+        "freshness": "unverified",
+        "plans": [],
+        "models": [],
+        "features": [],
+        "promotions": "",
+        "notes": "",
+        "status": "archived",
+        "updated_by": null,
+        "updated_date": null
+      }
+    ],
+    "recommendations": [
+      {
+        "key": "price-high:p1:20:11.00",
+        "kind": "price",
+        "planId": "p1",
+        "text": "Creator at $20.00 a month is 82% above the median of 2 comparable plans (Alpha Images, Beta Video), $11.00. Consider more credits or a lower price."
+      }
+    ],
+    "decided": [
+      {
+        "key": "price-low:p2:50:80.00",
+        "decision": "dismissed",
+        "text": "Professional at $50.00 a month is 38% below the median of 2 comparable plans, $80.00. There may be room to raise it.",
+        "note": "",
+        "at": "2026-12-21T12:00:00.000Z"
+      }
+    ],
+    "ourPlans": [
+      {
+        "id": "p1",
+        "name": "Creator",
+        "monthly_price": 20,
+        "yearly_price": 192,
+        "included_credits": 1500
+      }
+    ],
+    "imageCredits": 50,
+    "canEdit": true
+  },
+  "saveCompetitor": {
+    "competitor": {
+      "id": "c1",
+      "name": "Alpha Images",
+      "website": "https://alpha.example",
+      "source_url": "https://alpha.example/pricing",
+      "collection_method": "manual",
+      "verified_at": "2026-12-28T12:00:00.000Z",
+      "freshness": "fresh",
+      "plans": [
+        {
+          "name": "Basic",
+          "monthly_usd": 10,
+          "yearly_usd": 96,
+          "allowance": "1,000 images a month",
+          "credits_per_month": null,
+          "images_per_month": 1000
+        },
+        {
+          "name": "Pro",
+          "monthly_usd": 30,
+          "yearly_usd": 288,
+          "allowance": "4,000 images a month",
+          "credits_per_month": null,
+          "images_per_month": 4000
+        }
+      ],
+      "models": [
+        "Image v3"
+      ],
+      "features": [
+        "Upscaling"
+      ],
+      "promotions": "20% off the first month",
+      "notes": "",
+      "status": "active",
+      "updated_by": "fin@example.com",
+      "updated_date": "2026-12-28T12:00:00.000Z"
+    }
+  },
+  "archiveCompetitor": {
+    "ok": true
+  },
+  "addDocumentCompetitors": {
+    "added": 4
+  },
+  "decideRecommendation": {
     "ok": true
   }
 }

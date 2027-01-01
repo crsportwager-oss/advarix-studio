@@ -1,0 +1,27 @@
+// Access: platform admins only. Read through server functions that check the caller's staff role.
+{
+  "name": "Competitor",
+  "type": "object",
+  "description": "A competing creative platform's public pricing, entered by staff for comparison (pricing v2.1, Section 29). Never used to change Studio's prices automatically. No logos are stored.",
+  "properties": {
+    "name": { "type": "string", "description": "Platform name, in plain text" },
+    "website": { "type": "string", "description": "Home page (https)" },
+    "source_url": { "type": "string", "description": "Page the figures were taken from (https)" },
+    "collection_method": { "type": "string", "enum": ["manual", "permitted_source"], "description": "manual: read by a person on the public page. permitted_source: a source whose terms allow this use" },
+    "verified_at": { "type": "string", "format": "date-time", "description": "When the figures were last checked against the source" },
+    "plans": { "type": "array", "description": "Subscription plans: { name, monthly_usd, yearly_usd, allowance, credits_per_month, images_per_month }", "items": { "type": "object" } },
+    "models": { "type": "array", "items": { "type": "string" }, "description": "AI models the platform offers" },
+    "features": { "type": "array", "items": { "type": "string" }, "description": "Notable features" },
+    "promotions": { "type": "string", "description": "Current promotional offers, as seen on the source" },
+    "notes": { "type": "string", "description": "Staff notes" },
+    "status": { "type": "string", "enum": ["active", "archived"], "default": "active", "description": "archived: no longer compared" },
+    "updated_by": { "type": "string", "description": "Email of the staff member who last changed it" }
+  },
+  "required": ["name", "status"],
+  "rls": {
+    "create": { "user_condition": { "role": "admin" } },
+    "read": { "user_condition": { "role": "admin" } },
+    "update": { "user_condition": { "role": "admin" } },
+    "delete": { "user_condition": { "role": "admin" } }
+  }
+}

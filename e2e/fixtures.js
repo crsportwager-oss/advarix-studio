@@ -44,7 +44,7 @@ export const SCREENS = [
   `/w/${T}/assets`, `/w/${T}/brands`, `/w/${T}/rights`, `/w/${T}/rights?tab=licences`, `/w/${T}/team`, `/w/${T}/credits`,
   `/w/${T}/budgets`, `/w/${T}/plan`, `/w/${T}/activity`, `/w/${T}/work`, `/w/${T}/inbox`, `/w/${T}/notifications`,
   `/w/${T}/settings`, `/w/${T}/email-templates`, `/w/${T}/escalations`, `/w/${T}/escalation-history`, `/w/${T}/escalation-analytics`,
-  "/admin/plans", "/admin/credit-packs", "/admin/pricing", "/admin/profit", "/admin/safety", "/admin/setup",
+  "/admin/plans", "/admin/credit-packs", "/admin/pricing", "/admin/profit", "/admin/competitors", "/admin/safety", "/admin/setup",
 ];
 export const AUTH_SCREENS = ["/login", "/register", "/forgot-password", "/reset-password", "/"];
 

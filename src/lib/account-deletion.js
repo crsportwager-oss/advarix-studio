@@ -20,7 +20,7 @@ export const PERSON_CLEAR = [
   ["CreditPurchase", "buyer_email"], ["Subscription", "buyer_email"], ["Subscription", "canceled_by"],
   ["ActivityEvent", "actor_email", { actor_name: DELETED_USER }],
   ["ActivityEvent", "target_name", DELETED_USER],
-  ["AdminAudit", "actor_email"],
+  ["AdminAudit", "actor_email"], ["Competitor", "updated_by"],
 ];
 /** Records that belong to the person: deleted. Membership last, because it lists their workspaces. */
 export const PERSON_DELETE = [

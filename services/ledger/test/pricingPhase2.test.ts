@@ -62,7 +62,7 @@ describe("the pricing document's plans and packs", () => {
     for (const p of PRESET_PLANS) {
       expect(checkPlan(p)).toEqual([]);
       expect(planMarginProblems(p)).toEqual([]);
-      expect(p.yearly_price).toBeNull();
+      expect(p.yearly_enabled).toBe(false); // the document's yearly prices are kept, switched off (Section 16)
       expect(JSON.stringify(p.features)).not.toMatch(/Creative Director|character|influencer|music|dubbing|storyboard|priority/i);
     }
     expect(PRESET_PLANS.find((p: Rec) => p.name === 'Studio').limits).toEqual({ storage_gb: 100, seats: 5 });

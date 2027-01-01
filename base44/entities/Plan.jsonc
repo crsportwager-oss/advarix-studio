@@ -17,6 +17,18 @@
       "type": "number",
       "description": "Yearly price in USD; leave empty if not sold yearly"
     },
+    "yearly_enabled": {
+      "type": "boolean",
+      "description": "Whether the yearly price is on sale (pricing v2.1, Section 16: off until its margin is checked). Empty on plans made before this switch: their yearly price stays on sale"
+    },
+    "yearly_credits": {
+      "type": "number",
+      "description": "Credits added each month for yearly subscribers; empty means the same as monthly (included_credits)"
+    },
+    "yearly_margin_target": {
+      "type": "number",
+      "description": "Margin target for the yearly price, 0 to 1, if different from margin_target (a lower target is the owner's choice)"
+    },
     "included_credits": {
       "type": "number",
       "description": "Credits added each month while subscribed (yearly plans too)"
