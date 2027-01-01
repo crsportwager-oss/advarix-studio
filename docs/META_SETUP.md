@@ -183,10 +183,12 @@ Until this is done, your customers can't connect: only people with a role on you
 3. Fill in these under **App settings → Basic**. Meta won't accept a submission without them.
    - **Privacy Policy URL:** `<APP_URL>/api/public-routes/legal/privacy`
    - **Terms of Service URL:** `<APP_URL>/api/public-routes/legal/terms`
-   - **User data deletion:** choose **Data deletion instructions URL** and enter `<APP_URL>/api/public-routes/legal/data-deletion`
+   - **User data deletion:** choose **Data deletion callback URL** and enter `<APP_URL>/api/public-routes/meta/deletion`. When someone removes the app in Facebook and asks for their data to be deleted, Meta sends the request there; Studio deletes what it holds for them and gives Meta a confirmation code and a status page to show them. (If Meta only offers an instructions link, use `<APP_URL>/api/public-routes/legal/privacy#data-deletion`.)
    - an **app icon** and a **category**
 
    The privacy policy and terms need your text first (see "Privacy policy and terms" on the Setup status page). The data deletion page is already written.
+
+   **Test the deletion callback** once `META_APP_SECRET` is set, with a test Facebook account that connected Meta in a test workspace. In Facebook, open **Settings & privacy → Settings → Apps and websites**, remove Advarix Studio, then open the **Removed** tab, choose the app and **Send request** to delete your data (the menu names change from time to time). Facebook shows a confirmation code and a link: the link should open Studio's status page saying **Completed**, and the workspace's Settings should show Meta as not connected. If it says **Received**, the background run retries within 15 minutes.
 4. Submit. Meta may come back with questions; answer in the App Review area.
 5. When approved, switch the app from **Development** to **Live** mode (the switch is at the top of the dashboard).
 6. **Marketing API access level:** Meta limits how many API calls a new app may make. If Meta offers a higher Marketing API access tier in App Review, request it once you have real customers sending ads.

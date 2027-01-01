@@ -12,6 +12,7 @@ export const TICK_STEPS = {
   profitAlerts: "Profit alerts",
   erasure: "Workspace erasure",
   accounts: "Account erasure",
+  metaDeletions: "Meta data deletion requests",
 };
 export const TICK_KEEP = 96; // about a day of runs
 export const TICK_LATE_MINUTES = 35; // two missed runs plus slack
