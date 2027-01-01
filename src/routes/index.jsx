@@ -1,8 +1,11 @@
 import { Link, createFileRoute } from "@tanstack/react-router";
-import { ArrowRight, BadgeCheck, Coins, MessagesSquare, ShieldCheck, Sparkles, Users } from "lucide-react";
+import { ArrowRight, BadgeCheck, Clapperboard, Coins, Gauge, Image as ImageIcon, Megaphone, MessagesSquare, Mic, ShieldCheck, Sparkles, Users } from "lucide-react";
 import { AdvarixLogo } from "@/components/studio/Brand";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/lib/AuthContext";
+import { FORMATS, FORMAT_STATUS } from "@/lib/formats";
+
+const FORMAT_ICONS = { image: ImageIcon, video: Clapperboard, voice: Mic, ad: Megaphone };
 
 export const Route = createFileRoute("/")({
   head: () => ({ meta: [{ title: "Advarix Studio · Build. Launch. Grow." }] }),
@@ -10,7 +13,7 @@ export const Route = createFileRoute("/")({
 });
 
 const FEATURES = [
-  { icon: Sparkles, title: "Images from a brief", body: "Describe the image you need, add reference photos and your brand's image style, and choose how many to make." },
+  { icon: Gauge, title: "Spending limits", body: "Set daily, monthly or lifetime budgets for a workspace, team, project or person. A job that would go over is stopped before anything is charged." },
   { icon: Coins, title: "Know the cost first", body: "Every job shows its price before it starts. Credits are held, not spent, until the work is done — and failed work isn't charged." },
   { icon: BadgeCheck, title: "On-brand by default", body: "Brand kits hold your colours, fonts, voice, banned words and disclaimers. Banned words are checked before any image is made." },
   { icon: Users, title: "Built for teams", body: "Owners, admins, editors, reviewers, viewers and billing roles, each with exactly the access they need." },
@@ -61,7 +64,7 @@ function HomePage() {
               The AI media studio <span className="advarix-gradient-text">with no surprises</span>
             </h1>
             <p className="mx-auto mt-6 max-w-2xl text-balance text-lg text-muted-foreground">
-              Create on-brand images, review them with your team and clients, and see the price of every job before it runs. You only pay for images that are delivered.
+              Create images, video, voice and ads for your brand. See the price of every job before it runs, and only pay for work that's delivered. Images are available now; video, voice and ads are coming soon.
             </p>
             <div className="mt-9 flex flex-wrap justify-center gap-3">
               {primary}
@@ -74,11 +77,34 @@ function HomePage() {
           </div>
         </section>
 
-        <section className="mx-auto grid max-w-6xl gap-4 px-6 pb-24 sm:grid-cols-2 lg:grid-cols-3">
+        <section className="mx-auto max-w-6xl px-6 pb-16" aria-labelledby="formats-h">
+          <h2 id="formats-h" className="mb-4 text-sm font-medium uppercase tracking-[0.2em] text-muted-foreground">What you can make</h2>
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {FORMATS.map((f) => {
+              const Icon = FORMAT_ICONS[f.id] ?? Sparkles;
+              const live = f.status === "available";
+              return (
+                <div key={f.id} className="flex flex-col rounded-2xl border border-border bg-card p-6">
+                  <div className="flex items-center justify-between gap-2">
+                    <Icon className="h-5 w-5 text-primary" aria-hidden="true" />
+                    <span className={live ? "rounded-full bg-emerald-500/15 px-2 py-0.5 text-xs font-medium text-emerald-300" : "rounded-full bg-secondary px-2 py-0.5 text-xs font-medium text-muted-foreground"}>
+                      {FORMAT_STATUS[f.status]}
+                    </span>
+                  </div>
+                  <h3 className="mt-4 font-medium">{f.title}</h3>
+                  <p className="mt-2 flex-1 text-sm text-muted-foreground">{f.body}</p>
+                  <p className="mt-4 border-t border-border pt-3 text-xs text-muted-foreground"><span className="font-medium text-foreground">API:</span> {f.api}</p>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+
+        <section className="mx-auto grid max-w-6xl gap-4 px-6 pb-24 sm:grid-cols-2 lg:grid-cols-3" aria-label="Why Advarix Studio">
           {FEATURES.map(({ icon: Icon, title, body }) => (
             <div key={title} className="rounded-2xl border border-border bg-card p-6">
               <Icon className="h-5 w-5 text-primary" aria-hidden="true" />
-              <h2 className="mt-4 font-medium">{title}</h2>
+              <h3 className="mt-4 font-medium">{title}</h3>
               <p className="mt-2 text-sm text-muted-foreground">{body}</p>
             </div>
           ))}
@@ -88,7 +114,7 @@ function HomePage() {
       <footer className="border-t border-border">
         <div className="mx-auto flex max-w-6xl flex-col gap-2 px-6 py-8 text-xs text-muted-foreground sm:flex-row sm:justify-between">
           <span>© {new Date().getFullYear()} Advarix Technologies</span>
-          <span>Image creation is available now. Video, voice and music aren't available yet.</span>
+          <span>Images are available now. Video, voice and ads are coming soon.</span>
         </div>
       </footer>
     </div>

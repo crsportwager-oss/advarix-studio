@@ -21,15 +21,22 @@ describe('wording about money', () => {
 });
 
 describe('landing page', () => {
-  it("advertises only media types that have a model, apart from the line saying what isn't available", async () => {
+  it('shows a format as available only while a model of that kind exists, and names planned APIs as planned', async () => {
     // @ts-expect-error plain JavaScript module from the Base44 app
     const { MODELS } = await import('../../../src/lib/models.js');
+    // @ts-expect-error plain JavaScript module from the Base44 app
+    const { FORMATS } = await import('../../../src/lib/formats.js');
     const units = new Set(MODELS.map((m: { unit: string }) => m.unit));
-    const lines = readFileSync('../../src/routes/index.jsx', 'utf8').split('\n').filter((l) => !/aren't available yet/.test(l));
-    // "voice" alone is fine (a brand's tone of voice, consent for a person's voice); making voice isn't.
-    const claims: Record<string, RegExp> = { video: /\bvideos?\b/i, music: /\bmusic\b/i, multilingual: /multilingual|translat/i, voice: /voice-?overs?|voice generation|generat\w* voices?|voices? and music/i };
-    for (const [kind, re] of Object.entries(claims)) {
-      if (!units.has(kind)) expect(lines.filter((l) => re.test(l)), kind).toEqual([]);
+    for (const f of FORMATS as { id: string; status: string; api: string }[]) {
+      expect(f.status === 'available', f.id).toBe(units.has(f.id));
+      if (f.status !== 'available') expect(f.api, f.id).toMatch(/\(planned\)$/);
     }
+    expect(FORMATS.map((f: { id: string }) => f.id)).toEqual(['image', 'video', 'voice', 'ad']);
+  });
+  it('says "coming soon" wherever the page text mentions a format that is not available', () => {
+    const lines = readFileSync('../../src/routes/index.jsx', 'utf8').split('\n');
+    const mentions = lines.filter((l) => /\bvideos?\b|voice-?overs?|\bads\b|\bmusic\b|multilingual/i.test(l) && !/^\s*(import|const FORMAT_ICONS)/.test(l));
+    expect(mentions.length).toBeGreaterThan(0);
+    for (const l of mentions) expect(l.trim()).toMatch(/coming soon/i);
   });
 });
