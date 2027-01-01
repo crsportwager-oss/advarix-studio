@@ -13,6 +13,7 @@ export const TICK_STEPS = {
   erasure: "Workspace erasure",
   accounts: "Account erasure",
   metaDeletions: "Meta data deletion requests",
+  refundRequests: "Refund confirmations from the payment processor",
   platformData: "Platform data cleanup (30 days after disconnecting)",
 };
 export const TICK_KEEP = 96; // about a day of runs

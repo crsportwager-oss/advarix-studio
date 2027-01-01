@@ -9,6 +9,8 @@ const GRANTS = {
   "support.view": ["support"],
   "pricing.view": ["finance"],
   "pricing.edit": ["finance"],
+  "refunds.view": ["finance", "support"],
+  "refunds.manage": ["finance"],
 };
 
 export function staffCan(role, permission) {

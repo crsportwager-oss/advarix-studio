@@ -128,6 +128,10 @@ describe('refunds take back unused credits (Section 26)', () => {
     await gw.markQueued(job.id);
     await gw.markRunning(job.id);
     await gw.complete(job.id, { unitsUsed: 8 });
+    // Refund requests read the same numbers first, without changing anything.
+    expect(await gw.paymentUsage({ provider: 'base44_payments', eventId: 'cs_1' })).toEqual({ found: true, initial: 100, remaining: 70, used: 30 });
+    expect(await gw.paymentUsage({ provider: 'base44_payments', eventId: 'cs_1' })).toEqual({ found: true, initial: 100, remaining: 70, used: 30 });
+    expect(await gw.paymentUsage({ provider: 'base44_payments', eventId: 'nope' })).toEqual({ found: false, initial: 0, remaining: 0, used: 0 });
     expect(await gw.reversePayment({ provider: 'base44_payments', eventId: 'cs_1' })).toEqual({ reversed: 70, used: 30, found: true });
     expect(await gw.reversePayment({ provider: 'base44_payments', eventId: 'cs_1' })).toEqual({ reversed: 0, used: 30, found: true });
     expect(await gw.reversePayment({ provider: 'base44_payments', eventId: 'nope' })).toEqual({ reversed: 0, used: 0, found: false });

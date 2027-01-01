@@ -1,0 +1,173 @@
+// Access: platform admins only. Workspace billing members and finance staff reach it through server functions.
+{
+  "name": "RefundRequest",
+  "type": "object",
+  "description": "A customer's refund request and its decision (legal framework, Phase 1). Refunds are marked done only when the payment processor confirms them.",
+  "properties": {
+    "tenant_id": {
+      "type": "string",
+      "description": "Workspace"
+    },
+    "kind": {
+      "type": "string",
+      "enum": [
+        "subscription",
+        "credit_pack",
+        "credits_issue",
+        "custom_development",
+        "other"
+      ],
+      "description": "What the request is about"
+    },
+    "purchase_ref": {
+      "type": "string",
+      "description": "The CreditPurchase or Subscription id, when it's about one"
+    },
+    "purchase_label": {
+      "type": "string",
+      "description": "What was bought, as shown to the customer"
+    },
+    "purchased_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When it was paid"
+    },
+    "amount_minor": {
+      "type": "number",
+      "description": "Amount paid, in minor units"
+    },
+    "currency": {
+      "type": "string",
+      "description": "Currency, lowercase"
+    },
+    "reason": {
+      "type": "string",
+      "enum": [
+        "new_subscription",
+        "renewal",
+        "duplicate_charge",
+        "billing_error",
+        "unauthorized",
+        "failed_generation",
+        "defective_output",
+        "unused_credits",
+        "custom_development",
+        "other"
+      ],
+      "description": "Why a refund is asked for"
+    },
+    "details": {
+      "type": "string",
+      "description": "The customer's explanation"
+    },
+    "attachments": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      },
+      "description": "Supporting files: file_uri (private), name, mime, size"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "submitted",
+        "under_review",
+        "approved",
+        "rejected",
+        "refund_pending",
+        "refunded",
+        "credits_restored",
+        "withdrawn",
+        "failed"
+      ],
+      "description": "Where the request is"
+    },
+    "requested_by_email": {
+      "type": "string",
+      "description": "Who asked (a workspace owner, admin or billing member)"
+    },
+    "decision_reason": {
+      "type": "string",
+      "description": "The reason given for the decision, shown to the customer"
+    },
+    "decided_by_email": {
+      "type": "string",
+      "description": "Staff member who decided"
+    },
+    "decided_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When it was decided"
+    },
+    "refund_amount_minor": {
+      "type": "number",
+      "description": "Amount approved for refund, in minor units"
+    },
+    "credits_restore": {
+      "type": "number",
+      "description": "Credits approved to restore"
+    },
+    "credits_removed": {
+      "type": "number",
+      "description": "Unused plan credits removed when a plan was refunded"
+    },
+    "provider_payment_id": {
+      "type": "string",
+      "description": "The payment refunded"
+    },
+    "provider_refund_id": {
+      "type": "string",
+      "description": "The payment processor's refund id or reference"
+    },
+    "provider_refund_status": {
+      "type": "string",
+      "description": "The processor's latest status for the refund"
+    },
+    "confirmed_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When the processor confirmed the refund (or the credits were restored)"
+    },
+    "last_checked_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Last time a pending refund was checked with the processor"
+    },
+    "history": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      },
+      "description": "Audit trail: status, at, by, note"
+    }
+  },
+  "required": [
+    "tenant_id",
+    "kind",
+    "reason",
+    "status",
+    "requested_by_email"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

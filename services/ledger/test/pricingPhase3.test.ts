@@ -36,10 +36,10 @@ function fakeContext(user: Rec, staff: Rec[] = []) {
 
 describe('staff roles (Section 23)', () => {
   it('gives each role only its own pages', () => {
-    expect(staffPermissions('admin')).toEqual({ 'support.view': true, 'pricing.view': true, 'pricing.edit': true, 'admin.only': true });
-    expect(staffPermissions('finance')).toEqual({ 'support.view': false, 'pricing.view': true, 'pricing.edit': true, 'admin.only': false });
-    expect(staffPermissions('support')).toEqual({ 'support.view': true, 'pricing.view': false, 'pricing.edit': false, 'admin.only': false });
-    expect(staffPermissions(null)).toEqual({ 'support.view': false, 'pricing.view': false, 'pricing.edit': false, 'admin.only': false });
+    expect(staffPermissions('admin')).toEqual({ 'support.view': true, 'pricing.view': true, 'pricing.edit': true, 'refunds.view': true, 'refunds.manage': true, 'admin.only': true });
+    expect(staffPermissions('finance')).toEqual({ 'support.view': false, 'pricing.view': true, 'pricing.edit': true, 'refunds.view': true, 'refunds.manage': true, 'admin.only': false });
+    expect(staffPermissions('support')).toEqual({ 'support.view': true, 'pricing.view': false, 'pricing.edit': false, 'refunds.view': true, 'refunds.manage': false, 'admin.only': false });
+    expect(staffPermissions(null)).toEqual({ 'support.view': false, 'pricing.view': false, 'pricing.edit': false, 'refunds.view': false, 'refunds.manage': false, 'admin.only': false });
     expect(staffCan('finance', 'made.up')).toBe(false);
   });
 

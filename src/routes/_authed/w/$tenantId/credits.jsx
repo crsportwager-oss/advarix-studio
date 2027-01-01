@@ -5,9 +5,11 @@ import { toast } from "sonner";
 import { z } from "zod";
 import { BuyCredits } from "@/components/studio/BuyCredits";
 import { CreditDetails } from "@/components/studio/CreditDetails";
+import { RefundRequests } from "@/components/studio/RefundRequests";
 import { Coins, Lock, PlugZap, Wallet } from "lucide-react";
 import { ErrorState, Loading, PageHeader, StatCard, formatCredits } from "@/components/studio/parts";
-import { creditsQuery } from "@/lib/studio-queries";
+import { creditsQuery, workspaceQuery } from "@/lib/studio-queries";
+import { BILLING_ROLES } from "@/lib/billing";
 
 export const Route = createFileRoute("/_authed/w/$tenantId/credits")({
   head: () => ({ meta: [{ title: "Credits · Advarix Studio" }] }),
@@ -34,6 +36,8 @@ function CreditsPage() {
   const { purchase, cancelled } = Route.useSearch();
   const navigate = useNavigate({ from: Route.fullPath });
   const { data, error, isPending, refetch } = useQuery(creditsQuery(tenantId));
+  const { data: ws } = useQuery(workspaceQuery(tenantId));
+  const canBill = Boolean(ws && BILLING_ROLES.includes(ws.role));
   const clearSearch = useCallback(() => navigate({ search: {}, replace: true }), [navigate]);
   useEffect(() => {
     if (cancelled) { toast.message("Checkout cancelled. You weren't charged."); clearSearch(); }
@@ -106,6 +110,7 @@ function CreditsPage() {
           <BuyCredits tenantId={tenantId} connected={data.connected} returnedPurchase={purchase} onReturnHandled={clearSearch} />
         </div>
       )}
+      {canBill && <RefundRequests tenantId={tenantId} />}
     </>
   );
 }

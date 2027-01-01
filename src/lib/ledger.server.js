@@ -94,6 +94,7 @@ export const ledger = {
   projectSpend: (tenantId, actorId, since) => callLedger("/v1/credits/project-spend", { tenantId, actorId, since }),
   grant: ({ tenantId, credits, reason, key, actorId, kind, expiresAt = null }) => callLedger("/v1/credits/grant", { tenantId, credits, reason, key, actorId, kind, expiresAt }),
   reversePayment: ({ provider, eventId, reason }) => callLedger("/v1/payments/reverse", { provider, eventId, reason }),
+  paymentUsage: ({ provider, eventId }) => callLedger("/v1/payments/usage", { provider, eventId }),
   syncTenant: (tenantId, name) => callLedger("/v1/tenants", { tenantId, name }),
   eraseTenant: (tenantId) => callLedger("/v1/tenants/erase", { tenantId }),
   erasePerson: (userId) => callLedger("/v1/people/erase", { userId }),
