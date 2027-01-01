@@ -2213,6 +2213,42 @@
     "detail": "Base44 payments isn't connected, or didn't answer.",
     "fix": "Connect Stripe or Base44 Payments in the Base44 dashboard, in test mode first (Blockers 16\u201318).",
     "unlocks": "Buying credits and plans"
+   },
+   {
+    "id": "video_key",
+    "label": "Video (Runway)",
+    "status": "off",
+    "detail": "RUNWAY_API_KEY isn't set. Optional: this format stays off until it is.",
+    "fix": "Make a key in your Runway developer account, then run: base44 secrets set RUNWAY_API_KEY (see docs/PROVIDERS.md).",
+    "unlocks": "Video in each project's Create tab",
+    "optional": true
+   },
+   {
+    "id": "voice_key",
+    "label": "Voice (ElevenLabs)",
+    "status": "ok",
+    "detail": "ELEVENLABS_API_KEY is set, so this format is offered once its price is set.",
+    "fix": null,
+    "unlocks": "Voice-overs in each project's Create tab",
+    "optional": true
+   },
+   {
+    "id": "meta_app",
+    "label": "Meta app (sending ads)",
+    "status": "ok",
+    "detail": "Meta accepted the app ID and secret. Workspaces can connect in Settings.",
+    "fix": null,
+    "unlocks": "Sending ads to Meta, paused, from each project's Ads tab",
+    "optional": true
+   },
+   {
+    "id": "meta_sends",
+    "label": "Meta connections and sends",
+    "status": "problem",
+    "detail": "2 workspaces connected, 1 expiring within a week, 1 failed send in the last 7 days.",
+    "fix": "Open the app's server logs in Base44 and look for \"meta publish failed\" or \"meta video check failed\". If App Review isn't finished, only people with a role on the Meta app can connect.",
+    "unlocks": "Sending ads to Meta",
+    "optional": true
    }
   ],
   "checkedAt": "2026-12-31T20:41:00Z"

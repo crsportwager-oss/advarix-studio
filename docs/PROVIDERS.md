@@ -84,6 +84,13 @@ Long-lived tokens last about 60 days; Settings warns a week ahead and offers **C
 
 The connection uses the Meta sign-in of the person who made it, so it's **disconnected automatically** when that person is removed from the workspace, leaves, or deletes their account. The remover is told, and an owner or admin can connect again. A send interrupted part-way (the server stopped mid-send) is settled by the background run after 40 minutes: what it made is deleted if possible, and the record says so. An ad can't be deleted while it's still being sent. After a sign-in, Settings shows only fixed messages for a short code in the address, never text taken from the address.
 
+## Setup status
+
+The platform admin's **Setup status** page (`/admin/setup`) lists video, voice and Meta as optional items. While unset they show as "Optional, not set up" and don't count against the total. A key too short to be real shows as needing fixing. For Meta, the page:
+- checks all three secrets and APP_URL
+- asks Meta whether the app ID and secret belong together (with an app access token, sent only to Meta)
+- once that passes, shows how many workspaces are connected, expired or expiring within a week, and how many sends failed in the last 7 days; any failed send needs attention
+
 ## Rules every new provider follows (Section 11)
 
 - Only code in `src/lib/providers/` may call it, and only for a job the ledger has already reserved.
