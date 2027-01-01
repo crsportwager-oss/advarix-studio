@@ -25,7 +25,7 @@ Where each Section 30 check stands, as of 2027-01-01. **Automated** means a test
 | Test failed-generation refunds | Automated | `pricingPhase4.test.ts`, `jobFlow.test.ts`: technical failures restore credits, policy blocks follow the document |
 | Test payment webhooks | Automated with fakes; **real Stripe test-mode events arrive and match (2027-01-01)**; resend test still to do | `stripeWebhook.test.ts` checks signatures and repeats. Send Stripe's test events to the real endpoint (`docs/STRIPE_RENEWALS_SETUP.md`) |
 | Test subscription renewals | **Needs a real test** | One renewal with a Stripe test clock |
-| Test credit purchases | Automated with fakes; **needs a real test** | `billing.test.ts`; buy a pack once in test mode |
+| Test credit purchases | Automated with fakes; **passed in Stripe test mode (2027-01-01)**: paid, declined, cancelled and 3-D Secure | `billing.test.ts`; buy a pack once in test mode |
 | Test pricing changes | Automated | Pass condition 5 |
 | Test account upgrades and downgrades | Upgrades automated with fakes; **both need a real test** | `subscriptionSync.test.ts`: an upgrade ends the old plan only after the new payment is confirmed. A move to a cheaper plan is refused until the current plan is cancelled and has run to its end (the checkout code); this has no automated test, so try it in Stripe test mode |
 | Test annual subscription profitability | Automated | `pricingPhase5.test.ts`. The document's yearly prices are thin (about 60%) and stay switched off until you change them (Owner checklist #21) |
