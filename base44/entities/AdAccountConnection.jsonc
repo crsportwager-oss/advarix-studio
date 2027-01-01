@@ -17,6 +17,7 @@
     "token_expires_at": { "type": "string", "format": "date-time", "description": "When the token stops working" },
     "oauth_nonce_hash": { "type": "string", "description": "SHA-256 of the one-time value in the sign-in being made; cleared once used" },
     "oauth_nonce_expires_at": { "type": "string", "format": "date-time", "description": "When that sign-in stops being accepted" },
+    "provider_user_id": { "type": "string", "description": "Meta id of the person who connected (reconnecting as them keeps the choices)" },
     "provider_user_name": { "type": "string", "description": "Name of the Meta account that connected" },
     "ad_account_id": { "type": "string", "description": "Chosen ad account (act_…)" },
     "ad_account_name": { "type": "string", "description": "Its name" },
