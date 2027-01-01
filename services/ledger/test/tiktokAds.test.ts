@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 // @ts-expect-error plain JavaScript module from the Base44 app
 import { TIKTOK, exchangeTikTokCode, libraryName, mapTikTokError, revokeTikTokToken, tiktokClient, tiktokConnectUrl } from '../../../src/lib/providers/tiktok-ads.js';
 // @ts-expect-error plain JavaScript module from the Base44 app
-import { TIKTOK_CONNECT_ERRORS, completeTikTokConnect, disconnectTikTokOf, settleStaleTikTokSend, tiktokConnectionView, uploadAdToTikTok } from '../../../src/lib/tiktok-publishing.js';
+import { TIKTOK_CONNECT_ERRORS, bigTikTokVideos, completeTikTokConnect, isTikTokAvatar, disconnectTikTokOf, settleStaleTikTokSend, tiktokConnectionView, uploadAdToTikTok } from '../../../src/lib/tiktok-publishing.js';
 // @ts-expect-error plain JavaScript module from the Base44 app
 import { decryptToken, encryptToken, sha256Hex, signState } from '../../../src/lib/providers/meta-ads.js';
 
@@ -147,7 +147,8 @@ const LOGO = { id: 'logo', name: 'logo.png', type: 'image', width: 500, height: 
 describe('uploading an ad to TikTok', () => {
   const connected = async (over: Rec = {}) => ({ id: 'c1', tenant_id: 'ws1', platform: 'tiktok', status: 'connected', token_encrypted: await encryptToken('TOKEN', KEY), ad_account_id: '555', ad_account_name: 'GT', ...over });
   let videoN = 0;
-  const tiktok = (video: (c: Call) => unknown = () => ok([{ video_id: `v-${++videoN}` }])) => fakeTikTok([
+  const tiktok = (video: (c: Call) => unknown = () => ok([{ video_id: `v-${++videoN}` }]), identities: Rec[] = [{ identity_id: 'ident-0', display_name: 'Golden Touch' }]) => fakeTikTok([
+    [/GET .*identity\/get\//, () => ok({ identity_list: identities, page_info: { total_number: identities.length } })],
     [/POST .*file\/image\/ad\/upload\//, () => ok({ image_id: 'img-1' })],
     [/POST .*identity\/create\//, () => ok({ identity_id: 'ident-1' })],
     [/POST .*file\/video\/ad\/upload\//, video],
@@ -176,17 +177,48 @@ describe('uploading an ad to TikTok', () => {
   it('reuses the identity when its name and picture are unchanged, and makes a new one otherwise', async () => {
     const same = await upload({ conn: await connected({ identity_id: 'ident-0', identity_name: 'Golden Touch', identity_avatar_asset_id: 'logo' }) });
     expect(same.t.calls.some((c: Call) => c.path.endsWith('identity/create/'))).toBe(false);
+    const check = same.t.calls.find((c: Call) => c.path.endsWith('identity/get/'))!;
+    expect(Object.fromEntries(check.query)).toEqual({ advertiser_id: '555', identity_type: 'CUSTOMIZED_USER', filtering: '{"keyword":"Golden Touch"}', page_size: '100' });
     expect(same.r.publish.status).toBe('uploaded');
     const renamed = await upload({ conn: await connected({ identity_id: 'ident-0', identity_name: 'Old name', identity_avatar_asset_id: 'logo' }), avatar: null });
     expect(renamed.t.calls.map((c: Call) => c.path.split('/v1.3')[1])).toEqual(['/identity/create/', '/file/video/ad/upload/', '/file/video/ad/upload/']);
     expect(renamed.t.calls[0]!.body).toEqual({ advertiser_id: '555', display_name: 'Golden Touch' });
   });
 
+  it('makes a new identity when the saved one was deleted in TikTok, or TikTok can\'t say', async () => {
+    const saved = { identity_id: 'ident-0', identity_name: 'Golden Touch', identity_avatar_asset_id: 'logo' };
+    const deleted = await upload({ conn: await connected(saved), tiktok: tiktok(undefined, []) });
+    expect(deleted.t.calls.some((c: Call) => c.path.endsWith('identity/create/'))).toBe(true);
+    expect(deleted.store.AdAccountConnection![0]!.identity_id).toBe('ident-1');
+    const unknown = fakeTikTok([
+      [/identity\/get\//, () => ({ code: 40001, message: 'No permission' })],
+      [/file\/image\/ad\/upload\//, () => ok({ image_id: 'img-1' })],
+      [/identity\/create\//, () => ok({ identity_id: 'ident-2' })],
+      [/file\/video\/ad\/upload\//, () => ok([{ video_id: 'v' }])],
+    ]);
+    expect((await upload({ conn: await connected(saved), tiktok: unknown })).r.publish).toMatchObject({ status: 'uploaded' });
+  });
+
+  it('numbers videos that share a file name, since TikTok\'s library refuses repeats', async () => {
+    const { t } = await upload({ chosen: [vid('v1', { name: 'clip.mp4' }), vid('v2', { name: 'clip.mp4' })] });
+    const names = t.calls.filter((c: Call) => c.path.endsWith('video/ad/upload/')).map((c: Call) => c.body.file_name);
+    expect(names[0]).toMatch(/^clip · 2027-01-01 12:00 \w{4} 1\.mp4$/);
+    expect(names[1]).toMatch(/^clip · 2027-01-01 12:00 \w{4} 2\.mp4$/);
+  });
+
+  it('accepts only exactly square pictures, and flags videos over TikTok\'s 10 MB advice', () => {
+    expect(isTikTokAvatar(LOGO)).toBe(true);
+    expect(isTikTokAvatar({ ...LOGO, height: 505 })).toBe(false);
+    expect(isTikTokAvatar({ ...LOGO, type: 'video' })).toBe(false);
+    expect(bigTikTokVideos([vid('a'), vid('b', { size_bytes: 12_000_000 })])).toEqual(['b.mp4']);
+  });
+
   it('refuses before uploading anything when the ad, picture, name or account aren\'t right', async () => {
     await expect(upload({ ad: { ...AD, platforms: ['meta'] } })).rejects.toThrow(/isn't set up for TikTok/);
     await expect(upload({ chosen: [vid('v1', { width: 1080, height: 1080 })] })).rejects.toThrow(/Fix these first/);
-    await expect(upload({ avatar: { ...LOGO, width: 1200, height: 628 } })).rejects.toThrow(/square image/);
-    await expect(upload({ avatar: { ...LOGO, rights: { ok: false } } })).rejects.toThrow(/square image/);
+    await expect(upload({ avatar: { ...LOGO, width: 1200, height: 628 } })).rejects.toThrow(/exactly square image/);
+    await expect(upload({ avatar: { ...LOGO, height: 505 } })).rejects.toThrow(/exactly square image/);
+    await expect(upload({ avatar: { ...LOGO, rights: { ok: false } } })).rejects.toThrow(/exactly square image/);
     await expect(upload({ displayName: '   ' })).rejects.toThrow(/name shown/);
     await expect(upload({ conn: await connected({ ad_account_id: '' }) })).rejects.toThrow(/Choose the TikTok ad account/);
     await expect(upload({ conn: await connected({ token_encrypted: 'garbage' }) })).rejects.toMatchObject({ kind: 'auth' });

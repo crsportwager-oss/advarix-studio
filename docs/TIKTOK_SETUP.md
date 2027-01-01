@@ -122,7 +122,7 @@ Start the sign-in and finish it within 15 minutes, and don't use the back button
 
 1. In the TikTok box, click **Upload to TikTok**.
 2. **Name shown on the ad:** it starts as the name used last time, or the first time as the workspace's business name. Change it if you like (up to 100 characters).
-3. **Profile picture:** choose your square image, or leave **TikTok's default picture**. Only square images with rights recorded are listed.
+3. **Profile picture:** choose your square image, or leave **TikTok's default picture**. Only exactly square images with rights recorded are listed.
 4. Click **Upload**. It normally takes under a minute. You'll see **"Uploaded 1 video to TikTok ad account … Finish the ad in TikTok Ads Manager."**
 5. The ad's history shows the upload, with a link to **Open TikTok Ads Manager**.
 
@@ -135,7 +135,7 @@ Start the sign-in and finish it within 15 minutes, and don't use the back button
 
 ### 5.5 Check the safety behaviour (5 minutes)
 
-- **Upload the same ad again** without changing the name or picture. Studio reuses the identity instead of making a new one, so only one "Golden Touch" identity exists in Ads Manager.
+- **Upload the same ad again** without changing the name or picture. Studio reuses the identity instead of making a new one, so only one "Golden Touch" identity exists in Ads Manager. If you deleted the identity in Ads Manager, Studio notices and makes a new one.
 - **Sign in as a member who isn't an owner or admin** (or ask one to). They see **"Owners and admins can upload this ad to TikTok."** and no button.
 - **Disconnect** in Settings. The card goes back to **Connect TikTok**, and Studio asks TikTok to cancel its access. The uploaded videos and identity stay in the ad account.
 
@@ -169,7 +169,7 @@ Every message below is worded exactly as Studio shows it. Where Studio adds TikT
 | "… 1 of 2 videos were uploaded before it stopped; they're in the ad account's library." | Some videos arrived before a failure | Fix the reason given, then upload again. The library may then hold the first video twice; delete the extra one if you like |
 | "The upload stopped part-way… Upload again." | The upload was interrupted (after 10 minutes, Studio records it as stopped) | Upload again |
 | "This ad is already being uploaded. Wait a moment, then check its history." | An upload of this ad is still under way | Wait a minute and refresh |
-| "The profile picture must be a square image you have the rights to use." | The chosen picture isn't square, or its rights aren't recorded | Record its licence on the Rights page, or choose another |
+| "The profile picture must be an exactly square image you have the rights to use." | The chosen picture isn't exactly square, or its rights aren't recorded | Record its licence on the Rights page, or choose another |
 | "Fix these first: …" | The ad doesn't pass TikTok's checks | Fix what it lists in the ad, save, and try again |
 | "TikTok is busy. Try again in a minute." / "TikTok had a problem. Try again." / "TikTok didn't answer. Try again." | Temporary | Try again in a few minutes |
 
