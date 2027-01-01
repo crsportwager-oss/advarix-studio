@@ -76,7 +76,7 @@ export async function completeConnect({ entities, state, code, settings, isManag
     const samePerson = conn.provider_user_id && conn.provider_user_id === me.id;
     await entities.AdAccountConnection.update(conn.id, {
       status: "connected", auth_failed_at: null, auth_notice_at: null, token_encrypted: await encryptToken(token, settings.tokenKey), token_expires_at: new Date(now + expiresIn * 1000).toISOString(),
-      provider_user_id: me.id, provider_user_name: me.name, connected_by_email: s.email, connected_at: new Date(now).toISOString(),
+      provider_user_id: me.id, provider_user_name: me.name, connected_by_email: s.email, connected_at: new Date(now).toISOString(), disconnected_at: null, data_erased_at: null,
       ...(samePerson ? {} : { ad_account_id: "", ad_account_name: "", currency: "", page_id: "", page_name: "" }),
     });
     return { ok: true, tenantId: s.tenantId, email: s.email };

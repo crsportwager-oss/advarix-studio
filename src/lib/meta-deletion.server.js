@@ -3,9 +3,8 @@
 // signed with META_APP_SECRET, and the status page, which needs a well-formed confirmation code.
 import { secrets } from "base44:runtime";
 import { readCapped } from "@/lib/read-body";
-import {
-  META_ACTIVITY_ERASE, META_CONNECTION_ERASE, MAX_SIGNED_REQUEST_BYTES, metaPublishErase, newConfirmationCode, parseSignedRequest,
-} from "@/lib/meta-deletion";
+import { MAX_SIGNED_REQUEST_BYTES, newConfirmationCode, parseSignedRequest } from "@/lib/meta-deletion";
+import { erasePlatformConnection } from "@/lib/platform-data.server";
 
 const PAGE = 500;
 const readSecret = () => {
@@ -33,15 +32,7 @@ export async function verifyMetaDeletion({ request, appSecret = readSecret() }) 
  */
 export async function eraseMetaUser({ entities, userId, now = Date.now() }) {
   const connections = await entities.AdAccountConnection.filter({ platform: "meta", provider_user_id: userId }, "-created_date", PAGE);
-  for (const conn of connections) {
-    if (conn.ad_account_id) {
-      const sent = await entities.AdPublish.filter({ tenant_id: conn.tenant_id, platform: "meta", ad_account_id: conn.ad_account_id }, "-created_date", PAGE);
-      for (const p of sent) await entities.AdPublish.update(p.id, metaPublishErase(p, now));
-      const events = await entities.ActivityEvent.filter({ tenant_id: conn.tenant_id, target_type: "ad_account", target_id: conn.ad_account_id }, "-created_date", PAGE);
-      for (const e of events) await entities.ActivityEvent.update(e.id, META_ACTIVITY_ERASE);
-    }
-    await entities.AdAccountConnection.update(conn.id, META_CONNECTION_ERASE);
-  }
+  for (const conn of connections) await erasePlatformConnection({ entities, conn, now });
   return connections.length;
 }
 

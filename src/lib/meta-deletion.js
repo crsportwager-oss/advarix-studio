@@ -1,7 +1,7 @@
 // Meta's data deletion callback: when someone removes Advarix Studio in Facebook and asks for their data
 // to be deleted, Meta POSTs a signed_request here. Studio checks it was signed with the app secret, deletes
 // what it holds for that Meta user, and answers with a status page address and a confirmation code.
-// Pure helpers (no secrets, no data): the signature check, codes, what gets erased, and the status page.
+// Pure helpers (no secrets, no data): the signature check, codes and the status page.
 import { safeEqual } from "@/lib/review-crypto";
 
 const enc = new TextEncoder();
@@ -45,19 +45,7 @@ export function newConfirmationCode() {
 export const isWellFormedCode = (code) => typeof code === "string" && /^[A-HJ-NP-Z2-9]{20}$/.test(code);
 export const deletionStatusUrl = (appUrl, code) => `${String(appUrl ?? "").replace(/\/$/, "")}${DELETION_STATUS_PATH}/${code}`;
 
-/** The workspace connection that person made: disconnected, and everything Meta sent erased. */
-export const META_CONNECTION_ERASE = {
-  status: "disconnected", token_encrypted: "", token_expires_at: null, oauth_nonce_hash: "", oauth_nonce_expires_at: null,
-  provider_user_id: null, provider_user_name: null, ad_account_id: "", ad_account_name: "", currency: "", page_id: "", page_name: "",
-  auth_failed_at: null, auth_notice_at: null, checked_at: null,
-};
-/** Ads sent through it keep Studio's own record (what, when, by whom, the result) without Meta's ids. */
-export const metaPublishErase = (publish, now = Date.now()) => ({
-  campaign_id: "", adset_id: "", ad_ids: [], pending_videos: [], ad_account_id: "",
-  ...(publish.status === "sending" ? { status: "failed", error_message: "Stopped: the Meta account's data was deleted at its owner's request.", finished_at: new Date(now).toISOString() } : {}),
-});
-/** Activity entries about that ad account keep what happened, without Meta's account id and name. */
-export const META_ACTIVITY_ERASE = { target_id: "", target_name: "Meta ad account" };
+// What gets erased is shared with the 30-day cleanup: see platform-data.js.
 
 const escapeHtml = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const day = (iso) => (iso ? new Date(iso).toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric", timeZone: "UTC" }) : "");

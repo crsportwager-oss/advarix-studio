@@ -33,6 +33,8 @@
     "page_id": { "type": "string", "description": "Chosen Facebook Page" },
     "page_name": { "type": "string", "description": "Its name" },
     "connected_by_email": { "type": "string", "description": "Member who connected it" },
+    "disconnected_at": { "type": "string", "format": "date-time", "description": "When the background run first saw it disconnected: what the platform sent is erased 30 days later" },
+    "data_erased_at": { "type": "string", "format": "date-time", "description": "When what the platform sent was erased (30 days after disconnecting, or at the person's request)" },
     "connected_at": { "type": "string", "format": "date-time", "description": "When it was connected" }
   },
   "required": ["tenant_id", "platform"],

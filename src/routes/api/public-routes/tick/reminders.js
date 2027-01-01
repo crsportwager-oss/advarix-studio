@@ -21,6 +21,7 @@ import { runAccountErasures } from "@/lib/account-deletion.server";
 import { runTickSteps } from "@/lib/tick-run.server";
 import { runMetaSweep } from "@/lib/meta-sweep.server";
 import { runMetaDeletions } from "@/lib/meta-deletion.server";
+import { runPlatformDataCleanup } from "@/lib/platform-data.server";
 import { runVideoSweep } from "@/lib/video-jobs.server";
 import { ledger } from "@/lib/ledger.server";
 import { serviceEntities } from "@/lib/workspace.server";
@@ -53,6 +54,8 @@ async function run({ context }) {
         ["accounts", () => runAccountErasures({ entities: deps.entities })],
         // Meta data deletion requests that failed when Meta sent them.
         ["metaDeletions", () => runMetaDeletions({ entities: deps.entities })],
+        // What Meta, TikTok and Google sent, 30 days after a connection is disconnected.
+        ["platformData", () => runPlatformDataCleanup({ entities: deps.entities })],
       ],
     });
     return Response.json({ ok: record.ok, failed: record.failed_steps, ...record.steps });
