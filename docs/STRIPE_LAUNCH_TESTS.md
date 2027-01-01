@@ -154,6 +154,6 @@ DATABASE_URL='<ledger database URL>' npm run restore-drill -- --keep-dump ./ledg
 | 6 | Renewal by test clock: paid-through date moves; failed renewal adds nothing; cancellation delivered | Renewal: pass (2027-01-01) | Test clock moved 32 days: "Paid through" moved a month. Optional failed-renewal and cancellation checks not run; credits arrive on the real renewal date |
 | 7 | Refunded pack takes back unused credits | Pass (2027-01-01) | Full refund in Stripe; Studio took back the unspent credits within the 15-minute check, so Base44 reports Stripe refunds |
 | 8 | Restore drill `"ok": true` | Pass (2027-01-01) | Run on the real ledger database |
-| 9 | Balances add up; Profit shows the test payments | | |
+| 9 | Balances add up; Profit shows the test payments | Balances: pass (2027-01-01) | Packs + plan months − refunded credits = the balance shown. Profit page not yet checked |
 
 If anything fails, note the step, the time and what the screen said, and send that (never keys or secrets). When everything passes, repeat the webhook setup in live mode (`docs/STRIPE_RENEWALS_SETUP.md`, step 7) and make one small real purchase before launch.
