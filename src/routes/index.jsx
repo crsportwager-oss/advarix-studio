@@ -1,5 +1,5 @@
 import { Link, createFileRoute } from "@tanstack/react-router";
-import { ArrowRight, BadgeCheck, Coins, Layers, ShieldCheck, Sparkles, Users } from "lucide-react";
+import { ArrowRight, BadgeCheck, Coins, MessagesSquare, ShieldCheck, Sparkles, Users } from "lucide-react";
 import { AdvarixLogo } from "@/components/studio/Brand";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/lib/AuthContext";
@@ -10,12 +10,12 @@ export const Route = createFileRoute("/")({
 });
 
 const FEATURES = [
-  { icon: Sparkles, title: "Autopilot or Professional", body: "Describe what you need and let Studio plan it, or take control of every shot, voice and edit." },
+  { icon: Sparkles, title: "Images from a brief", body: "Describe the image you need, add reference photos and your brand's image style, and choose how many to make." },
   { icon: Coins, title: "Know the cost first", body: "Every job shows its price before it starts. Credits are held, not spent, until the work is done — and failed work isn't charged." },
-  { icon: BadgeCheck, title: "On-brand by default", body: "Brand kits keep your colours, fonts, voice, banned words and required disclaimers in every project." },
+  { icon: BadgeCheck, title: "On-brand by default", body: "Brand kits hold your colours, fonts, voice, banned words and disclaimers. Banned words are checked before any image is made." },
   { icon: Users, title: "Built for teams", body: "Owners, admins, editors, reviewers, viewers and billing roles, each with exactly the access they need." },
   { icon: ShieldCheck, title: "Consent and licences", body: "Track consent for every face and voice, and the licence for every asset you publish." },
-  { icon: Layers, title: "One place for every format", body: "Images, video, voice, music, ads and multilingual versions, organised by workspace and project." },
+  { icon: MessagesSquare, title: "Review with clients", body: "Share work through a private review link, with an optional password, and collect comments and approvals in one place." },
 ];
 
 function HomePage() {
@@ -61,7 +61,7 @@ function HomePage() {
               The AI media studio <span className="advarix-gradient-text">with no surprises</span>
             </h1>
             <p className="mx-auto mt-6 max-w-2xl text-balance text-lg text-muted-foreground">
-              Plan, produce and publish images, video, voice and ads for your brand. See the price of every job before it runs, and only pay for work that's delivered.
+              Create on-brand images, review them with your team and clients, and see the price of every job before it runs. You only pay for images that are delivered.
             </p>
             <div className="mt-9 flex flex-wrap justify-center gap-3">
               {primary}
@@ -88,7 +88,7 @@ function HomePage() {
       <footer className="border-t border-border">
         <div className="mx-auto flex max-w-6xl flex-col gap-2 px-6 py-8 text-xs text-muted-foreground sm:flex-row sm:justify-between">
           <span>© {new Date().getFullYear()} Advarix Technologies</span>
-          <span>Media generation is being connected. Projects, brands and teams are ready to set up now.</span>
+          <span>Image creation is available now. Video, voice and music aren't available yet.</span>
         </div>
       </footer>
     </div>
