@@ -117,7 +117,7 @@ export function setupChecklist(f, now = Date.now()) {
       : googleProblems.length ? `${googleProblems.join("; ")}.`
       : `Settings are in place. ${g.connected ?? 0} workspace${g.connected === 1 ? "" : "s"} connected, ${g.failedSends7d ?? 0} failed send${g.failedSends7d === 1 ? "" : "s"} in the last 7 days. Google can only confirm the settings when someone connects.`,
     googleProblems.length || !anyGoogle
-      ? "Apply for a developer token in a Google Ads manager account's API Center, create a Web OAuth client in Google Cloud with <APP_URL>/api/public-routes/google-ads/callback as a redirect address, then run: base44 secrets set GOOGLE_ADS_DEVELOPER_TOKEN, GOOGLE_ADS_CLIENT_ID, GOOGLE_ADS_CLIENT_SECRET and GOOGLE_ADS_TOKEN_KEY (see docs/PROVIDERS.md)."
+      ? "Apply for a developer token in a Google Ads manager account's API Center, create a Web OAuth client in Google Cloud with <APP_URL>/api/public-routes/google-ads/callback as a redirect address, then run: base44 secrets set GOOGLE_ADS_DEVELOPER_TOKEN, GOOGLE_ADS_CLIENT_ID, GOOGLE_ADS_CLIENT_SECRET and GOOGLE_ADS_TOKEN_KEY (step by step in docs/GOOGLE_ADS_SETUP.md)."
       : "Open the app's server logs in Base44 and look for \"google publish failed\". Until the developer token has Basic Access, only Google Ads test accounts work.",
     "Sending ads to Google Ads, paused, from each project's Ads tab", true));
   const t = f.tiktok ?? {};
