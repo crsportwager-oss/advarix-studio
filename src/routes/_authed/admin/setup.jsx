@@ -19,6 +19,7 @@ const STATUS = {
   problem: { label: "Needs fixing", Icon: AlertTriangle, className: "text-destructive" },
   missing: { label: "Not set up", Icon: Circle, className: "text-muted-foreground" },
   waiting: { label: "Waiting on another step", Icon: Clock, className: "text-muted-foreground" },
+  off: { label: "Optional, not set up", Icon: Circle, className: "text-muted-foreground" },
 };
 
 function SetupAdmin() {
@@ -43,7 +44,7 @@ function SetupAdmin() {
         ) : isPending ? <Loading /> : error ? <ErrorState error={error} onRetry={refetch} /> : (
           <>
             <p role="status" className="mb-4 text-sm text-muted-foreground">
-              {summary.done} of {summary.total} done{summary.problems ? ` · ${summary.problems} ${summary.problems === 1 ? "needs" : "need"} fixing` : ""} · checked {new Date(data.checkedAt).toLocaleTimeString(undefined, { timeStyle: "short" })}
+              {summary.done} of {summary.total} done{summary.off ? ` · ${summary.off} optional not set up` : ""}{summary.problems ? ` · ${summary.problems} ${summary.problems === 1 ? "needs" : "need"} fixing` : ""} · checked {new Date(data.checkedAt).toLocaleTimeString(undefined, { timeStyle: "short" })}
             </p>
             <ul className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-card">
               {items.map((i) => {
@@ -57,7 +58,7 @@ function SetupAdmin() {
                         <span className={`text-xs ${s.className}`}>{s.label}</span>
                       </div>
                       <p className="mt-0.5 text-sm text-muted-foreground">{i.detail}</p>
-                      {i.fix && <p className="mt-2 text-sm"><span className="font-medium">To fix: </span>{i.fix}</p>}
+                      {i.fix && <p className="mt-2 text-sm"><span className="font-medium">{i.status === "off" ? "To set up: " : "To fix: "}</span>{i.fix}</p>}
                       <p className="mt-1 text-xs text-muted-foreground">Switches on: {i.unlocks}</p>
                     </div>
                   </li>

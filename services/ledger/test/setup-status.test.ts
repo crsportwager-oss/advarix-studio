@@ -2,9 +2,9 @@
 import { readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 // @ts-expect-error plain JavaScript module from the Base44 app
-import { LEDGER_SCHEMA, setupChecklist, setupSummary } from '../../../src/lib/setup-status.js';
+import { LEDGER_SCHEMA, STATUS_ORDER, setupChecklist, setupSummary } from '../../../src/lib/setup-status.js';
 // @ts-expect-error plain JavaScript module from the Base44 app
-import { setupFacts } from '../../../src/lib/setup-status.server.js';
+import { metaFacts, setupFacts } from '../../../src/lib/setup-status.server.js';
 // @ts-expect-error plain JavaScript module from the Base44 app
 import { LedgerError } from '../../../src/lib/ledger.server.js';
 
@@ -43,9 +43,12 @@ describe('setup status', () => {
   it('is all done when everything is connected', async () => {
     const f = facts();
     const items = setupChecklist(await f.run());
-    expect(items.every((i: any) => i.status === 'ok')).toBe(true);
-    expect(items.every((i: any) => i.fix === null)).toBe(true);
-    expect(setupSummary(items)).toEqual({ done: 10, total: 10, problems: 0 });
+    const required = items.filter((i: any) => !i.optional);
+    expect(required.every((i: any) => i.status === 'ok')).toBe(true);
+    expect(required.every((i: any) => i.fix === null)).toBe(true);
+    // Optional formats and Meta are "off", not gaps.
+    expect(items.filter((i: any) => i.optional).map((i: any) => [i.id, i.status])).toEqual([['video_key', 'off'], ['voice_key', 'off'], ['meta_app', 'off']]);
+    expect(setupSummary(items)).toEqual({ done: 10, total: 10, problems: 0, off: 3 });
     expect(f.calls).toEqual(['https://ledger.example.com/health']);
   });
 
@@ -141,5 +144,52 @@ describe('video in setup status', () => {
     ]);
     const both = await run({ RUNWAY_API_KEY: 'key_'.padEnd(40, 'x'), ELEVENLABS_API_KEY: 'xi_'.padEnd(40, 'k') });
     expect(both.prices.map((p: { id: string }) => p.id)).toEqual(['base44.generate-image', 'runway.video', 'elevenlabs.voice']);
+  });
+});
+
+describe('optional formats and Meta in setup status', () => {
+  const NOW = Date.parse('2027-01-01T12:00:00Z');
+  const base = { ledgerUrl: { set: true, https: true }, secretLength: 40, health: { reached: true, ok: true, database: 'ok', schema: LEDGER_SCHEMA }, signed: 'ok', appUrl: { set: true, valid: true }, prices: [], push: 'ok', alertEmails: 1, payments: 'ok', tickRuns: [{ started_at: new Date(NOW - 60_000).toISOString(), ok: true, failed_steps: [] }] };
+  const meta = (over: Record<string, unknown> = {}) => ({ appIdSet: true, appIdValid: true, secretLength: 32, tokenKeyLength: 48, appCheck: 'ok', connected: 2, expired: 0, expiringSoon: 1, failedSends7d: 0, ...over });
+  const get = (f: Record<string, unknown>) => byId(setupChecklist({ ...base, ...f }, NOW));
+
+  it('shows provider keys as optional, and flags a key too short to be real', () => {
+    expect(get({}).video_key).toMatchObject({ status: 'off', optional: true, fix: expect.stringMatching(/RUNWAY_API_KEY/) });
+    expect(get({ runwayKeyLength: 8 }).video_key.status).toBe('problem');
+    expect(get({ runwayKeyLength: 40, elevenLabsKeyLength: 40 })).toMatchObject({ video_key: { status: 'ok', fix: null }, voice_key: { status: 'ok' } });
+  });
+
+  it('checks the Meta app settings together, and reports connections and failed sends', () => {
+    expect(get({ meta: meta() }).meta_app).toMatchObject({ status: 'ok', detail: expect.stringMatching(/accepted the app ID and secret/) });
+    expect(get({ meta: meta() }).meta_sends).toMatchObject({ status: 'ok', detail: '2 workspaces connected, 1 expiring within a week, 0 failed sends in the last 7 days.' });
+    expect(get({ meta: meta({ failedSends7d: 3, expired: 1 }) }).meta_sends).toMatchObject({ status: 'problem', detail: expect.stringMatching(/1 expired.*3 failed sends/), fix: expect.stringMatching(/meta publish failed/) });
+    expect(get({ meta: meta({ tokenKeyLength: 10, appIdValid: false }) }).meta_app).toMatchObject({ status: 'problem', detail: "META_APP_ID isn't a Meta app ID (digits only); META_TOKEN_KEY is shorter than 32 characters." });
+    expect(get({ meta: meta({ appCheck: 'mismatch' }) }).meta_app.detail).toMatch(/different apps/);
+    expect(get({ meta: meta(), appUrl: { set: true, valid: false } }).meta_app.detail).toMatch(/APP_URL/);
+    expect(get({ meta: meta({ appCheck: 'mismatch' }) }).meta_sends).toBeUndefined();
+    expect(STATUS_ORDER.problem).toBeLessThan(STATUS_ORDER.off);
+  });
+
+  it('asks Meta about the app without revealing the secret anywhere else, and counts connections', async () => {
+    const env: Record<string, string> = { META_APP_ID: '1234567890', META_APP_SECRET: 's'.repeat(32), META_TOKEN_KEY: 'k'.repeat(48) };
+    const seen: string[] = [];
+    const rows: Record<string, any[]> = {
+      AdAccountConnection: [
+        { platform: 'meta', status: 'connected', token_expires_at: new Date(NOW + 30 * 86_400_000).toISOString() },
+        { platform: 'meta', status: 'connected', token_expires_at: new Date(NOW - 1).toISOString() },
+        { platform: 'meta', status: 'connected', token_expires_at: new Date(NOW + 2 * 86_400_000).toISOString() },
+      ],
+      AdPublish: [{ status: 'failed', finished_at: new Date(NOW - 86_400_000).toISOString() }, { status: 'failed', finished_at: new Date(NOW - 10 * 86_400_000).toISOString() }],
+    };
+    const entities = new Proxy({}, { get: (_t, name: string) => ({ filter: async (q: Record<string, unknown>) => (rows[name] ?? []).filter((r) => Object.entries(q).every(([k, v]) => r[k] === v)) }) });
+    const f = await metaFacts({ read: (k: string) => env[k], entities, now: NOW, fetchImpl: async (u: string) => { seen.push(u); return new Response(JSON.stringify({ id: '1234567890' })); } });
+    expect(f).toEqual({ appIdSet: true, appIdValid: true, secretLength: 32, tokenKeyLength: 48, appCheck: 'ok', connected: 3, expired: 1, expiringSoon: 1, failedSends7d: 1 });
+    expect(seen).toHaveLength(1);
+    expect(new URL(seen[0]!).origin).toBe('https://graph.facebook.com');
+    expect(JSON.stringify(f)).not.toContain('sss');
+    const wrong = await metaFacts({ read: (k: string) => env[k], entities, now: NOW, fetchImpl: async () => new Response(JSON.stringify({ error: { code: 190 } }), { status: 400 }) });
+    expect(wrong.appCheck).toBe('mismatch');
+    const none = await metaFacts({ read: () => undefined, entities: () => { throw new Error('no entities'); }, now: NOW, fetchImpl: async () => { throw new Error('should not call'); } });
+    expect(none).toMatchObject({ appIdSet: false, appCheck: 'skipped', connected: 0 });
   });
 });

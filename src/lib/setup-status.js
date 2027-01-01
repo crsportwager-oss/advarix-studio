@@ -6,12 +6,20 @@ export const LEDGER_SCHEMA = "003_erasure.sql";
 
 import { tickHealth } from "@/lib/tick-run";
 
-const item = (id, label, status, detail, fix, unlocks) => ({ id, label, status, detail, fix: status === "ok" || status === "waiting" ? null : fix, unlocks });
+const item = (id, label, status, detail, fix, unlocks, optional = false) => ({ id, label, status, detail, fix: status === "ok" || status === "waiting" ? null : fix, unlocks, optional });
+
+/** A provider key: "off" while unset (optional), "problem" when it's too short to be real, else "ok". */
+const keyItem = (id, label, length, name, fix, unlocks) => item(id, label, length === 0 ? "off" : length >= 20 ? "ok" : "problem",
+  length === 0 ? `${name} isn't set. Optional: this format stays off until it is.` : length >= 20 ? `${name} is set, so this format is offered once its price is set.` : `${name} is shorter than a real key.`,
+  fix, unlocks, true);
 
 /**
  * facts: { ledgerUrl: { set, https }, secretLength, health: { reached, ok, database, schema } | null,
  *   signed: "ok" | "mismatch" | "error" | "skipped", appUrl: { set, valid }, prices: [{ id, label, priced }] | null,
- *   push: "ok" | "invalid" | "missing", alertEmails: number, payments: "ok" | "error", tickRuns: [TickRun] (newest first) }
+ *   push: "ok" | "invalid" | "missing", alertEmails: number, payments: "ok" | "error", tickRuns: [TickRun] (newest first),
+ *   runwayKeyLength: number, elevenLabsKeyLength: number,
+ *   meta: { appIdSet, appIdValid, secretLength, tokenKeyLength, appCheck: "ok" | "mismatch" | "error" | "skipped",
+ *     connected, expired, expiringSoon, failedSends7d } }
  */
 export function setupChecklist(f, now = Date.now()) {
   const out = [];
@@ -48,7 +56,7 @@ export function setupChecklist(f, now = Date.now()) {
   const unpriced = (f.prices ?? []).filter((p) => !p.priced);
   out.push(item("prices", "Model prices", f.prices == null ? "waiting" : unpriced.length ? "missing" : "ok",
     f.prices == null ? "Waits for the ledger." : unpriced.length ? `No confirmed price for: ${unpriced.map((p) => p.label).join(", ")}.` : "Every model has a confirmed price.",
-    "Confirm what one generation costs, then run npm run set-price in services/ledger (see Blocker 14).", "Image generation"));
+    "Confirm what one generation costs (per image, per video second, per 100 characters of voice), then run npm run set-price in services/ledger (see Blocker 14 and docs/PROVIDERS.md).", "Image, video and voice generation"));
   out.push(item("push", "Push notification keys", f.push === "ok" ? "ok" : f.push === "invalid" ? "problem" : "missing",
     f.push === "ok" ? "Push keys are set and valid." : f.push === "invalid" ? "Push keys are set but don't work together, or no contact address is set." : "VAPID_PUBLIC_KEY and VAPID_PRIVATE_KEY aren't set.",
     "Run npm run vapid-keys on your computer, then base44 secrets set VAPID_PUBLIC_KEY and VAPID_PRIVATE_KEY (and APP_URL).", "Push notifications on phones and browsers"));
@@ -58,11 +66,47 @@ export function setupChecklist(f, now = Date.now()) {
   out.push(item("payments", "Payments", f.payments === "ok" ? "ok" : "missing",
     f.payments === "ok" ? "Base44 payments answers." : "Base44 payments isn't connected, or didn't answer.",
     "Connect Stripe or Base44 Payments in the Base44 dashboard, in test mode first (Blockers 16–18).", "Buying credits and plans"));
+
+  // Optional formats and integrations: "Not set up" is fine; only a broken setup needs fixing.
+  out.push(keyItem("video_key", "Video (Runway)", f.runwayKeyLength ?? 0, "RUNWAY_API_KEY",
+    "Make a key in your Runway developer account, then run: base44 secrets set RUNWAY_API_KEY (see docs/PROVIDERS.md).", "Video in each project's Create tab"));
+  out.push(keyItem("voice_key", "Voice (ElevenLabs)", f.elevenLabsKeyLength ?? 0, "ELEVENLABS_API_KEY",
+    "Make a key on an ElevenLabs plan that allows commercial use, then run: base44 secrets set ELEVENLABS_API_KEY (see docs/PROVIDERS.md).", "Voice-overs in each project's Create tab"));
+  const m = f.meta ?? {};
+  const anyMeta = m.appIdSet || m.secretLength > 0 || m.tokenKeyLength > 0;
+  const metaProblems = [
+    !m.appIdSet ? "META_APP_ID isn't set" : !m.appIdValid ? "META_APP_ID isn't a Meta app ID (digits only)" : null,
+    !m.secretLength ? "META_APP_SECRET isn't set" : m.secretLength < 16 ? "META_APP_SECRET is too short" : null,
+    !m.tokenKeyLength ? "META_TOKEN_KEY isn't set" : m.tokenKeyLength < 32 ? "META_TOKEN_KEY is shorter than 32 characters" : null,
+    !f.appUrl.valid ? "APP_URL isn't a valid https address (Meta sends people back to it)" : null,
+  ].filter(Boolean);
+  const metaStatus = !anyMeta ? "off" : metaProblems.length || m.appCheck === "mismatch" || m.appCheck === "error" ? "problem" : "ok";
+  out.push(item("meta_app", "Meta app (sending ads)", metaStatus,
+    !anyMeta ? "The Meta app's secrets aren't set. Optional: until they are, ads are downloaded as ad sheets instead."
+      : metaProblems.length ? `${metaProblems.join("; ")}.`
+      : m.appCheck === "mismatch" ? "Meta didn't accept META_APP_ID with META_APP_SECRET: they're from different apps, or the secret was reset."
+      : m.appCheck === "error" ? "Meta didn't answer the check. Try again in a moment."
+      : "Meta accepted the app ID and secret. Workspaces can connect in Settings.",
+    metaProblems.length || !anyMeta
+      ? "Create a Business app at developers.facebook.com with Facebook Login for Business and the Marketing API, add <APP_URL>/api/public-routes/meta/callback as a redirect address, then run: base44 secrets set META_APP_ID, META_APP_SECRET and META_TOKEN_KEY (see docs/PROVIDERS.md)."
+      : "Copy the App ID and App Secret again from the app's Basic settings at developers.facebook.com, and set both with base44 secrets set.",
+    "Sending ads to Meta, paused, from each project's Ads tab", true));
+  if (metaStatus === "ok") {
+    const bits = [`${m.connected ?? 0} workspace${m.connected === 1 ? "" : "s"} connected`];
+    if (m.expired) bits.push(`${m.expired} expired`);
+    if (m.expiringSoon) bits.push(`${m.expiringSoon} expiring within a week`);
+    bits.push(`${m.failedSends7d ?? 0} failed send${m.failedSends7d === 1 ? "" : "s"} in the last 7 days`);
+    out.push(item("meta_sends", "Meta connections and sends", m.failedSends7d ? "problem" : "ok", `${bits.join(", ")}.`,
+      "Open the app's server logs in Base44 and look for \"meta publish failed\" or \"meta video check failed\". If App Review isn't finished, only people with a role on the Meta app can connect.",
+      "Sending ads to Meta", true));
+  }
   return out;
 }
 
-export const STATUS_ORDER = { problem: 0, missing: 1, waiting: 2, ok: 3 };
+export const STATUS_ORDER = { problem: 0, missing: 1, waiting: 2, off: 3, ok: 4 };
+/** Optional items that are off don't count towards the total: they're choices, not gaps. */
 export function setupSummary(items) {
-  const done = items.filter((i) => i.status === "ok").length;
-  return { done, total: items.length, problems: items.filter((i) => i.status === "problem").length };
+  const counted = items.filter((i) => i.status !== "off");
+  const done = counted.filter((i) => i.status === "ok").length;
+  return { done, total: counted.length, problems: items.filter((i) => i.status === "problem").length, off: items.length - counted.length };
 }

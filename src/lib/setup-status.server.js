@@ -3,12 +3,51 @@ import { secrets } from "base44:runtime";
 import { alertAddresses } from "@/lib/breakers";
 import { LedgerError, ledger } from "@/lib/ledger.server";
 import { MODELS } from "@/lib/models";
+import { META } from "@/lib/providers/meta-ads";
 import { readAppUrl, readVapid } from "@/lib/notify.server";
 import { recentTickRuns } from "@/lib/tick-run.server";
 
+const WEEK = 7 * 24 * 3600 * 1000;
+
+/**
+ * Meta facts, without secret values: which settings are set, whether Meta accepts the app ID and secret
+ * together (an app access token, sent only to Meta), and how workspaces' connections and sends are doing.
+ */
+export async function metaFacts({ read, fetchImpl = fetch, entities, now = Date.now() }) {
+  const appId = String(read("META_APP_ID") ?? "").trim();
+  const secret = String(read("META_APP_SECRET") ?? "").trim();
+  const out = {
+    appIdSet: appId.length > 0, appIdValid: /^\d{5,20}$/.test(appId), secretLength: secret.length,
+    tokenKeyLength: String(read("META_TOKEN_KEY") ?? "").trim().length, appCheck: "skipped",
+    connected: 0, expired: 0, expiringSoon: 0, failedSends7d: 0,
+  };
+  if (out.appIdValid && out.secretLength >= 16) {
+    try {
+      const q = new URLSearchParams({ fields: "id", access_token: `${appId}|${secret}` });
+      const res = await fetchImpl(`${META.graph}/${META.version}/${appId}?${q}`, { signal: AbortSignal.timeout(8000) });
+      const body = await res.json().catch(() => ({}));
+      out.appCheck = res.ok && String(body?.id) === appId ? "ok" : res.status >= 500 ? "error" : "mismatch";
+    } catch {
+      out.appCheck = "error";
+    }
+  }
+  try {
+    const e = typeof entities === "function" ? entities() : entities;
+    const conns = await e.AdAccountConnection.filter({ platform: "meta", status: "connected" }, "-created_date", 500);
+    out.connected = conns.length;
+    out.expired = conns.filter((c) => c.token_expires_at && Date.parse(c.token_expires_at) <= now).length;
+    out.expiringSoon = conns.filter((c) => c.token_expires_at && Date.parse(c.token_expires_at) > now && Date.parse(c.token_expires_at) - now <= WEEK).length;
+    const failed = await e.AdPublish.filter({ status: "failed" }, "-created_date", 200);
+    out.failedSends7d = failed.filter((p) => now - Date.parse(p.finished_at ?? p.created_date ?? 0) <= WEEK).length;
+  } catch {
+    // Counts are extra information; the checklist still shows the settings.
+  }
+  return out;
+}
+
 const isHttps = (v) => { try { return new URL(v).protocol === "https:"; } catch { return false; } };
 
-export async function setupFacts({ context, read = (k) => secrets.get(k), fetchImpl = fetch, ledgerApi = ledger, vapid = readVapid, appUrl = readAppUrl, tickRuns = () => recentTickRuns(context.getBase44().asServiceRole.entities) }) {
+export async function setupFacts({ context, read = (k) => secrets.get(k), fetchImpl = fetch, ledgerApi = ledger, vapid = readVapid, appUrl = readAppUrl, tickRuns = () => recentTickRuns(context.getBase44().asServiceRole.entities), metaEntities = null }) {
   const url = read("LEDGER_URL") ?? "";
   const secret = read("LEDGER_SHARED_SECRET") ?? "";
   const facts = {
@@ -44,6 +83,9 @@ export async function setupFacts({ context, read = (k) => secrets.get(k), fetchI
       facts.signed = error instanceof LedgerError && error.code === "UNAUTHENTICATED" ? "mismatch" : "error";
     }
   }
+  facts.runwayKeyLength = String(read("RUNWAY_API_KEY") ?? "").trim().length;
+  facts.elevenLabsKeyLength = String(read("ELEVENLABS_API_KEY") ?? "").trim().length;
+  facts.meta = await metaFacts({ read, fetchImpl, entities: metaEntities ?? (() => context.getBase44().asServiceRole.entities) });
   if (read("VAPID_PUBLIC_KEY") || read("VAPID_PRIVATE_KEY")) facts.push = (await vapid().catch(() => null)) ? "ok" : "invalid";
   facts.tickRuns = await Promise.resolve().then(tickRuns).then((runs) => runs.map((r) => ({ started_at: r.started_at, ok: r.ok, failed_steps: r.failed_steps ?? [] }))).catch(() => []);
   try {
