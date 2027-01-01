@@ -17,11 +17,20 @@ describe('legal pages', () => {
   it('treats a file holding only the placeholder note as unpublished, and says so on the page', () => {
     expect(isPublished('<!-- Not published yet. -->\n')).toBe(false);
     expect(isPublished('<!-- note -->\nOur policy.')).toBe(true);
-    expect(isPublished(LEGAL_PAGES.privacy.raw)).toBe(false);
-    const html = legalPageHtml('privacy');
-    expect(html).toContain('<h1>Privacy policy</h1>');
-    expect(html).toContain("The privacy policy hasn't been published yet.");
+    expect(isPublished(LEGAL_PAGES.terms.raw)).toBe(false);
+    const html = legalPageHtml('terms');
+    expect(html).toContain("hasn't been published yet.");
     expect(html).not.toContain('Replace this whole file');
+  });
+
+  it("publishes the owner's privacy policy, with the details the platform reviews look for", () => {
+    expect(isPublished(LEGAL_PAGES.privacy.raw)).toBe(true);
+    const html = legalPageHtml('privacy');
+    expect(html).toContain('<h1>Advarix Studio Privacy Policy</h1>');
+    for (const needed of ['Effective date: January 1, 2027', 'Limited Use requirements', 'Deleting your data', 'customerservice@advarixtechnologies.com', 'We do not collect your passwords']) expect(html).toContain(needed);
+    // The in-app steps match Studio's real screens.
+    expect(html).toContain('open Your account and choose Delete my account');
+    expect(html).not.toContain('Settings &gt; Account &gt; Delete account');
   });
 
   it('publishes the data deletion page now, with links to the other pages', () => {
