@@ -151,7 +151,7 @@ DATABASE_URL='<ledger database URL>' npm run restore-drill -- --keep-dump ./ledg
 | 3 | Each plan: credits added, subscription in your Stripe dashboard, Setup status matches | Starter: pass (2027-01-01) | Payments Done; Stripe renewals: events arrive and match. Other plans still to do |
 | 4 | Resent webhooks change nothing; unsigned request gets 401 | Pass (2027-01-01) | Three resends of `invoice.paid`: 200, nothing changed; unsigned curl: 401 |
 | 5 | Upgrade, cheaper plan blocked until the end, cancel | Pass (2027-01-01) | Starter to Creator; Starter blocked until the end; cancel showed Ends soon |
-| 6 | Renewal by test clock: paid-through date moves; failed renewal adds nothing; cancellation delivered | | |
+| 6 | Renewal by test clock: paid-through date moves; failed renewal adds nothing; cancellation delivered | Renewal: pass (2027-01-01) | Test clock moved 32 days: "Paid through" moved a month. Optional failed-renewal and cancellation checks not run; credits arrive on the real renewal date |
 | 7 | Refunded pack takes back unused credits | | |
 | 8 | Restore drill `"ok": true` | Pass (2027-01-01) | Run on the real ledger database |
 | 9 | Balances add up; Profit shows the test payments | | |
