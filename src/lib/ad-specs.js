@@ -12,6 +12,7 @@
 //   5 to 60 seconds, with sound.
 import { findBannedTerms } from "@/lib/brand-check";
 import { checkCommercialUse, checkConsent } from "@/lib/rights";
+import { contentSafetyProblems } from "@/lib/content-safety";
 
 export const AD_LIMITS = { MAX_ADS: 100, MAX_CREATIVES: 10, NAME: 80, PRIMARY: 2000, HEADLINE: 255, LONG_HEADLINE: 255, DESCRIPTION: 255, BUSINESS: 60, URL: 2000 };
 
@@ -151,6 +152,7 @@ export function checkAdFor(platformId, ad, creatives, { bannedTerms = [] } = {})
   const texts = Object.keys(p.fields).map((f) => ad[f]);
   const banned = findBannedTerms(texts, bannedTerms);
   if (banned.length) errors.push({ field: "copy", message: `Your brand kit bans: ${banned.join(", ")}.` });
+  for (const problem of contentSafetyProblems({ texts })) errors.push({ field: "copy", message: problem.message });
 
   if (!creatives.length) errors.push({ field: "creatives", message: "Choose at least one image or video." });
   for (const a of creatives) {
