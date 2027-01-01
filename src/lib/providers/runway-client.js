@@ -2,9 +2,8 @@
 // in by runway-video.server.js, which reads it from Base44 Secrets. Only provider code calls a model
 // (Section 11), and only for a job the ledger has reserved.
 //
-// VERIFY WITH A REAL KEY before launch: everything in RUNWAY below came from Runway's public docs as found
-// in January 2027 (endpoints, version header, task statuses); the model name and ratio values were not
-// confirmed and may need changing. docs/PROVIDERS.md has the sources.
+// The settings in RUNWAY below came from Runway's public docs (January 2027) and were confirmed by the
+// owner's first real video job on the live app (2027-01-01). docs/PROVIDERS.md has the sources.
 import { tagFailure } from "@/lib/failures";
 import { isSafeToRepeat, isTransient, withRetry } from "@/lib/retry";
 

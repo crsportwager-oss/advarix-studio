@@ -30,9 +30,9 @@ export const MODELS = [
     ratios: { landscape: "Landscape 16:9", portrait: "Portrait 9:16" },
     provider: "Runway API",
     termsVerified: false,
-    // Runs only once RUNWAY_API_KEY is set and the ledger has a price for it. Set launched to true after a
-    // real test job, to show Video as "Available now" on the landing page.
-    launched: false,
+    // Runs only once RUNWAY_API_KEY is set and the ledger has a price for it. Launched after the owner's
+    // real test job on the live app (2027-01-01: a 5-second clip, charged the quoted 720 credits).
+    launched: true,
     async: true,
   },
   {

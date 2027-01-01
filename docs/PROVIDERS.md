@@ -7,11 +7,13 @@ its current pricing, its commercial-use terms and that the endpoint is still liv
 | Format | Status | Planned API | Alternatives | Avoid | You'll need |
 |---|---|---|---|---|---|
 | Images | **Connected** | Base44 image generation (`Core.GenerateImage`, built into the platform) | None needed yet | — | Nothing extra; it bills the app's Base44 credits. Confirm its commercial terms (OWNER_CHECKLIST) |
-| Video | **Built, waiting for a key** | **Runway API**: strong quality, and one account also reaches other video models, which makes a later switch easier | Luma API; Google's video generation through the Gemini API (check which models are live: the Veo preview models were reported shut down in October 2026) | OpenAI's Sora API: reported discontinued on 24 September 2026 | A Runway developer account, billing and an API key |
+| Video | **Connected (2027-01-01)** | **Runway API**: strong quality, and one account also reaches other video models, which makes a later switch easier | Luma API; Google's video generation through the Gemini API (check which models are live: the Veo preview models were reported shut down in October 2026) | OpenAI's Sora API: reported discontinued on 24 September 2026 | A Runway developer account, billing and an API key |
 | Voice | **Connected (2027-01-01)** | **ElevenLabs API**: leading voice quality, 70+ languages, voice cloning and dubbing | Google Cloud Text-to-Speech (largest choice of voices and languages; needs a Google Cloud project) | OpenAI's text-to-speech models: reported scheduled for shutdown on 6 January 2027 | An ElevenLabs account on a plan that allows commercial use (free tiers don't), and an API key |
 | Ads | **Ad builder available**; sending to Meta and Google Ads and uploading to TikTok built, each waiting for its account | The ad builder (Ads tab) checks ads against each platform's rules and gives an ad sheet per platform, with no provider and no credits. Later: made from Studio's own images, video and voice, with ad copy written by the **Claude API** (Anthropic). Sent to ad accounts through the **Meta Marketing API**, **Google Ads API** and **TikTok API for Business** | Start with one ad platform (Meta reaches Facebook and Instagram) | — | An Anthropic API key; a Meta developer app with Marketing API access; a Google Ads developer token; TikTok business onboarding (TikTok doesn't onboard personal accounts or individual developers) |
 
 ## Switching on video (Runway)
+
+**Switched on 2027-01-01.** Priced from Gen-4.5's $0.12 a second (Runway's API pricing page) with the standard formula: 144 credits a second. The owner's test 5-second clip was charged the quoted 720 credits.
 
 Video is built and tested against a stand-in for Runway, with no paid calls. To switch it on:
 

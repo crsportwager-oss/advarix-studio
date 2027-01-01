@@ -74,7 +74,7 @@ describe('video requests', () => {
     expect(check({ ...ok, ratio: 'square' }).map((p: { message: string }) => p.message)).toEqual(['Choose landscape or portrait.']);
     const img = (id: string) => ({ asset: { id, name: `${id}.png`, type: 'image', status: 'ready' }, licence: { commercial_use: true } });
     expect(check({ ...ok, references: [img('a'), img('b')] }).map((p: { message: string }) => p.message)).toContain('Use at most one image to start the video from.');
-    expect(video.launched).toBe(false);
+    expect(video.launched).toBe(true); // launched after the owner's live test (2027-01-01)
     expect(jobDeadlineSeconds(video)).toBe(1800);
     expect(jobDeadlineSeconds(getModel('base44.generate-image'))).toBe(900);
   });
