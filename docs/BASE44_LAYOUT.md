@@ -2,7 +2,7 @@
 
 Last updated 2026-12-31.
 
-This repository is **not yet connected to a Base44 app**. The facts below marked **Verified** come from a real Base44 app owned by the same owner: `crsportwager-oss/advarixlive` (its `AGENTS.md`, `base44/config.jsonc` and `base44/entities/*.jsonc`, read on 2026-12-31). Re-check them when this repository is connected, because Base44 changes often.
+This repository has been **connected to a Base44 app since 2027-01-01** (owner report). The unverified capabilities below still need checking on it. The facts below marked **Verified** come from a real Base44 app owned by the same owner: `crsportwager-oss/advarixlive` (its `AGENTS.md`, `base44/config.jsonc` and `base44/entities/*.jsonc`, read on 2026-12-31). Re-check them when this repository is connected, because Base44 changes often.
 
 ## The Base44 app format (Verified from advarixlive)
 

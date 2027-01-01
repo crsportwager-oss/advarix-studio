@@ -1,6 +1,6 @@
 # Status
 
-Last updated 2026-12-31. Nothing is marked **Done**: under Section 0.4 a section is only done once it works in the running app, and no Base44 app is connected yet.
+Last updated 2027-01-01. Nothing is marked **Done** yet: under Section 0.4 a section is only done once it works in the running app. The Base44 app and the ledger were connected on 2027-01-01 (owner report: Setup status parts 1–5 Done), so sections can now be tried in the running app.
 
 ## Summary
 
@@ -145,4 +145,4 @@ Plans and subscriptions, how they work:
 - Notification emails (mentions, assignments, replies, reviewer feedback, invitations) go through Base44's built-in email. They carry links only once `APP_URL` is set. Push notifications need the VAPID keys stored as Base44 secrets; push hasn't been tried on real phones yet, because there's no deployed app to subscribe to. Due-date reminders need the ledger running with `APP_URL` set, because Base44 apps can't run timers themselves.
 - Upgrades start the new plan straight away and end the old one only after the new payment clears. Cheaper plans or periods wait until the current plan ends. Cancelling takes effect at the end of the paid period. There are no free trials (Section 42 requires trial abuse protection first).
 
-Next: connect the Base44 app, the ledger and a payment provider (Base44 Payments for confirmed renewals); decide refund terms and tax; create plans and packs; then try test-mode purchases.
+Next: the restore drill, image prices, then a payment provider (Base44 Payments for confirmed renewals); decide refund terms and tax; create plans and packs; then try test-mode purchases.
