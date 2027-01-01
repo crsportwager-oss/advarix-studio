@@ -5,6 +5,7 @@ import { AlertTriangle, CheckCircle2, Download, Film, Loader2, Megaphone, Plus, 
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { GoogleSend } from "@/components/studio/GoogleSend";
+import { TikTokUpload } from "@/components/studio/TikTokUpload";
 import { MetaSend } from "@/components/studio/MetaSend";
 import { EmptyState, ErrorState, Loading, formatDate, friendlyError } from "@/components/studio/parts";
 import { Badge } from "@/components/ui/badge";
@@ -264,11 +265,12 @@ function AdEditor({ tenantId, projectId, ad, creatives, bannedTerms, businessNam
                 )}
                 {p === "meta" && <MetaSend tenantId={tenantId} ad={ad} ready={c.ready} dirty={dirty} hasFile={c.placements.some((pl) => pl.assets.length > 0)} />}
                 {p === "google" && <GoogleSend tenantId={tenantId} ad={ad} ready={c.ready} dirty={dirty} hasFile={c.placements.every((pl) => pl.assets.length > 0)} />}
+                {p === "tiktok" && <TikTokUpload tenantId={tenantId} ad={ad} ready={c.ready} dirty={dirty} hasFile={c.placements.some((pl) => pl.assets.length > 0)} creatives={creatives} businessName={businessName} />}
               </section>
             );
           })}
           <p className="text-xs text-muted-foreground">
-            An ad sheet is a spreadsheet with the copy, call to action, web address and files for each placement, to enter in the platform's ads manager. File links in it work for 24 hours. Meta and Google Ads ads can also be sent straight to a connected account, paused; TikTok is coming later.
+            An ad sheet is a spreadsheet with the copy, call to action, web address and files for each placement, to enter in the platform's ads manager. File links in it work for 24 hours. Meta and Google Ads ads can also be sent straight to a connected account, paused. For TikTok, Studio can upload the videos and the name and picture shown to your ad account, to finish in TikTok Ads Manager.
           </p>
         </aside>
       </div>

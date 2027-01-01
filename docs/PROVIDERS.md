@@ -9,7 +9,7 @@ its current pricing, its commercial-use terms and that the endpoint is still liv
 | Images | **Connected** | Base44 image generation (`Core.GenerateImage`, built into the platform) | None needed yet | — | Nothing extra; it bills the app's Base44 credits. Confirm its commercial terms (OWNER_CHECKLIST) |
 | Video | **Built, waiting for a key** | **Runway API**: strong quality, and one account also reaches other video models, which makes a later switch easier | Luma API; Google's video generation through the Gemini API (check which models are live: the Veo preview models were reported shut down in October 2026) | OpenAI's Sora API: reported discontinued on 24 September 2026 | A Runway developer account, billing and an API key |
 | Voice | **Built, waiting for a key** | **ElevenLabs API**: leading voice quality, 70+ languages, voice cloning and dubbing | Google Cloud Text-to-Speech (largest choice of voices and languages; needs a Google Cloud project) | OpenAI's text-to-speech models: reported scheduled for shutdown on 6 January 2027 | An ElevenLabs account on a plan that allows commercial use (free tiers don't), and an API key |
-| Ads | **Ad builder available**; publishing planned | The ad builder (Ads tab) checks ads against each platform's rules and gives an ad sheet per platform, with no provider and no credits. Later: made from Studio's own images, video and voice, with ad copy written by the **Claude API** (Anthropic). Sent to ad accounts through the **Meta Marketing API**, **Google Ads API** and **TikTok API for Business** | Start with one ad platform (Meta reaches Facebook and Instagram) | — | An Anthropic API key; a Meta developer app with Marketing API access; a Google Ads developer token; TikTok business onboarding (TikTok doesn't onboard personal accounts or individual developers) |
+| Ads | **Ad builder available**; sending to Meta and Google Ads and uploading to TikTok built, each waiting for its account | The ad builder (Ads tab) checks ads against each platform's rules and gives an ad sheet per platform, with no provider and no credits. Later: made from Studio's own images, video and voice, with ad copy written by the **Claude API** (Anthropic). Sent to ad accounts through the **Meta Marketing API**, **Google Ads API** and **TikTok API for Business** | Start with one ad platform (Meta reaches Facebook and Instagram) | — | An Anthropic API key; a Meta developer app with Marketing API access; a Google Ads developer token; TikTok business onboarding (TikTok doesn't onboard personal accounts or individual developers) |
 
 ## Switching on video (Runway)
 
@@ -37,7 +37,7 @@ Voice is built and tested against a stand-in for ElevenLabs, with no paid calls.
 
 How it works: the script is the words spoken, up to 2,000 characters, priced per 100 characters (worked out on the server). The brand kit's banned words are checked in the script. A voice-over comes back in seconds, so it runs like an image: approve, record, save the MP3 to the project's assets, and charge. A refusal or failure charges nothing. **Only stock voices are offered.** Cloned voices (a real person's voice) are hidden until a consent check against that person's Rights record is built, because cloning needs their consent for voice use.
 
-## Ad builder (available) and publishing (Meta and Google Ads built, TikTok planned)
+## Ad builder (available) and publishing (Meta and Google Ads built, TikTok upload built)
 
 Each project has an **Ads** tab. An ad has a name, platforms, copy, a call to action, an https destination and up to 10 of the project's images and videos. Studio checks it live against each platform's rules (`src/lib/ad-specs.js`), and checks again on the server before a sheet is downloaded:
 
@@ -104,14 +104,30 @@ Setup:
 
 Google Ads has no link that opens one campaign without Google's internal ids, so the history links to the campaigns page and names the account number to switch to.
 
+### Uploading to TikTok (built, waiting for the TikTok app)
+
+For TikTok, Studio **uploads** rather than sends: it doesn't create a campaign. An owner or admin connects the workspace's TikTok ad account in **Settings → TikTok ad account**. TikTok's sign-in lets them tick the ad accounts Studio may use; with more than one, they choose one. From an ad that passes the TikTok checks, **Upload to TikTok** asks for the name shown on the ad and, optionally, one of the project's square images as its picture. Studio then:
+1. uploads the picture (if chosen) and creates a TikTok **identity** with that name and picture, or reuses the one it made last time if neither changed;
+2. uploads each of the ad's 9:16 videos to the ad account's library by a short-lived link.
+
+The customer then builds the ad in TikTok Ads Manager: a campaign, an ad group, and an ad using those videos, that identity, and the copy from the ad sheet. Nothing runs or spends until they do. If an upload stops part-way, the history says how many videos arrived; they stay in the library. An upload still under way after 10 minutes was interrupted, and the background run records that. The connection stores TikTok's long-term access token encrypted; it's disconnected when the person who made it is removed, leaves or deletes their account, and **Disconnect** asks TikTok to revoke it.
+
+Why not one-click paused campaigns as for Meta and Google: on 1 January 2027 TikTok stopped creating its older manual Sales, App and Lead campaigns through the API, in favour of its automated **Smart+** campaigns. The only Smart+ goal that fits Studio's ads is website conversions, which needs a **TikTok Pixel** on the customer's site, and TikTok's published definitions don't say which of its settings go together for that goal. Once a TikTok test account is available, one-click paused Smart+ campaigns can be added and checked with a real send.
+
+Setup:
+1. A **TikTok for Business** account (TikTok doesn't onboard personal accounts or individual developers), then register as a developer in the TikTok API for Business portal and create an app.
+2. In the app, ask for the permissions to manage ad accounts, upload creative files and manage identities, and set the **Advertiser redirect URL** to `<APP_URL>/api/public-routes/tiktok/callback`. TikTok reviews the app before it can be used.
+3. Store the secrets: `base44 secrets set TIKTOK_APP_ID`, `TIKTOK_APP_SECRET` and `TIKTOK_TOKEN_KEY` (a long random value, for example from `openssl rand -base64 48`; changing it later means reconnecting). `APP_URL` must be set.
+4. Connect an ad account, upload one ad with a video under about 10 MB (TikTok's advice for uploads by link), and check the video and identity appear in TikTok Ads Manager. The requests follow TikTok's official SDK and a field-by-field mirror of TikTok's documentation (the open-source Go SDK `bububa/tiktok-business`). They haven't yet been tried against a real account: see the VERIFY line at the top of `src/lib/providers/tiktok-ads.js`.
+
 ## Setup status
 
-The platform admin's **Setup status** page (`/admin/setup`) lists video, voice, Meta and Google Ads as optional items. While unset they show as "Optional, not set up" and don't count against the total. A key too short to be real shows as needing fixing. For Meta, the page:
+The platform admin's **Setup status** page (`/admin/setup`) lists video, voice, Meta, Google Ads and TikTok as optional items. While unset they show as "Optional, not set up" and don't count against the total. A key too short to be real shows as needing fixing. For Meta, the page:
 - checks all three secrets and APP_URL
 - asks Meta whether the app ID and secret belong together (with an app access token, sent only to Meta)
 - once that passes, shows how many workspaces are connected, expired or expiring within a week, and how many sends failed in the last 7 days; any failed send needs attention
 
-For Google Ads it checks the four secrets and APP_URL, and counts connected workspaces and failed sends. Google can only confirm the secrets when someone connects.
+For Google Ads it checks the four secrets and APP_URL, and counts connected workspaces and failed sends. Google can only confirm the secrets when someone connects. TikTok works the same way: three secrets and APP_URL, connected workspaces and failed uploads.
 
 ## Rules every new provider follows (Section 11)
 

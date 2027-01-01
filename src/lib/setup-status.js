@@ -20,6 +20,7 @@ const keyItem = (id, label, length, name, fix, unlocks) => item(id, label, lengt
  *   runwayKeyLength: number, elevenLabsKeyLength: number,
  *   meta: { appIdSet, appIdValid, secretLength, tokenKeyLength, appCheck: "ok" | "mismatch" | "error" | "skipped",
  *     connected, expired, expiringSoon, failedSends7d },
+ *   tiktok: { appIdSet, appIdValid, appSecretLength, tokenKeyLength, connected, failedUploads7d },
  *   google: { developerTokenLength, clientIdSet, clientIdValid, clientSecretLength, tokenKeyLength, connected, failedSends7d } }
  */
 export function setupChecklist(f, now = Date.now()) {
@@ -119,6 +120,23 @@ export function setupChecklist(f, now = Date.now()) {
       ? "Apply for a developer token in a Google Ads manager account's API Center, create a Web OAuth client in Google Cloud with <APP_URL>/api/public-routes/google-ads/callback as a redirect address, then run: base44 secrets set GOOGLE_ADS_DEVELOPER_TOKEN, GOOGLE_ADS_CLIENT_ID, GOOGLE_ADS_CLIENT_SECRET and GOOGLE_ADS_TOKEN_KEY (see docs/PROVIDERS.md)."
       : "Open the app's server logs in Base44 and look for \"google publish failed\". Until the developer token has Basic Access, only Google Ads test accounts work.",
     "Sending ads to Google Ads, paused, from each project's Ads tab", true));
+  const t = f.tiktok ?? {};
+  const anyTikTok = t.appIdSet || t.appSecretLength > 0 || t.tokenKeyLength > 0;
+  const tiktokProblems = [
+    !t.appIdSet ? "TIKTOK_APP_ID isn't set" : !t.appIdValid ? "TIKTOK_APP_ID isn't a TikTok app ID (digits only)" : null,
+    !t.appSecretLength ? "TIKTOK_APP_SECRET isn't set" : t.appSecretLength < 16 ? "TIKTOK_APP_SECRET is too short" : null,
+    !t.tokenKeyLength ? "TIKTOK_TOKEN_KEY isn't set" : t.tokenKeyLength < 32 ? "TIKTOK_TOKEN_KEY is shorter than 32 characters" : null,
+    !f.appUrl.valid ? "APP_URL isn't a valid https address (TikTok sends people back to it)" : null,
+  ].filter(Boolean);
+  const tiktokStatus = !anyTikTok ? "off" : tiktokProblems.length || t.failedUploads7d ? "problem" : "ok";
+  out.push(item("tiktok", "TikTok (uploading ad videos)", tiktokStatus,
+    !anyTikTok ? "The TikTok settings aren't set. Optional: until they are, TikTok ads are downloaded as ad sheets instead."
+      : tiktokProblems.length ? `${tiktokProblems.join("; ")}.`
+      : `Settings are in place. ${t.connected ?? 0} workspace${t.connected === 1 ? "" : "s"} connected, ${t.failedUploads7d ?? 0} failed upload${t.failedUploads7d === 1 ? "" : "s"} in the last 7 days. TikTok can only confirm the settings when someone connects.`,
+    tiktokProblems.length || !anyTikTok
+      ? "Create an app in the TikTok API for Business developer portal with <APP_URL>/api/public-routes/tiktok/callback as its redirect address, then run: base44 secrets set TIKTOK_APP_ID, TIKTOK_APP_SECRET and TIKTOK_TOKEN_KEY (see docs/PROVIDERS.md)."
+      : "Open the app's server logs in Base44 and look for \"tiktok upload failed\" or \"tiktok connect failed\".",
+    "Uploading ad videos and the name shown on them to TikTok from each project's Ads tab", true));
   return out;
 }
 

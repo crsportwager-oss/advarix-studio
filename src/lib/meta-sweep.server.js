@@ -1,6 +1,7 @@
-// Finishes Meta sends whose videos are still processing, and settles interrupted Meta and Google sends: from the 15-minute background run, and from
+// Finishes Meta sends whose videos are still processing, and settles interrupted Meta, Google and TikTok sends: from the 15-minute background run, and from
 // the Ads tab while it's open. Each send is checked at most every few seconds (advanceMetaPublish).
 import { settleStaleGoogleSend } from "@/lib/google-publishing";
+import { settleStaleTikTokSend } from "@/lib/tiktok-publishing";
 import { advanceMetaPublish, metaConnectionOf, settleStaleSend } from "@/lib/meta-publishing";
 import { metaSettings } from "@/lib/providers/meta-ads.server";
 
@@ -8,8 +9,9 @@ import { metaSettings } from "@/lib/providers/meta-ads.server";
 export async function advanceSends({ entities, workspaceId, publishes }) {
   const out = new Map();
   // Google sends are one request; one still "sending" was interrupted, and is settled after its lock.
-  for (const p of publishes.filter((r) => r.status === "sending" && r.platform === "google")) {
-    const settled = await settleStaleGoogleSend({ entities, publish: p }).catch(() => null);
+  for (const p of publishes.filter((r) => r.status === "sending" && (r.platform === "google" || r.platform === "tiktok"))) {
+    const settle = p.platform === "google" ? settleStaleGoogleSend : settleStaleTikTokSend;
+    const settled = await settle({ entities, publish: p }).catch(() => null);
     if (settled) out.set(p.id, settled);
   }
   const sending = publishes.filter((p) => p.status === "sending" && (p.platform ?? "meta") === "meta");

@@ -67,6 +67,26 @@ export async function googleFacts({ read, entities, now = Date.now() }) {
   return out;
 }
 
+/** TikTok facts, without secret values: which settings look right, and how connections and uploads are doing. */
+export async function tiktokFacts({ read, entities, now = Date.now() }) {
+  const val = (k) => String(read(k) ?? "").trim();
+  const out = {
+    appIdSet: val("TIKTOK_APP_ID").length > 0, appIdValid: /^\d{5,30}$/.test(val("TIKTOK_APP_ID")),
+    appSecretLength: val("TIKTOK_APP_SECRET").length, tokenKeyLength: val("TIKTOK_TOKEN_KEY").length,
+    connected: 0, failedUploads7d: 0,
+  };
+  if (!out.appIdSet && !out.appSecretLength && !out.tokenKeyLength) return out;
+  try {
+    const e = typeof entities === "function" ? entities() : entities;
+    out.connected = (await e.AdAccountConnection.filter({ platform: "tiktok", status: "connected" }, "-created_date", 500)).length;
+    const failed = await e.AdPublish.filter({ status: "failed", platform: "tiktok" }, "-created_date", 200);
+    out.failedUploads7d = failed.filter((p) => now - Date.parse(p.finished_at ?? p.created_date ?? 0) <= WEEK).length;
+  } catch {
+    // Counts are extra information; the checklist still shows the settings.
+  }
+  return out;
+}
+
 const isHttps = (v) => { try { return new URL(v).protocol === "https:"; } catch { return false; } };
 
 export async function setupFacts({ context, read = (k) => secrets.get(k), fetchImpl = fetch, ledgerApi = ledger, vapid = readVapid, appUrl = readAppUrl, tickRuns = () => recentTickRuns(context.getBase44().asServiceRole.entities), metaEntities = null }) {
@@ -107,6 +127,7 @@ export async function setupFacts({ context, read = (k) => secrets.get(k), fetchI
   }
   facts.runwayKeyLength = String(read("RUNWAY_API_KEY") ?? "").trim().length;
   facts.elevenLabsKeyLength = String(read("ELEVENLABS_API_KEY") ?? "").trim().length;
+  facts.tiktok = await tiktokFacts({ read, entities: metaEntities ?? (() => context.getBase44().asServiceRole.entities) });
   facts.google = await googleFacts({ read, entities: metaEntities ?? (() => context.getBase44().asServiceRole.entities) });
   facts.meta = await metaFacts({ read, fetchImpl, entities: metaEntities ?? (() => context.getBase44().asServiceRole.entities) });
   if (read("VAPID_PUBLIC_KEY") || read("VAPID_PRIVATE_KEY")) facts.push = (await vapid().catch(() => null)) ? "ok" : "invalid";
