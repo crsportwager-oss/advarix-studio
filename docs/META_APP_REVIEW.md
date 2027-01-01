@@ -8,7 +8,7 @@ Meta's forms and menu names change from time to time. If a field below isn't whe
 
 | # | Item | Where | Status |
 |---|---|---|---|
-| 1 | **Business verification** (official business documents) | App dashboard, or Meta Business Suite → Security Centre | Owner |
+| 1 | **Business verification** (official business documents) | App dashboard, or Meta Business Suite → Security Centre | **Done (2027-01-01)** |
 | 2 | **Make the Studio app Public** in Base44, so reviewers can open the privacy policy and sign in | Base44 dashboard, or `npx base44 visibility public` | Owner |
 | 3 | **Privacy Policy URL:** `<APP_URL>/privacy` | App settings → Basic | Page is live; needs item 2 |
 | 4 | **User data deletion:** choose **Data deletion callback URL**, enter `<APP_URL>/api/public-routes/meta/deletion` | App settings → Basic | Tested on the live app, 2027-01-01 |
