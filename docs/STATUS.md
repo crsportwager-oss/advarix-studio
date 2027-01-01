@@ -145,4 +145,4 @@ Plans and subscriptions, how they work:
 - Notification emails (mentions, assignments, replies, reviewer feedback, invitations) go through Base44's built-in email. They carry links only once `APP_URL` is set. Push notifications need the VAPID keys stored as Base44 secrets; push hasn't been tried on real phones yet, because there's no deployed app to subscribe to. Due-date reminders need the ledger running with `APP_URL` set, because Base44 apps can't run timers themselves.
 - Upgrades start the new plan straight away and end the old one only after the new payment clears. Cheaper plans or periods wait until the current plan ends. Cancelling takes effect at the end of the paid period. There are no free trials (Section 42 requires trial abuse protection first).
 
-Next: the restore drill, image prices, then a payment provider (Base44 Payments for confirmed renewals); decide refund terms and tax; create plans and packs; then try test-mode purchases.
+Next: image prices; decide refund terms and tax; finish the Stripe launch tests (`docs/STRIPE_LAUNCH_TESTS.md`: 1–8 passed in test mode on 2027-01-01, the books check remains); then live mode.
