@@ -20,7 +20,7 @@ Where each Section 30 check stands, as of 2027-01-01. **Automated** means a test
 | Verify actual API provider prices | **Owner; Base44 images done (2027-01-01)** | Admin > Model prices stores each price with its source and check date, and warns after 30 days unchecked. The Base44 image price isn't known yet (Blockers #14). Runway and ElevenLabs prices come from the document and need checking on their pages |
 | Verify commercial usage rights | **Owner** | Each model has a commercial-use field; generated images are marked unconfirmed until Base44's terms are checked (Blockers #15) |
 | Test every subscription tier | Automated with fakes; **Starter and Creator passed in Stripe test mode (2027-01-01)**; Professional and Studio not yet bought | `subscriptions.test.ts`, `subscriptionSync.test.ts`. Buy each plan once in Stripe test mode |
-| Test credit calculations | Automated | `prices.test.ts`, `units.test.ts`, `jobFlow.test.ts`, `registryAndLots.test.ts` |
+| Test credit calculations | Automated; **first real image job charged the quoted 6 credits (2027-01-01)** | `prices.test.ts`, `units.test.ts`, `jobFlow.test.ts`, `registryAndLots.test.ts` |
 | Test simultaneous generation requests | Automated | Pass condition 1 |
 | Test failed-generation refunds | Automated | `pricingPhase4.test.ts`, `jobFlow.test.ts`: technical failures restore credits, policy blocks follow the document |
 | Test payment webhooks | Automated with fakes; **passed in Stripe test mode (2027-01-01)**: events match, resends change nothing, unsigned requests get 401 | `stripeWebhook.test.ts` checks signatures and repeats. Send Stripe's test events to the real endpoint (`docs/STRIPE_RENEWALS_SETUP.md`) |
