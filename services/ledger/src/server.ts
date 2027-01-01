@@ -82,6 +82,14 @@ route('POST', '/v1/people/erase', async (gw, _p, b) => gw.erasePerson(b));
 route('POST', '/v1/memberships', async (gw, _p, b) => { await gw.upsertMembership(b); return { ok: true }; });
 route('POST', '/v1/ledger/entries', async (gw, _p, b) => gw.listEntries(b));
 route('POST', '/v1/prices', async (gw, _p, b) => gw.listPrices(b));
+// Pricing registry (Section 21). Trusted calls: the app checks the caller is a platform admin first.
+route('POST', '/v1/registry/list', async (gw) => ({ entries: await gw.listRegistry(), alerts: await gw.registryAlerts() }));
+route('POST', '/v1/registry/history', async (gw, _p, b) => ({ entries: await gw.priceHistory(b) }));
+route('POST', '/v1/registry/set', async (gw, _p, b) => gw.setPrice(b));
+route('POST', '/v1/registry/rollback', async (gw, _p, b) => gw.rollbackPrice(b));
+// Credits by type and expiry date (Section 25), and grants of subscription or promotional credits.
+route('POST', '/v1/credits/lots', async (gw, _p, b) => ({ lots: await gw.listLots(b) }));
+route('POST', '/v1/credits/grant', async (gw, _p, b) => gw.grant(b));
 route('POST', '/v1/prices/check-credit-price', async (gw, _p, b) => gw.checkCreditPrice(b));
 route('POST', '/v1/budgets', async (gw, _p, b) => gw.upsertBudgetLimit(b));
 route('POST', '/v1/audit/list', async (gw, _p, b) => gw.listAudit(b));
@@ -145,6 +153,12 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
     gw.reconcileStuckJobs()
       .then((ids) => { if (ids.length) console.log(JSON.stringify({ level: 'warn', message: 'reconciled stuck jobs', ids })); })
       .catch((err) => console.error(JSON.stringify({ level: 'error', message: `reconciliation failed: ${String(err)}` })));
+  }, 60_000).unref();
+  // Expire credits whose date has passed (Section 25), once a minute. Reservations also expire first.
+  setInterval(() => {
+    gw.expireCredits()
+      .then((r) => { if (r.credits) console.log(JSON.stringify({ level: 'info', message: 'expired credits', ...r })); })
+      .catch((err) => console.error(JSON.stringify({ level: 'error', message: `credit expiry failed: ${String(err)}` })));
   }, 60_000).unref();
   // Trip circuit breakers on failure and spending spikes, once a minute (Section 36).
   const { watchBreakers, watchConfig } = await import('./breakerWatch.js');

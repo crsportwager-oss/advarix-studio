@@ -45,8 +45,11 @@ describe('Section 15 / Appendix D — pricing method', () => {
   });
 
   it('flags routes that sell below their margin target', () => {
-    expect(belowMarginTarget(0.009, 0.003)).toBe(true);
-    expect(belowMarginTarget(0.012, 0.003)).toBe(false);
+    expect(belowMarginTarget(0.009, 0.003, 0.7)).toBe(true);
+    expect(belowMarginTarget(0.012, 0.003, 0.7)).toBe(false);
+    // The default target is 60% (subscription engine v2.1, Section 18).
+    expect(belowMarginTarget(0.0074, 0.003)).toBe(true);
+    expect(belowMarginTarget(0.0075, 0.003)).toBe(false);
   });
 
   it('rejects impossible margin targets', () => {

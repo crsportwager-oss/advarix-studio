@@ -83,6 +83,13 @@ export const ledger = {
   creditFromPayment: (input) => callLedger("/v1/payments/credit", input),
   checkCreditPrice: (creditPriceMicros) => callLedger("/v1/prices/check-credit-price", { creditPriceMicros }),
   prices: (providerModelIds) => callLedger("/v1/prices", { providerModelIds }),
+  // Pricing registry (pricing v2.1, Section 21; platform admins only, the caller checks).
+  registry: () => callLedger("/v1/registry/list", {}),
+  priceHistory: (providerModelId, limit = 50) => callLedger("/v1/registry/history", { providerModelId, limit }),
+  setRegistryPrice: (entry) => callLedger("/v1/registry/set", entry),
+  rollbackPrice: ({ entryId, lowestCreditPriceMicros, actorId }) => callLedger("/v1/registry/rollback", { entryId, lowestCreditPriceMicros, actorId }),
+  // Credits by type and expiry date (Section 25).
+  lots: (tenantId, actorId) => callLedger("/v1/credits/lots", { tenantId, actorId }),
   syncTenant: (tenantId, name) => callLedger("/v1/tenants", { tenantId, name }),
   eraseTenant: (tenantId) => callLedger("/v1/tenants/erase", { tenantId }),
   erasePerson: (userId) => callLedger("/v1/people/erase", { userId }),

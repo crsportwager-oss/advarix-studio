@@ -17,7 +17,7 @@ afterAll(async () => db.end());
 describe('prices', () => {
   it('refuses a price below the margin floor and says what the floor is', async () => {
     // $0.004 direct cost, 70% margin → floor $0.01333; at $0.01 a credit that needs 2 credits.
-    const base = { providerModelId: 'm-floor', unit: 'image', directCostMicrosPerUnit: 4000, lowestCreditPriceMicros: 10_000 };
+    const base = { providerModelId: 'm-floor', unit: 'image', directCostMicrosPerUnit: 4000, lowestCreditPriceMicros: 10_000, marginTarget: 0.7 };
     await expect(gw.setPrice({ ...base, creditsPerUnit: 1 })).rejects.toMatchObject({ code: 'VALIDATION_FAILED', details: { floor_credits_per_unit: 2 } });
     await expect(gw.setPrice({ ...base, creditsPerUnit: 2 })).resolves.toMatchObject({ floorCreditsPerUnit: 2 });
   });
@@ -71,9 +71,9 @@ describe('job reads', () => {
 
   it('flags a credit price that would push a model below its margin floor', async () => {
     // MODEL: 10 credits per image, $0.003 direct cost → floor $0.01 per image → at least $0.001 per credit.
-    const fine = await gw.checkCreditPrice({ creditPriceMicros: 1_000 });
+    const fine = await gw.checkCreditPrice({ creditPriceMicros: 1_000, marginTarget: 0.7 });
     expect(fine.belowFloor.map((m) => m.provider_model_id)).not.toContain(MODEL);
-    const cheap = await gw.checkCreditPrice({ creditPriceMicros: 999 });
+    const cheap = await gw.checkCreditPrice({ creditPriceMicros: 999, marginTarget: 0.7 });
     expect(cheap.belowFloor).toContainEqual({ provider_model_id: MODEL, credits_per_unit: PRICE, floor_credits_per_unit: 11 });
   });
 });

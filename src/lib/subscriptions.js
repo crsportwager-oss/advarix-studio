@@ -75,6 +75,18 @@ export function confirmedUntil(sub, paidUntil = null) {
  * A month is due once it has started, and confirmed if it starts before the confirmed paid-through date
  * and before the subscription ended.
  */
+/** Days a month's credits stay usable, at least, when they're granted late (for example after downtime). */
+export const LATE_CREDIT_GRACE_DAYS = 7;
+
+/**
+ * When a plan month's credits expire: at the end of that month, since subscription credits don't roll
+ * over by default (pricing v2.1, Section 25). Credits granted late still get at least 7 days.
+ */
+export function subscriptionCreditsExpire(sub, month, now = Date.now()) {
+  const end = addMonths(sub.started_at, month + 1).getTime();
+  return new Date(Math.max(end, now + LATE_CREDIT_GRACE_DAYS * 864e5)).toISOString();
+}
+
 export function monthsToCredit(sub, now = Date.now(), paidUntil = null) {
   if (!sub.started_at || !["active", "canceling", "ended", "replaced"].includes(sub.status)) return [];
   const until = confirmedUntil(sub, paidUntil);

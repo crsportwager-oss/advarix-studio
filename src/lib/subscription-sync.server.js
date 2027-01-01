@@ -4,7 +4,7 @@ import { sha256Hex } from "@/lib/file-types";
 import { logActivity } from "@/lib/activity.server";
 import { ledger } from "@/lib/ledger.server";
 import { PAYMENTS_PROVIDER, findPurchase } from "@/lib/payments.server";
-import { checkProviderSubscription, confirmedUntil, monthsToCredit } from "@/lib/subscriptions";
+import { checkProviderSubscription, confirmedUntil, monthsToCredit, subscriptionCreditsExpire } from "@/lib/subscriptions";
 
 export const LIVE = new Set(["active", "canceling"]);
 export const OPENING = new Set(["started", "pending"]);
@@ -63,7 +63,7 @@ export async function settleSubscription(context, entities, workspace, record, n
       const eventId = `subscription:${rec.id}:month:${month}`;
       const payloadHash = await sha256Hex(new TextEncoder().encode(JSON.stringify({ eventId, credits: rec.monthly_credits, subscription_id: rec.subscription_id ?? null })));
       try {
-        await ledgerApi.creditFromPayment({ provider: PAYMENTS_PROVIDER, eventId, type: "subscription_month", tenantId: rec.tenant_id, credits: rec.monthly_credits, payloadHash });
+        await ledgerApi.creditFromPayment({ provider: PAYMENTS_PROVIDER, eventId, type: "subscription_month", tenantId: rec.tenant_id, credits: rec.monthly_credits, payloadHash, kind: "subscription", expiresAt: subscriptionCreditsExpire(rec, month, now) });
       } catch (error) {
         console.error("subscription credit failed", rec.id, month, error?.code ?? error?.message);
         break; // tried again on the next check; the ledger records each month once

@@ -144,7 +144,7 @@ export const estimateGeneration = createServerFn({ method: "POST" })
 
     const email = normalizeEmail(context.user.email);
     const job = await ledger.estimate({
-      tenantId: workspace.id, projectId: project.id, userId: email, channel: "ui", providerModelId: model.id,
+      tenantId: workspace.id, planId: workspace.plan_id ?? null, projectId: project.id, userId: email, channel: "ui", providerModelId: model.id,
       unitsWorstCase: count, unitsExpected: count, idempotencyKey: data.idempotencyKey, deadlineSeconds: jobDeadlineSeconds(model),
     });
     const generation = await entities.Generation.create({

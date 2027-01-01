@@ -114,7 +114,7 @@ Security guard rails: a test reads every server function (111) and fails CI if o
 
 Accessibility: an automated WCAG 2.1 A/AA check (axe-core) of all 29 signed-in screens and the sign-in, register and password pages found no violations on 2026-12-31, after fixes; so did the same screens at phone size and 39 open dialogs and menus. An automated keyboard walkthrough also passes: a skip link, focus moving to each new page's heading, dialogs returning focus to the button that opened them, and visible focus outlines. These checks now run in CI as browser tests (`e2e/`, `npm run test:e2e`, 126 tests): axe-core on every screen at desktop and phone size, the sign-in pages and key open dialogs and menus, plus the keyboard walkthrough, against the real app with sample server answers (`e2e/fixtures/server-answers.json`). Still to do: a person testing with a screen reader.
 
-How it was checked: the app builds and lints; 548 tests pass, including the RFC 8291 push encryption example, including the workspace access checks; every screen was rendered in a browser with sample data (the browser stood in for Base44, so no real sign-in or data was used). **Not yet tested against a real Base44 app**, because none is connected.
+How it was checked: the app builds and lints; 563 tests pass, including the RFC 8291 push encryption example, including the workspace access checks; every screen was rendered in a browser with sample data (the browser stood in for Base44, so no real sign-in or data was used). **Not yet tested against a real Base44 app**, because none is connected.
 
 Briefs and assets, how they work:
 - Approved brief versions are locked; revising creates a new version that needs approval again (owner, admin or reviewer). Saving checks the project's brand kit for banned words.
@@ -129,7 +129,7 @@ Paid job flow, how it works:
 - **Approve**: the checks run again (consent may have been withdrawn since), the project's spending cap is synced to the ledger, credits for the worst case are reserved, and the job is claimed so a second click can't start it twice. Then the images are generated through `src/lib/providers/`, the only app folder allowed to call an AI model (test C14).
 - **Charge**: delivered images are charged at the approved price; the rest of the reservation is released. Outages and refusals are free. If the request is cut off, the ledger refunds the job once its 15-minute deadline passes (it checks every minute).
 - Generated images go to the project's assets with the prompt, model, job and consent recorded. They start with no licence, because the provider's commercial-use terms aren't confirmed.
-- Prices live only in the ledger. Set one with `npm run set-price` in `services/ledger`; it refuses prices below the 70% margin floor.
+- Prices live only in the ledger. Set one with `npm run set-price` in `services/ledger`; it refuses prices below the 60% margin floor (pricing v2.1) and, with no `--credits`, uses the standard formula (cost × 1.2 × 1,000). See docs/PRICING_ENGINE.md for the pricing registry and credit types.
 - Project spending caps are now enforced by the ledger, and only owners and admins can change them.
 
 Credit purchases, how they work:

@@ -14,10 +14,12 @@ import { randomUUID } from 'node:crypto';
 import { AdvarixError } from './errors.js';
 import { withTx, type Db, type Tx } from './db.js';
 import { roleAllows, type Action, type Role } from './permissions.js';
-import { priceFloor, PLANNING_MARGIN } from './pricing.js';
+import { creditsForCost, DEFAULT_ALLOWANCE, priceFloor, PLANNING_MARGIN, roundingFor } from './pricing.js';
 import { assertTransition, type JobState } from './stateMachine.js';
 
 export type Channel = 'ui' | 'api' | 'agent' | 'workflow';
+export type LotKind = 'promotional' | 'subscription' | 'purchased';
+export const LOT_KINDS: LotKind[] = ['promotional', 'subscription', 'purchased'];
 export type LedgerType = 'grant' | 'purchase' | 'reserve' | 'consume' | 'release' | 'expire' | 'restore' | 'refund' | 'adjust';
 
 export interface Job {
@@ -40,6 +42,7 @@ export interface Job {
   consumed_credits: number;
   restored_credits: number;
   overrun_approved_credits: number;
+  absorbed_credits: number;
   attempt: number;
   correlation_id: string;
   error_code: string | null;
@@ -53,6 +56,8 @@ export interface Balance {
 
 export interface EstimateInput {
   tenantId: string;
+  /** The workspace's plan, for models limited to some plans (Section 21 subscription eligibility). */
+  planId?: string | null;
   projectId: string;
   userId: string;
   teamId?: string;
@@ -68,8 +73,43 @@ export interface EstimateInput {
 
 const NUMERIC_JOB_FIELDS = [
   'units_worst_case', 'units_expected', 'approved_credits_per_unit', 'estimated_credits', 'worst_case_credits',
-  'reserved_credits', 'consumed_credits', 'restored_credits', 'overrun_approved_credits', 'attempt',
+  'reserved_credits', 'consumed_credits', 'restored_credits', 'overrun_approved_credits', 'absorbed_credits', 'attempt',
 ] as const;
+
+const DAY_MS = 24 * 3600 * 1000;
+
+export interface RegistryInput {
+  providerModelId: string; unit: string; directCostMicrosPerUnit: number; lowestCreditPriceMicros: number;
+  /** Omit to use the standard formula: cost x (1 + allowance) x 1,000, rounded up. */
+  creditsPerUnit?: number;
+  provider?: string | null; modelName?: string | null; modelVersion?: string | null; accessRoute?: string | null;
+  options?: Record<string, unknown>; allowance?: number; marginTarget?: number | null; minCredits?: number;
+  extras?: Record<string, unknown>; commercialUse?: boolean | null; planIds?: string[] | null; status?: 'active' | 'inactive';
+  sourceUrl?: string | null; verifiedAt?: string | Date | null; retiresAt?: string | Date | null; replacementModelId?: string | null;
+  note?: string | null; effectiveFrom?: string | Date; actorId?: string; rollbackOf?: number;
+}
+
+export interface RegistryEntry {
+  id: number; provider_model_id: string; unit: string; credits_per_unit: number; direct_cost_micros_per_unit: number; effective_from: string;
+  provider: string | null; model_name: string | null; model_version: string | null; access_route: string | null; currency: string;
+  options: Record<string, unknown>; allowance: number; margin_target: number | null; min_credits: number; extras: Record<string, unknown>;
+  commercial_use: boolean | null; plan_ids: string[] | null; status: 'active' | 'inactive'; source_url: string | null;
+  verified_at: string | null; retires_at: string | null; replacement_model_id: string | null; note: string | null;
+}
+
+const iso = (v: unknown): string | null => (v ? new Date(v as string).toISOString() : null);
+
+function toRegistryEntry(row: Record<string, any>): RegistryEntry {
+  return {
+    id: Number(row.id), provider_model_id: row.provider_model_id, unit: row.unit, credits_per_unit: Number(row.credits_per_unit),
+    direct_cost_micros_per_unit: Number(row.direct_cost_micros_per_unit), effective_from: iso(row.effective_from)!,
+    provider: row.provider ?? null, model_name: row.model_name ?? null, model_version: row.model_version ?? null, access_route: row.access_route ?? null,
+    currency: row.currency ?? 'USD', options: row.options ?? {}, allowance: Number(row.allowance ?? DEFAULT_ALLOWANCE),
+    margin_target: row.margin_target == null ? null : Number(row.margin_target), min_credits: Number(row.min_credits ?? 0), extras: row.extras ?? {},
+    commercial_use: row.commercial_use ?? null, plan_ids: row.plan_ids ?? null, status: row.status ?? 'active', source_url: row.source_url ?? null,
+    verified_at: iso(row.verified_at), retires_at: iso(row.retires_at), replacement_model_id: row.replacement_model_id ?? null, note: row.note ?? null,
+  };
+}
 
 function toJob(row: Record<string, unknown>): Job {
   const job = { ...row } as Record<string, unknown>;
@@ -166,7 +206,7 @@ export class CostGateway {
    */
   private async post(
     tx: Tx,
-    p: { tenantId: string; type: LedgerType; amount: number; key: string; reason: string; actorId: string; correlationId: string; jobId?: string; paymentEventId?: string; direction?: 1 | -1 },
+    p: { tenantId: string; type: LedgerType; amount: number; key: string; reason: string; actorId: string; correlationId: string; jobId?: string; paymentEventId?: string; direction?: 1 | -1; lotKind?: LotKind; expiresAt?: Date | null; lotId?: number },
   ): Promise<Balance> {
     assertNonNegativeInt('amount', p.amount);
     const acct = await this.lockAccount(tx, p.tenantId);
@@ -211,7 +251,204 @@ export class CostGateway {
       'UPDATE credit_accounts SET available = $2, reserved = $3, version = version + 1, updated_at = now() WHERE tenant_id = $1',
       [p.tenantId, available, reserved],
     );
+    await this.moveLots(tx, p);
     return { tenant_id: p.tenantId, available, reserved };
+  }
+
+  /**
+   * Keep the credit lots in step with one ledger entry (Section 25). Runs inside post(), after the
+   * account row is locked, so lots are only ever changed under that lock.
+   */
+  private async moveLots(
+    tx: Tx,
+    p: { tenantId: string; type: LedgerType; amount: number; key: string; jobId?: string; paymentEventId?: string; direction?: 1 | -1; lotKind?: LotKind; expiresAt?: Date | null; lotId?: number },
+  ): Promise<void> {
+    const a = p.amount;
+    if (a === 0) return;
+    const addLot = (kind: LotKind, amount: number, expiresAt: Date | null = null) => tx.query(
+      `INSERT INTO credit_lots (tenant_id, kind, initial, remaining, expires_at, payment_event_id, source_key) VALUES ($1,$2,$3,$3,$4,$5,$6)`,
+      [p.tenantId, kind, amount, expiresAt, p.paymentEventId ?? null, p.key],
+    );
+    const holds = async () => p.jobId
+      ? (await tx.query('SELECT * FROM job_credit_holds WHERE job_id = $1 ORDER BY seq', [p.jobId])).rows.map((h) => ({
+        seq: Number(h.seq), lot: Number(h.lot_id), held: Number(h.held), consumed: Number(h.consumed), released: Number(h.released), restored: Number(h.restored),
+      }))
+      : [];
+    const giveBack = (lot: number, amount: number) => tx.query('UPDATE credit_lots SET remaining = remaining + $2 WHERE id = $1', [lot, amount]);
+    switch (p.type) {
+      case 'grant':
+        await addLot(p.lotKind ?? 'promotional', a, p.expiresAt ?? null);
+        return;
+      case 'purchase':
+        // A paid plan month is subscription credit with its month's end as expiry; a credit pack never expires.
+        if (p.lotKind === 'subscription') await addLot('subscription', a, p.expiresAt ?? null);
+        else await addLot('purchased', a, null);
+        return;
+      case 'adjust':
+        if ((p.direction ?? 1) > 0) await addLot(p.lotKind ?? 'purchased', a, p.expiresAt ?? null);
+        else await this.drainLots(tx, p.tenantId, a);
+        return;
+      case 'refund':
+        if (p.lotId) await this.takeFromLot(tx, p.lotId, a);
+        else await this.drainLots(tx, p.tenantId, a);
+        return;
+      case 'expire':
+        if (!p.lotId) throw new AdvarixError('INTERNAL_ERROR', 'An expiry must name its credit lot.');
+        await this.takeFromLot(tx, p.lotId, a);
+        return;
+      case 'reserve': {
+        if (!p.jobId) throw new AdvarixError('INTERNAL_ERROR', 'A reservation must name its job.');
+        const taken = await this.drainLots(tx, p.tenantId, a);
+        let seq = Number((await tx.query('SELECT COALESCE(MAX(seq), 0) AS s FROM job_credit_holds WHERE job_id = $1', [p.jobId])).rows[0].s);
+        for (const t of taken) {
+          seq += 1;
+          await tx.query('INSERT INTO job_credit_holds (job_id, lot_id, seq, held) VALUES ($1,$2,$3,$4)', [p.jobId, t.lot, seq, t.amount]);
+        }
+        return;
+      }
+      case 'consume': {
+        // Spend the earliest-drawn credits first (they expire soonest).
+        let left = a;
+        for (const h of await holds()) {
+          const take = Math.min(left, h.held - h.consumed - h.released);
+          if (take <= 0) continue;
+          await tx.query('UPDATE job_credit_holds SET consumed = consumed + $3 WHERE job_id = $1 AND seq = $2', [p.jobId, h.seq, take]);
+          left -= take;
+          if (!left) break;
+        }
+        return; // Reservations made before lots existed have no holds; their credits are simply spent.
+      }
+      case 'release': {
+        // Give back the latest-drawn credits first, to the lots they came from.
+        let left = a;
+        for (const h of (await holds()).reverse()) {
+          const give = Math.min(left, h.held - h.consumed - h.released);
+          if (give <= 0) continue;
+          await tx.query('UPDATE job_credit_holds SET released = released + $3 WHERE job_id = $1 AND seq = $2', [p.jobId, h.seq, give]);
+          await giveBack(h.lot, give);
+          left -= give;
+          if (!left) break;
+        }
+        if (left > 0) await addLot('purchased', left, null);
+        return;
+      }
+      case 'restore': {
+        let left = a;
+        for (const h of (await holds()).reverse()) {
+          const give = Math.min(left, h.consumed - h.restored);
+          if (give <= 0) continue;
+          await tx.query('UPDATE job_credit_holds SET restored = restored + $3 WHERE job_id = $1 AND seq = $2', [p.jobId, h.seq, give]);
+          await giveBack(h.lot, give);
+          left -= give;
+          if (!left) break;
+        }
+        // A restored credit whose lot has since expired comes back and is expired again by the next sweep.
+        if (left > 0) await addLot('purchased', left, null);
+        return;
+      }
+    }
+  }
+
+  /** Take `amount` from a tenant's spendable lots in spending order. Returns where it came from. */
+  private async drainLots(tx: Tx, tenantId: string, amount: number): Promise<Array<{ lot: number; amount: number }>> {
+    const r = await tx.query(
+      `SELECT id, remaining FROM credit_lots
+       WHERE tenant_id = $1 AND remaining > 0 AND (expires_at IS NULL OR expires_at > $2)
+       ORDER BY expires_at ASC NULLS LAST,
+                CASE kind WHEN 'promotional' THEN 0 WHEN 'subscription' THEN 1 ELSE 2 END, id
+       FOR UPDATE`,
+      [tenantId, this.clock()],
+    );
+    const taken: Array<{ lot: number; amount: number }> = [];
+    let left = amount;
+    for (const row of r.rows) {
+      const take = Math.min(left, Number(row.remaining));
+      await this.takeFromLot(tx, Number(row.id), take);
+      taken.push({ lot: Number(row.id), amount: take });
+      left -= take;
+      if (!left) break;
+    }
+    if (left > 0) {
+      throw new AdvarixError('INSUFFICIENT_CREDITS', 'Not enough credits that are still valid.', { details: { needed: amount, missing: left } });
+    }
+    return taken;
+  }
+
+  private async takeFromLot(tx: Tx, lotId: number, amount: number): Promise<void> {
+    const r = await tx.query('UPDATE credit_lots SET remaining = remaining - $2 WHERE id = $1 AND remaining >= $2', [lotId, amount]);
+    if (!r.rowCount) throw new AdvarixError('INTERNAL_ERROR', 'A credit lot would go below zero.');
+  }
+
+  /** Expire a tenant's lots whose date has passed. Runs inside the caller's transaction with the account locked. */
+  private async expireDueLots(tx: Tx, tenantId: string, correlationId: string): Promise<number> {
+    const due = await tx.query(
+      'SELECT id, remaining, kind FROM credit_lots WHERE tenant_id = $1 AND remaining > 0 AND expires_at <= $2 ORDER BY id FOR UPDATE',
+      [tenantId, this.clock()],
+    );
+    let total = 0;
+    for (const lot of due.rows) {
+      const amount = Number(lot.remaining);
+      const n = Number((await tx.query('SELECT count(*) AS n FROM ledger_entries WHERE idempotency_key LIKE $1', [`expire:lot:${lot.id}:%`])).rows[0].n);
+      await this.post(tx, {
+        tenantId, type: 'expire', amount, key: `expire:lot:${lot.id}:${n + 1}`, reason: `${lot.kind}_credits_expired`,
+        actorId: 'system:expiry', correlationId, lotId: Number(lot.id),
+      });
+      total += amount;
+    }
+    return total;
+  }
+
+  /** Expire one workspace's due lots now, in its own transaction. Returns the credits expired. */
+  async expireTenantCredits(tenantId: string): Promise<number> {
+    const due = await this.db.query('SELECT 1 FROM credit_lots WHERE tenant_id = $1 AND remaining > 0 AND expires_at <= $2 LIMIT 1', [tenantId, this.clock()]);
+    if (!due.rowCount) return 0;
+    return withTx(this.db, async (tx) => {
+      await this.lockAccount(tx, tenantId);
+      return this.expireDueLots(tx, tenantId, randomUUID());
+    });
+  }
+
+  /**
+   * Expire every lot whose date has passed (the background run calls this). Returns how many workspaces
+   * and credits were affected. Each workspace is its own transaction.
+   */
+  async expireCredits(): Promise<{ tenants: number; credits: number }> {
+    const r = await this.db.query(
+      'SELECT DISTINCT tenant_id FROM credit_lots WHERE remaining > 0 AND expires_at <= $1 LIMIT 500',
+      [this.clock()],
+    );
+    let credits = 0;
+    for (const row of r.rows) {
+      credits += await withTx(this.db, async (tx) => {
+        await this.lockAccount(tx, row.tenant_id);
+        return this.expireDueLots(tx, row.tenant_id, randomUUID());
+      });
+    }
+    return { tenants: r.rowCount ?? 0, credits };
+  }
+
+  /** The workspace's credits by type and expiry date, soonest first, for the billing dashboard. */
+  async listLots(p: { tenantId: string; actorId: string }): Promise<Array<{ kind: LotKind; remaining: number; expires_at: string | null }>> {
+    await this.requireRole(this.db, p.tenantId, p.actorId, 'credits.view');
+    const r = await this.db.query(
+      `SELECT kind, remaining, expires_at FROM credit_lots WHERE tenant_id = $1 AND remaining > 0
+       ORDER BY expires_at ASC NULLS LAST, CASE kind WHEN 'promotional' THEN 0 WHEN 'subscription' THEN 1 ELSE 2 END, id`,
+      [p.tenantId],
+    );
+    return r.rows.map((x) => ({ kind: x.kind, remaining: Number(x.remaining), expires_at: x.expires_at ? new Date(x.expires_at).toISOString() : null }));
+  }
+
+  /** Accounts whose lots or holds don't add up to the stored balance (should always be empty). */
+  async verifyLots(): Promise<Array<{ tenant_id: string; available: number; lots: number; reserved: number; held: number }>> {
+    const r = await this.db.query(
+      `SELECT a.tenant_id, a.available, a.reserved,
+              COALESCE((SELECT sum(remaining) FROM credit_lots l WHERE l.tenant_id = a.tenant_id), 0) AS lots,
+              COALESCE((SELECT sum(h.held - h.consumed - h.released) FROM job_credit_holds h JOIN jobs j ON j.id = h.job_id WHERE j.tenant_id = a.tenant_id), 0) AS held
+       FROM credit_accounts a`,
+    );
+    return r.rows
+      .map((x) => ({ tenant_id: x.tenant_id, available: Number(x.available), lots: Number(x.lots), reserved: Number(x.reserved), held: Number(x.held) }))
+      .filter((x) => x.available !== x.lots || x.reserved !== x.held);
   }
 
   private async ledgerKeyExists(q: Tx | Db, key: string): Promise<boolean> {
@@ -346,6 +583,8 @@ export class CostGateway {
       }
       throw err;
     }
+    // A balance never shows credits whose date has passed; a failure here just leaves them to the next sweep.
+    await this.expireTenantCredits(tenantId).catch(() => 0);
     const r = await this.db.query('SELECT tenant_id, available, reserved FROM credit_accounts WHERE tenant_id = $1', [tenantId]);
     if (!r.rowCount) throw new AdvarixError('NOT_FOUND', 'This workspace has no credit account.');
     return { tenant_id: tenantId, available: Number(r.rows[0].available), reserved: Number(r.rows[0].reserved) };
@@ -487,27 +726,107 @@ export class CostGateway {
    * Refused when it would sell below the margin floor: credits_per_unit × lowest price paid per credit must cover
    * direct cost ÷ (1 − margin target). Approved jobs keep their own price snapshot (C16).
    */
-  async setPrice(p: {
-    providerModelId: string; unit: string; creditsPerUnit: number; directCostMicrosPerUnit: number;
-    lowestCreditPriceMicros: number; marginTarget?: number; effectiveFrom?: Date;
-  }): Promise<{ id: number; floorCreditsPerUnit: number }> {
+  async setPrice(p: RegistryInput): Promise<{ id: number; creditsPerUnit: number; floorCreditsPerUnit: number }> {
     if (!p.providerModelId?.trim() || !p.unit?.trim()) throw new AdvarixError('VALIDATION_FAILED', 'providerModelId and unit are required.');
-    assertPositiveInt('creditsPerUnit', p.creditsPerUnit);
-    assertPositiveInt('lowestCreditPriceMicros', p.lowestCreditPriceMicros);
     assertNonNegativeInt('directCostMicrosPerUnit', p.directCostMicrosPerUnit);
-    const floorMicros = priceFloor(p.directCostMicrosPerUnit, p.marginTarget ?? PLANNING_MARGIN);
+    assertPositiveInt('lowestCreditPriceMicros', p.lowestCreditPriceMicros);
+    const allowance = p.allowance ?? DEFAULT_ALLOWANCE;
+    if (!(allowance >= 0 && allowance <= 5)) throw new AdvarixError('VALIDATION_FAILED', 'allowance must be between 0 and 5 (0.2 is 20%).');
+    const margin = p.marginTarget ?? PLANNING_MARGIN;
+    if (!(margin > 0 && margin < 1)) throw new AdvarixError('VALIDATION_FAILED', 'marginTarget must be between 0 and 1 (0.6 is 60%).');
+    // No credits given: use the standard charge formula (Section 12, v2.1).
+    const creditsPerUnit = p.creditsPerUnit ?? creditsForCost(p.directCostMicrosPerUnit, allowance, roundingFor(p.unit));
+    assertPositiveInt('creditsPerUnit', creditsPerUnit);
+    assertNonNegativeInt('minCredits', p.minCredits ?? 0);
+    const status = p.status ?? 'active';
+    if (!['active', 'inactive'].includes(status)) throw new AdvarixError('VALIDATION_FAILED', 'status must be active or inactive.');
+    for (const [k, v] of [['verifiedAt', p.verifiedAt], ['retiresAt', p.retiresAt], ['effectiveFrom', p.effectiveFrom]] as const) {
+      if (v != null && Number.isNaN(new Date(v).getTime())) throw new AdvarixError('VALIDATION_FAILED', `${k} must be a date.`);
+    }
+    if (p.sourceUrl != null && !/^https:\/\/\S+$/.test(p.sourceUrl)) throw new AdvarixError('VALIDATION_FAILED', 'sourceUrl must be an https address.');
+    const floorMicros = priceFloor(p.directCostMicrosPerUnit, margin);
     const floorCreditsPerUnit = Math.ceil(floorMicros / p.lowestCreditPriceMicros);
-    if (p.creditsPerUnit * p.lowestCreditPriceMicros < floorMicros) {
+    // A disabled entry can carry any price: nobody can be charged it.
+    if (status === 'active' && creditsPerUnit * p.lowestCreditPriceMicros < floorMicros) {
       throw new AdvarixError('VALIDATION_FAILED', `This price is below the margin floor. Charge at least ${floorCreditsPerUnit} credits per ${p.unit}.`, {
-        details: { floor_credits_per_unit: floorCreditsPerUnit },
+        details: { floor_credits_per_unit: floorCreditsPerUnit, credits_per_unit: creditsPerUnit },
       });
     }
+    return withTx(this.db, async (tx) => {
+      const r = await tx.query(
+        `INSERT INTO cost_config (provider_model_id, unit, credits_per_unit, direct_cost_micros_per_unit, effective_from,
+           provider, model_name, model_version, access_route, options, allowance, margin_target, min_credits, extras,
+           commercial_use, plan_ids, status, source_url, verified_at, retires_at, replacement_model_id, note)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22) RETURNING id`,
+        [p.providerModelId, p.unit, creditsPerUnit, p.directCostMicrosPerUnit, p.effectiveFrom ? new Date(p.effectiveFrom) : this.clock(),
+          p.provider ?? null, p.modelName ?? null, p.modelVersion ?? null, p.accessRoute ?? null, JSON.stringify(p.options ?? {}),
+          allowance, p.marginTarget ?? null, p.minCredits ?? 0, JSON.stringify(p.extras ?? {}), p.commercialUse ?? null,
+          p.planIds?.length ? p.planIds : null, status, p.sourceUrl ?? null, p.verifiedAt ? new Date(p.verifiedAt) : null,
+          p.retiresAt ? new Date(p.retiresAt) : null, p.replacementModelId ?? null, p.note ?? null],
+      );
+      const id = Number(r.rows[0].id);
+      await this.audit(tx, {
+        tenantId: null, actorId: p.actorId ?? 'system:operator', actorType: p.actorId ? 'admin' : 'system', action: 'price.set',
+        targetType: 'provider_model', targetId: p.providerModelId, outcome: 'done',
+        detail: { entry: id, credits_per_unit: creditsPerUnit, direct_cost_micros: p.directCostMicrosPerUnit, status, rollback_of: p.rollbackOf ?? null },
+        correlationId: randomUUID(),
+      });
+      return { id, creditsPerUnit, floorCreditsPerUnit };
+    });
+  }
+
+  /** The current registry entry for every model (Section 21): what's in effect now, including inactive ones. */
+  async listRegistry(): Promise<RegistryEntry[]> {
     const r = await this.db.query(
-      `INSERT INTO cost_config (provider_model_id, unit, credits_per_unit, direct_cost_micros_per_unit, effective_from)
-       VALUES ($1, $2, $3, $4, $5) RETURNING id`,
-      [p.providerModelId, p.unit, p.creditsPerUnit, p.directCostMicrosPerUnit, p.effectiveFrom ?? this.clock()],
+      `SELECT DISTINCT ON (provider_model_id) * FROM cost_config WHERE effective_from <= $1
+        ORDER BY provider_model_id, effective_from DESC, id DESC`,
+      [this.clock()],
     );
-    return { id: Number(r.rows[0].id), floorCreditsPerUnit };
+    return r.rows.map(toRegistryEntry);
+  }
+
+  /** Every past and scheduled entry for one model, newest first (Section 21 history, Section 23 review). */
+  async priceHistory(p: { providerModelId: string; limit?: number }): Promise<RegistryEntry[]> {
+    const r = await this.db.query(
+      'SELECT * FROM cost_config WHERE provider_model_id = $1 ORDER BY effective_from DESC, id DESC LIMIT $2',
+      [p.providerModelId, Math.min(Math.max(p.limit ?? 50, 1), 200)],
+    );
+    return r.rows.map(toRegistryEntry);
+  }
+
+  /**
+   * Roll a model back to an earlier entry (Section 23): the old entry is copied as a new one, so the
+   * history keeps both. Jobs already approved keep their price. The margin floor is checked again.
+   */
+  async rollbackPrice(p: { entryId: number; lowestCreditPriceMicros: number; actorId: string }): Promise<{ id: number; creditsPerUnit: number; floorCreditsPerUnit: number }> {
+    const r = await this.db.query('SELECT * FROM cost_config WHERE id = $1', [p.entryId]);
+    if (!r.rowCount) throw new AdvarixError('NOT_FOUND', 'That price entry does not exist.');
+    const e = toRegistryEntry(r.rows[0]);
+    return this.setPrice({
+      providerModelId: e.provider_model_id, unit: e.unit, creditsPerUnit: e.credits_per_unit, directCostMicrosPerUnit: e.direct_cost_micros_per_unit,
+      lowestCreditPriceMicros: p.lowestCreditPriceMicros, provider: e.provider, modelName: e.model_name, modelVersion: e.model_version,
+      accessRoute: e.access_route, options: e.options, allowance: e.allowance, marginTarget: e.margin_target, minCredits: e.min_credits,
+      extras: e.extras, commercialUse: e.commercial_use, planIds: e.plan_ids, status: e.status, sourceUrl: e.source_url,
+      verifiedAt: e.verified_at, retiresAt: e.retires_at, replacementModelId: e.replacement_model_id, note: e.note,
+      actorId: p.actorId, rollbackOf: e.id,
+    });
+  }
+
+  /**
+   * Registry warnings (Section 21, v2.1): an active model retiring within 60 days, or whose price
+   * hasn't been verified for 30 days (or never).
+   */
+  async registryAlerts(): Promise<Array<{ provider_model_id: string; kind: 'retiring' | 'retired' | 'unverified'; date: string | null; replacement_model_id: string | null }>> {
+    const now = this.clock().getTime();
+    const out: Array<{ provider_model_id: string; kind: 'retiring' | 'retired' | 'unverified'; date: string | null; replacement_model_id: string | null }> = [];
+    for (const e of await this.listRegistry()) {
+      if (e.status !== 'active') continue;
+      const retires = e.retires_at ? Date.parse(e.retires_at) : null;
+      if (retires !== null && retires <= now) out.push({ provider_model_id: e.provider_model_id, kind: 'retired', date: e.retires_at, replacement_model_id: e.replacement_model_id });
+      else if (retires !== null && retires - now <= 60 * DAY_MS) out.push({ provider_model_id: e.provider_model_id, kind: 'retiring', date: e.retires_at, replacement_model_id: e.replacement_model_id });
+      if (!e.verified_at || now - Date.parse(e.verified_at) > 30 * DAY_MS) out.push({ provider_model_id: e.provider_model_id, kind: 'unverified', date: e.verified_at, replacement_model_id: null });
+    }
+    return out;
   }
 
   /**
@@ -574,12 +893,12 @@ export class CostGateway {
   async checkCreditPrice(p: { creditPriceMicros: number; marginTarget?: number }): Promise<{ belowFloor: Array<{ provider_model_id: string; credits_per_unit: number; floor_credits_per_unit: number }> }> {
     if (!(p.creditPriceMicros > 0) || !Number.isFinite(p.creditPriceMicros)) throw new AdvarixError('VALIDATION_FAILED', 'creditPriceMicros must be a positive number.');
     const r = await this.db.query(
-      `SELECT DISTINCT ON (provider_model_id) provider_model_id, credits_per_unit, direct_cost_micros_per_unit
+      `SELECT DISTINCT ON (provider_model_id) provider_model_id, credits_per_unit, direct_cost_micros_per_unit, status
          FROM cost_config WHERE effective_from <= $1 ORDER BY provider_model_id, effective_from DESC, id DESC`,
       [this.clock()],
     );
     const belowFloor = [];
-    for (const row of r.rows) {
+    for (const row of r.rows.filter((x) => x.status === 'active')) {
       const floorMicros = priceFloor(Number(row.direct_cost_micros_per_unit), p.marginTarget ?? PLANNING_MARGIN);
       const perUnit = Number(row.credits_per_unit);
       if (perUnit * p.creditPriceMicros < floorMicros) {
@@ -594,12 +913,13 @@ export class CostGateway {
     const ids = (p.providerModelIds ?? []).slice(0, 50);
     if (!ids.length) return [];
     const r = await this.db.query(
-      `SELECT DISTINCT ON (provider_model_id) provider_model_id, unit, credits_per_unit
+      `SELECT DISTINCT ON (provider_model_id) provider_model_id, unit, credits_per_unit, status, retires_at
          FROM cost_config WHERE provider_model_id = ANY($1) AND effective_from <= $2
         ORDER BY provider_model_id, effective_from DESC, id DESC`,
       [ids, this.clock()],
     );
-    return r.rows.map((row) => ({ provider_model_id: row.provider_model_id, unit: row.unit, credits_per_unit: Number(row.credits_per_unit) }));
+    // A switched-off or retired model has no price to show, so the app offers it as unavailable.
+    return r.rows.filter((row) => row.status === 'active' && !(row.retires_at && new Date(row.retires_at) <= this.clock())).map((row) => ({ provider_model_id: row.provider_model_id, unit: row.unit, credits_per_unit: Number(row.credits_per_unit) }));
   }
 
   /** One job, only if it belongs to the workspace and the caller may view credits there. */
@@ -654,11 +974,17 @@ export class CostGateway {
   }
 
   /** Grant credits (admin or system). Idempotent on key. */
-  async grant(p: { tenantId: string; credits: number; reason: string; key: string; actorId: string }): Promise<Balance> {
+  async grant(p: { tenantId: string; credits: number; reason: string; key: string; actorId: string; kind?: LotKind; expiresAt?: string | Date | null }): Promise<Balance> {
     assertPositiveInt('credits', p.credits);
+    const kind = p.kind ?? 'promotional';
+    if (!LOT_KINDS.includes(kind)) throw new AdvarixError('VALIDATION_FAILED', 'kind must be promotional, subscription or purchased.');
+    const expiresAt = p.expiresAt ? new Date(p.expiresAt) : null;
+    if (expiresAt && Number.isNaN(expiresAt.getTime())) throw new AdvarixError('VALIDATION_FAILED', 'expiresAt must be a date.');
+    // Purchased credits never expire unless a legal review allows it (Section 25, v2.1).
+    if (kind === 'purchased' && expiresAt) throw new AdvarixError('VALIDATION_FAILED', 'Purchased credits do not expire.');
     return withTx(this.db, async (tx) => {
       if (await this.ledgerKeyExists(tx, p.key)) return this.lockAccount(tx, p.tenantId);
-      return this.post(tx, { tenantId: p.tenantId, type: 'grant', amount: p.credits, key: p.key, reason: p.reason, actorId: p.actorId, correlationId: randomUUID() });
+      return this.post(tx, { tenantId: p.tenantId, type: 'grant', amount: p.credits, key: p.key, reason: p.reason, actorId: p.actorId, correlationId: randomUUID(), lotKind: kind, expiresAt });
     });
   }
 
@@ -666,8 +992,13 @@ export class CostGateway {
    * Add purchased credits from a verified payment webhook. A repeated event is ignored (C8).
    * The caller must verify the webhook signature before calling this.
    */
-  async creditFromPayment(p: { provider: string; eventId: string; type: string; tenantId: string; credits: number; payloadHash: string }): Promise<{ duplicate: boolean; balance: Balance }> {
+  async creditFromPayment(p: { provider: string; eventId: string; type: string; tenantId: string; credits: number; payloadHash: string; kind?: 'subscription' | 'purchased'; expiresAt?: string | Date | null }): Promise<{ duplicate: boolean; balance: Balance }> {
     assertPositiveInt('credits', p.credits);
+    const kind = p.kind ?? 'purchased';
+    if (!['subscription', 'purchased'].includes(kind)) throw new AdvarixError('VALIDATION_FAILED', 'kind must be subscription or purchased.');
+    const expiresAt = kind === 'subscription' && p.expiresAt ? new Date(p.expiresAt) : null;
+    if (kind === 'purchased' && p.expiresAt) throw new AdvarixError('VALIDATION_FAILED', 'Purchased credits do not expire.');
+    if (expiresAt && Number.isNaN(expiresAt.getTime())) throw new AdvarixError('VALIDATION_FAILED', 'expiresAt must be a date.');
     return withTx(this.db, async (tx) => {
       const ins = await tx.query(
         `INSERT INTO payment_events (provider, event_id, type, tenant_id, payload_hash) VALUES ($1,$2,$3,$4,$5)
@@ -677,7 +1008,7 @@ export class CostGateway {
       if (!ins.rowCount) return { duplicate: true, balance: await this.lockAccount(tx, p.tenantId) };
       const balance = await this.post(tx, {
         tenantId: p.tenantId, type: 'purchase', amount: p.credits, key: `payment:${p.provider}:${p.eventId}`,
-        reason: p.type, actorId: 'system:payments', correlationId: randomUUID(), paymentEventId: p.eventId,
+        reason: p.type, actorId: 'system:payments', correlationId: randomUUID(), paymentEventId: p.eventId, lotKind: kind, expiresAt,
       });
       return { duplicate: false, balance };
     });
@@ -708,7 +1039,7 @@ export class CostGateway {
         }
         // Restrict uncertain charges: no configured price means no estimate.
         const price = await tx.query(
-          `SELECT unit, credits_per_unit FROM cost_config WHERE provider_model_id = $1 AND effective_from <= $2
+          `SELECT unit, credits_per_unit, status, plan_ids, min_credits, retires_at FROM cost_config WHERE provider_model_id = $1 AND effective_from <= $2
             ORDER BY effective_from DESC, id DESC LIMIT 1`,
           [input.providerModelId, this.clock()],
         );
@@ -717,7 +1048,15 @@ export class CostGateway {
             details: { provider_model_id: input.providerModelId },
           });
         }
-        const perUnit = Number(price.rows[0].credits_per_unit);
+        const entry = price.rows[0];
+        if (entry.status !== 'active' || (entry.retires_at && new Date(entry.retires_at) <= this.clock())) {
+          throw new AdvarixError('PROVIDER_UNAVAILABLE', 'This model is switched off, so it cannot be used.', { details: { provider_model_id: input.providerModelId } });
+        }
+        if (entry.plan_ids?.length && !(input.planId && entry.plan_ids.includes(input.planId))) {
+          throw new AdvarixError('FORBIDDEN', "This model isn't included in your plan.", { details: { provider_model_id: input.providerModelId } });
+        }
+        const perUnit = Number(entry.credits_per_unit);
+        const minimum = Number(entry.min_credits ?? 0);
         const id = `job_${randomUUID()}`;
         const deadline = new Date(this.clock().getTime() + (input.deadlineSeconds ?? 3600) * 1000);
         const r = await tx.query(
@@ -728,7 +1067,7 @@ export class CostGateway {
            RETURNING *`,
           [id, input.tenantId, input.projectId, input.userId, team, input.channel ?? 'ui', input.providerModelId,
             input.idempotencyKey, price.rows[0].unit, input.unitsWorstCase, input.unitsExpected, perUnit,
-            perUnit * input.unitsExpected, perUnit * input.unitsWorstCase, deadline, correlationId],
+            Math.max(perUnit * input.unitsExpected, minimum), Math.max(perUnit * input.unitsWorstCase, minimum), deadline, correlationId],
         );
         if (!r.rowCount) {
           // A concurrent request with the same key won the race; return its job.
@@ -751,6 +1090,8 @@ export class CostGateway {
    */
   async reserve(jobId: string, actorId: string): Promise<Job> {
     const pre = await this.getJob(jobId);
+    // Expire due credits in their own transaction first, so a refused reservation doesn't undo the expiry.
+    await this.expireTenantCredits(pre.tenant_id);
     return this.guarded(
       { tenantId: pre.tenant_id, actorId, action: 'job.reserve', targetType: 'job', targetId: jobId, correlationId: pre.correlation_id },
       async (tx) => {
@@ -761,6 +1102,8 @@ export class CostGateway {
           assertTransition(job.state, 'reserved');
         }
         await this.assertBreakersClosed(tx, job);
+        await this.lockAccount(tx, job.tenant_id);
+        await this.expireDueLots(tx, job.tenant_id, job.correlation_id);
         const acct = await this.lockAccount(tx, job.tenant_id);
         if (acct.available < job.worst_case_credits) {
           throw new AdvarixError(
@@ -831,15 +1174,17 @@ export class CostGateway {
       if (!(await this.firstCallback(tx, job, p.providerEventId))) return job;
       if (job.state === 'succeeded') return job;
       assertTransition(job.state, 'succeeded');
-      const charge = p.unitsUsed * job.approved_credits_per_unit;
-      if (charge > job.reserved_credits) {
-        throw new AdvarixError(
-          'OVERRUN_APPROVAL_REQUIRED',
-          `This job used ${charge} credits but only ${job.reserved_credits} were approved. Nothing extra was charged; an approval is needed.`,
-          { details: { needed: charge, reserved: job.reserved_credits, extra: charge - job.reserved_credits } },
-        );
+      const used = p.unitsUsed * job.approved_credits_per_unit;
+      // Never charge more than the customer approved (Section 22, v2.1): Studio absorbs the excess and logs it.
+      const charge = Math.min(used, job.reserved_credits);
+      const absorbed = used - charge;
+      if (absorbed > 0) {
+        await this.audit(tx, {
+          tenantId: job.tenant_id, actorId, actorType: 'system', action: 'job.cost_absorbed', targetType: 'job', targetId: job.id,
+          outcome: 'done', detail: { used, approved: job.reserved_credits, absorbed }, correlationId: job.correlation_id,
+        });
       }
-      return this.settle(tx, job, 'succeeded', charge, actorId, 'completed');
+      return this.settle(tx, job, 'succeeded', charge, actorId, 'completed', absorbed > 0 ? { absorbed_credits: absorbed } : {});
     });
   }
 
