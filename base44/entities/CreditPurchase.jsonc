@@ -54,6 +54,9 @@
       "description": "When the credits were added",
       "format": "date-time"
     },
+    "refund_checked_at": { "type": "string", "format": "date-time", "description": "When the background run last asked the provider whether this paid purchase was refunded" },
+    "reversed_credits": { "type": "number", "description": "Unused credits taken back after a refund" },
+    "refunded_at": { "type": "string", "format": "date-time", "description": "When the refund was noticed" },
     "provider_status": {
       "type": "string",
       "description": "Last status reported by the payment provider"

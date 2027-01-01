@@ -90,6 +90,8 @@ export const ledger = {
   rollbackPrice: ({ entryId, lowestCreditPriceMicros, actorId }) => callLedger("/v1/registry/rollback", { entryId, lowestCreditPriceMicros, actorId }),
   // Credits by type and expiry date (Section 25).
   lots: (tenantId, actorId) => callLedger("/v1/credits/lots", { tenantId, actorId }),
+  grant: ({ tenantId, credits, reason, key, actorId, kind, expiresAt = null }) => callLedger("/v1/credits/grant", { tenantId, credits, reason, key, actorId, kind, expiresAt }),
+  reversePayment: ({ provider, eventId, reason }) => callLedger("/v1/payments/reverse", { provider, eventId, reason }),
   syncTenant: (tenantId, name) => callLedger("/v1/tenants", { tenantId, name }),
   eraseTenant: (tenantId) => callLedger("/v1/tenants/erase", { tenantId }),
   erasePerson: (userId) => callLedger("/v1/people/erase", { userId }),

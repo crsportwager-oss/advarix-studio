@@ -13,7 +13,10 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useAuth } from "@/lib/AuthContext";
-import { formatMoney } from "@/lib/billing";
+import { formatMoney, fullUseMargin } from "@/lib/billing";
+import { FreeCreditsSettings } from "@/components/studio/FreeCreditsSettings";
+import { MarginCell } from "@/components/studio/MarginCell";
+import { PricingPresetButton } from "@/components/studio/PricingPresetButton";
 import { saveCreditPack } from "@/lib/billing-fns";
 import { creditPacksAdminQuery } from "@/lib/studio-queries";
 
@@ -41,7 +44,7 @@ function CreditPacksAdmin() {
         <PageHeader
           title="Credit packs"
           description="What workspaces can buy. A pack can only go on sale if its price per credit keeps every model above its margin floor."
-          actions={isAdmin && <Button onClick={() => setEditing({})}><Plus className="mr-1 h-4 w-4" /> New pack</Button>}
+          actions={isAdmin && <div className="flex flex-wrap gap-2"><PricingPresetButton /><Button onClick={() => setEditing({})}><Plus className="mr-1 h-4 w-4" /> New pack</Button></div>}
         />
         {!isAdmin ? (
           <p className="rounded-xl border border-border bg-card p-6 text-sm text-muted-foreground">Only Advarix Studio administrators can manage credit packs.</p>
@@ -56,6 +59,7 @@ function CreditPacksAdmin() {
                   <th scope="col" className="px-4 py-3 text-right font-medium">Credits</th>
                   <th scope="col" className="px-4 py-3 text-right font-medium">Price</th>
                   <th scope="col" className="px-4 py-3 text-right font-medium">Per credit</th>
+                  <th scope="col" className="px-4 py-3 text-right font-medium"><abbr title="Gross margin if every credit is used at its maximum cost, after card fees (target 60%)">Margin after fees</abbr></th>
                   <th scope="col" className="px-4 py-3 font-medium">Status</th>
                   <th scope="col" className="px-4 py-3"><span className="sr-only">Edit</span></th>
                 </tr>
@@ -67,6 +71,7 @@ function CreditPacksAdmin() {
                     <td className="px-4 py-3 text-right">{formatCredits(p.credits)}</td>
                     <td className="px-4 py-3 text-right">{formatMoney(p.price_minor, p.currency)}</td>
                     <td className="px-4 py-3 text-right text-muted-foreground">${(p.price_minor / 100 / p.credits).toFixed(4)}</td>
+                    <td className="px-4 py-3 text-right"><MarginCell value={fullUseMargin({ priceUsd: p.price_minor / 100, credits: p.credits })} /></td>
                     <td className="px-4 py-3"><Badge variant={p.status === "active" ? "default" : "secondary"}>{STATUS[p.status]}</Badge></td>
                     <td className="px-4 py-3 text-right"><Button size="icon" variant="ghost" aria-label={`Edit ${p.name}`} onClick={() => setEditing(p)}><Pencil className="h-4 w-4" /></Button></td>
                   </tr>
@@ -75,6 +80,7 @@ function CreditPacksAdmin() {
             </table>
           </div>
         )}
+        {isAdmin && <FreeCreditsSettings />}
       </main>
       {editing && <PackDialog pack={editing} onClose={() => setEditing(null)} />}
     </div>

@@ -61,6 +61,7 @@ export const ACTIONS = {
   "adaccount.disconnect": ["workspace", "disconnected the Meta ad account"],
   "credits.purchase_start": ["billing", "started buying"],
   "credits.purchase_paid": ["billing", "bought"],
+  "credits.purchase_refunded": ["billing", "recorded a refund, taking back unused credits, for"],
   "plan.subscribe_start": ["billing", "started subscribing to"],
   "plan.active": ["billing", "subscribed to"],
   "plan.cancel": ["billing", "cancelled"],

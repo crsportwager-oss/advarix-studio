@@ -7,7 +7,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { logActivity } from "@/lib/activity.server";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth-middleware";
-import { BILLING_ROLES, checkPack, checkProviderPurchase, creditPriceMicros } from "@/lib/billing";
+import { BILLING_ROLES, checkPack, checkProviderPurchase, creditPriceMicros, packMarginProblem } from "@/lib/billing";
 import { sha256Hex } from "@/lib/file-types";
 import { isLedgerOffline, ledger } from "@/lib/ledger.server";
 import { PAYMENTS_PROVIDER as PROVIDER, findPurchase, paymentsError, requirePlatformAdmin } from "@/lib/payments.server";
@@ -138,8 +138,11 @@ export const saveCreditPack = createServerFn({ method: "POST" })
     const entities = requirePlatformAdmin(context);
     const problems = checkPack(data.pack);
     if (problems.length) throw new AccessError(problems.join(" "), 400);
-    // A pack on sale must keep every priced model above its margin floor (Appendix D).
+    // A pack on sale must keep every priced model above its margin floor (Appendix D), and meet the
+    // margin target with every credit used, after card fees (pricing v2.1, Section 15).
     if (data.pack.status === "active") {
+      const marginIssue = packMarginProblem(data.pack);
+      if (marginIssue) throw new AccessError(marginIssue, 400);
       let check;
       try {
         check = await ledger.checkCreditPrice(creditPriceMicros(data.pack));

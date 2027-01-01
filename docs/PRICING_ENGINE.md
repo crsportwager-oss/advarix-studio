@@ -29,15 +29,24 @@ The owner's pricing document (version 2.0 with the 2.1 review, 31 December 2026)
 - **Cost overruns (Section 22, v2.1).** When a job costs more than approved, Studio charges the approved amount, absorbs the rest and logs it (`job.cost_absorbed`, `jobs.absorbed_credits`).
 - **Pass conditions checked (Section 30):** 100 simultaneous requests never take a balance below zero; a repeated payment event credits once; each account equals its lots and open holds after every gateway scenario.
 
+## Phase 2 (done): plans, packs and web payments, through Base44's payments module with Stripe
+
+- **Your plans and packs, as drafts.** Admin > Plans or Credit packs > *Add pricing document drafts* creates Starter, Creator, Professional and Studio (3,000 to 24,000 credits, $9.99 to $79.99) and the Mini to Max packs, plus the three volume prices, as drafts (`src/lib/pricing-preset.js`). Names already in use are skipped. Left out on purpose: the Free plan (it's the free credits below), Enterprise (sold by hand), annual prices (the document calls them a launch blocker), and features Studio doesn't have yet (AI Creative Director, characters, music, dubbing, storyboards, priority queue).
+- **Margin after card fees.** A plan or pack can only go on sale if it keeps 60% (or the plan's own stricter target) with every credit used at $1.00 per 1,000, after 2.9% + $0.30 and 0.7% on renewals (`fullUseMargin` in `src/lib/billing.js`). The admin tables show this margin and flag anything below target. The figures match the document's tables (Starter leaves $0.34 for other costs; Mini 71%, Basic 69%).
+- **Free credits for new accounts (Section 5).** Admin > Credit packs > *Free credits*: credits per person (default 100), a monthly budget, optional expiry. Off until switched on. Each person gets them once, in their first workspace; only a hash of the email address is kept (`PromoGrant`), so deleting and re-registering doesn't repeat them, and two workspaces created at once share one grant. When the month's budget runs out, new accounts get none until next month and ADMIN_ALERT_EMAILS get one email. Not available: device or payment fingerprinting, which Base44 doesn't expose.
+- **Refunds (Section 26).** Every day the background run asks the payment provider whether paid pack purchases from the last 120 days were refunded (20 per run). A refunded purchase's unused credits are taken back; credits already spent stay spent, and the workspace's activity log says how many were taken back and how many were already used (`reversePayment` in the ledger).
+- **Before paying** the plan page says the price in US dollars, how often it renews and from what date, that it renews until cancelled, and that tax, if any, is shown at checkout. It now also says plan credits expire at the end of their month and pack credits never expire; the Credits help guide explains spending order and absorbed overruns.
+- **What Base44's payments module can't do**, so isn't built: prorated upgrades (there's no proration or amount-change call; an upgrade starts a new subscription and the old one ends once the new payment clears), showing disputes (not reported), and confirming Stripe renewals (see Blockers #18).
+
 ## Next phases
 
-2. Plans, packs and web payments (Sections 3, 15, 26): enter the document's plans and packs, plan changes (upgrade now with proration, downgrade at renewal), failed payments, refunds and disputes freezing credits.
 3. Control centre and billing dashboard (Sections 23, 24): registry screens, scheduled changes, projected margin before saving, second confirmation, roles; credits by type and expiry for customers, with a cost calculator.
 4. Failure protection, profitability analytics and alerts (Sections 27, 28).
 5. Annual plans, app store billing, competitor monitoring (Sections 16, 26, 29).
 
 ## For the owner to decide
 
-- **Payment route.** Section 26 asks for Stripe. Studio takes payments through Base44's payments module, which can connect Stripe. Connecting Stripe there keeps card details off our servers and needs no extra code; a direct Stripe integration would need its own secrets and webhooks. Phase 2 assumes Stripe through Base44 unless you say otherwise.
+- **Payment route.** Section 26 asks for Stripe. Studio takes payments through Base44's payments module, which can connect Stripe. Connecting Stripe there keeps card details off our servers and needs no extra code; a direct Stripe integration would need its own secrets and webhooks. You chose Stripe through Base44. It has one gap: Base44 reports renewal dates only for Base44 Payments, so with Stripe later plan months can't be credited automatically (Blockers #18). Options: switch to Base44 Payments; ask Base44 for renewal notifications; or add a direct Stripe renewal webhook (needs a Stripe secret in Base44 Secrets).
+- **Free credits.** Switch them on and set a monthly budget in Admin > Credit packs. 100,000 credits a month costs at most $100 of generation.
 - **AI Creative Director.** It doesn't exist yet, so its plan differences and budget caps (Section 11) wait until it's built.
 - **Launch blockers listed in the document** still stand: an economy image provider at or below $0.0083, a working Veo route (Veo stays off), annual prices, app store prices, and checking OpenArt's own pricing page.

@@ -13,6 +13,7 @@ import { z } from "zod";
 import { logActivity } from "@/lib/activity.server";
 import { requireUser } from "@/lib/auth-middleware";
 import { isLedgerOffline, ledger } from "@/lib/ledger.server";
+import { giveFreeCredits } from "@/lib/promo.server";
 import { INVITE_DAYS, inviteAction } from "@/lib/invitations";
 import { openTasksFor } from "@/lib/collab";
 import { isLiveWorkspace } from "@/lib/workspace-deletion";
@@ -93,6 +94,8 @@ export const createWorkspace = createServerFn({ method: "POST" })
       await ledger.syncTenant(ws.id, ws.name);
       await ledger.syncMember(ws.id, email, "owner");
     });
+    // Free introductory credits, once per person and within the monthly budget (pricing v2.1, Section 5).
+    await giveFreeCredits({ entities, ledgerApi: ledger, email, tenantId: ws.id, send: emailSender(context) });
     await logActivity({ context, entities, tenantId: ws.id, action: "workspace.create", target: { type: "workspace", id: ws.id, name: ws.name } });
     return { id: ws.id };
   });

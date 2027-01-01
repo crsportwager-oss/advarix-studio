@@ -3672,5 +3672,40 @@
       "ads_manager_url": "https://ads.tiktok.com/"
     },
     "lockMinutes": 10
+  },
+  "getFreeCredits": {
+    "enabled": true,
+    "credits": 100,
+    "monthly_budget_credits": 100000,
+    "expires_days": null,
+    "used_this_month": 2300,
+    "budget_cost_usd": 100
+  },
+  "saveFreeCredits": {
+    "enabled": true,
+    "credits": 100,
+    "monthly_budget_credits": 200000,
+    "expires_days": 90,
+    "used_this_month": 2300,
+    "budget_cost_usd": 200
+  },
+  "addPricingPreset": {
+    "plans": [
+      "Starter",
+      "Creator",
+      "Professional",
+      "Studio"
+    ],
+    "packs": [
+      "Mini",
+      "Basic",
+      "Plus",
+      "Power",
+      "Agency",
+      "Max",
+      "Power (volume price)",
+      "Agency (volume price)",
+      "Max (volume price)"
+    ]
   }
 }

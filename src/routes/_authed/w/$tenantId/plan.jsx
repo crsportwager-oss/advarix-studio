@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { z } from "zod";
 import { ErrorState, Loading, PageHeader, formatCredits, formatDate, friendlyError } from "@/components/studio/parts";
+import { addMonths } from "@/lib/subscriptions";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -170,7 +171,12 @@ function PlanPage() {
                     <li className="flex gap-2"><Coins className="mt-0.5 h-4 w-4 shrink-0 text-primary" /> {formatCredits(p.included_credits)} credits every month</li>
                     {p.features.map((f) => <li key={f} className="flex gap-2"><Check className="mt-0.5 h-4 w-4 shrink-0 text-primary" /> <span className="first-letter:uppercase">{f}</span></li>)}
                   </ul>
-                  <Button className="mt-6" variant={isCurrent ? "outline" : "default"}
+                  {price && !isCurrent && (!current || upgrade) && (
+                    <p className="mt-5 text-xs text-muted-foreground">
+                      {formatMoney(price)} USD today, then every {interval === "year" ? "year" : "month"} from {formatDate(addMonths(Date.now(), interval === "year" ? 12 : 1).toISOString())} until you cancel. Sales tax, if any, is shown at checkout before you pay.
+                    </p>
+                  )}
+                  <Button className="mt-3" variant={isCurrent ? "outline" : "default"}
                     disabled={!price || isCurrent || !canManage || !connected || subscribe.isPending || confirming || (current && !upgrade)}
                     onClick={() => subscribe.mutate(p.id)}>
                     {subscribe.isPending && subscribe.variables === p.id && <Loader2 className="mr-1 h-4 w-4 animate-spin" />}
@@ -184,7 +190,7 @@ function PlanPage() {
         <div className="mt-4 space-y-1 text-xs text-muted-foreground">
           {!canManage && <p>Only owners, admins and billing members can change the plan.</p>}
           <p>Plans renew automatically until cancelled. Upgrading starts the new plan now and ends the current one once the new payment clears; the unused time on the current plan isn't credited automatically, and you keep the credits it added. To move to a cheaper plan, cancel and choose it after your current plan ends.</p>
-          <p>Credits are added at the start of each month of your plan and don't expire. Prices are in US dollars; you pay on the payment provider's secure checkout.</p>
+          <p>Plan credits are added at the start of each month of your plan and expire when that month ends: unused plan credits don't roll over. Credits bought in packs never expire, and Studio uses the credits that expire soonest first. Prices are in US dollars; you pay on the payment provider's secure checkout, and you can cancel here at any time.</p>
         </div>
       </section>
 
