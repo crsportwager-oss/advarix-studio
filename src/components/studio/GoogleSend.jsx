@@ -44,12 +44,16 @@ export function GoogleSend({ tenantId, ad, ready, dirty, hasFile }) {
   if (!q.data || !ad) return null;
   const { configured, connection: conn, canManage, publishes } = q.data;
   if (!configured) return null;
-  const linked = Boolean(conn?.adAccount);
+  const linked = Boolean(conn?.adAccount) && !conn.needsReconnect;
   const currency = conn?.adAccount?.currency ?? "";
 
   return (
     <div className="space-y-2 border-t border-border pt-2">
-      {!linked ? (
+      {conn?.needsReconnect ? (
+        <p className="text-xs text-destructive">
+          Google Ads refused Studio's access. To send this ad to Google Ads, {canManage ? <Link to="/w/$tenantId/settings" params={{ tenantId }} className="underline">connect again in Settings</Link> : "an owner or admin needs to connect again in Settings"}.
+        </p>
+      ) : !linked ? (
         <p className="text-xs text-muted-foreground">
           To send this ad to Google Ads, {canManage ? <Link to="/w/$tenantId/settings" params={{ tenantId }} className="underline">connect a Google Ads account in Settings</Link> : "an owner or admin needs to connect a Google Ads account"}.
         </p>

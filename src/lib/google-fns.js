@@ -1,5 +1,6 @@
 // Server functions for Google Ads: connecting a workspace's account (owners and admins), choosing the
 // Google Ads account, and sending an ad as a paused Display campaign. Tokens never leave the server.
+import { noteAuthFailure } from "@/lib/ad-connection-auth";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { logActivity } from "@/lib/activity.server";
@@ -63,6 +64,7 @@ export const listGoogleAccounts = createServerFn({ method: "GET" })
       const client = await googleClientFor(await googleConnectionOf(entities, workspace.id), await settingsOrNull());
       return { accounts: (await accessibleAccounts(client)).map(({ loginCustomerId, ...a }) => a) }; // eslint-disable-line no-unused-vars
     } catch (error) {
+      await noteAuthFailure(entities, await googleConnectionOf(entities, workspace.id), error);
       throw asAccess(error);
     }
   });
@@ -81,6 +83,7 @@ export const chooseGoogleAccount = createServerFn({ method: "POST" })
       await logActivity({ context, entities, tenantId: workspace.id, action: "adaccount.choose", target: { type: "ad_account", id: account.id, name: account.name }, detail: { platform: "google" } });
       return { connection: googleConnectionView(updated) };
     } catch (error) {
+      await noteAuthFailure(entities, await googleConnectionOf(entities, workspace.id), error);
       throw asAccess(error);
     }
   });
@@ -136,6 +139,7 @@ export const publishAdToGoogle = createServerFn({ method: "POST" })
       }
       return { ...result, lockMinutes: GOOGLE_SEND_LOCK_MINUTES };
     } catch (error) {
+      await noteAuthFailure(entities, await googleConnectionOf(entities, workspace.id), error);
       throw asAccess(error);
     }
   });

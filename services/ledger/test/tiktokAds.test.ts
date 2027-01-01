@@ -65,7 +65,7 @@ describe('TikTok sign-in', () => {
     const r = await completeTikTokConnect({ entities: f.entities, state: await state(), authCode: 'AC', settings: SETTINGS, isManager: async () => true, fetchFn: t.fetchFn, now: NOW });
     expect(r).toEqual({ ok: true, tenantId: 'ws1', email: 'owner@example.com' });
     const c = f.store.AdAccountConnection![0]!;
-    expect(c).toMatchObject({ status: 'connected', ad_account_id: '555', oauth_nonce_hash: '', connected_by_email: 'owner@example.com' });
+    expect(c).toMatchObject({ status: 'connected', ad_account_id: '555', oauth_nonce_hash: '', connected_by_email: 'owner@example.com', auth_failed_at: null });
     expect(c.token_encrypted).not.toContain('TOKEN');
     expect(await decryptToken(c.token_encrypted, KEY)).toBe('TOKEN');
     expect(tiktokConnectionView(c)).not.toHaveProperty('token_encrypted');
@@ -238,6 +238,14 @@ describe('uploading an ad to TikTok', () => {
     expect(r.publish).toMatchObject({ status: 'failed', video_count: 1, ads_manager_url: null });
     expect(r.publish.error_message).toBe('TikTok refused: video_url is not accessible. 1 of 2 videos were uploaded before it stopped; they\'re in the ad account\'s library.');
     expect(store.AdPublish![0]!.uploaded_video_ids).toEqual(['v-a']);
+  });
+
+  it('marks the connection as refused when TikTok rejects the token during an upload', async () => {
+    const t = tiktok(() => ({ code: 40105, message: 'Access token is invalid' }));
+    const { store, r } = await upload({ tiktok: t, avatar: null });
+    expect(r.publish.status).toBe('failed');
+    expect(store.AdAccountConnection![0]!.auth_failed_at).toBe(new Date(NOW).toISOString());
+    expect(tiktokConnectionView(store.AdAccountConnection![0])).toMatchObject({ needsReconnect: true });
   });
 
   it('settles an upload that stopped part-way, once its lock has passed', async () => {

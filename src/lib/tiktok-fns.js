@@ -1,5 +1,6 @@
 // Server functions for TikTok: connecting a workspace's ad account (owners and admins), choosing it, and
 // uploading an ad's videos and identity to it, to finish in TikTok Ads Manager. Tokens never leave the server.
+import { noteAuthFailure } from "@/lib/ad-connection-auth";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { logActivity } from "@/lib/activity.server";
@@ -62,6 +63,7 @@ export const listTikTokAccounts = createServerFn({ method: "GET" })
     try {
       return { accounts: await (await tiktokClientFor(await tiktokConnectionOf(entities, workspace.id), await settingsOrNull())).advertisers() };
     } catch (error) {
+      await noteAuthFailure(entities, await tiktokConnectionOf(entities, workspace.id), error);
       throw asAccess(error);
     }
   });
@@ -81,6 +83,7 @@ export const chooseTikTokAccount = createServerFn({ method: "POST" })
       await logActivity({ context, entities, tenantId: workspace.id, action: "adaccount.choose", target: { type: "ad_account", id: account.id, name: account.name }, detail: { platform: "tiktok" } });
       return { connection: tiktokConnectionView(updated) };
     } catch (error) {
+      await noteAuthFailure(entities, await tiktokConnectionOf(entities, workspace.id), error);
       throw asAccess(error);
     }
   });
@@ -132,6 +135,7 @@ export const uploadAdToTikTokFn = createServerFn({ method: "POST" })
       }
       return { ...result, lockMinutes: TIKTOK_SEND_LOCK_MINUTES };
     } catch (error) {
+      await noteAuthFailure(entities, await tiktokConnectionOf(entities, workspace.id), error);
       throw asAccess(error);
     }
   });

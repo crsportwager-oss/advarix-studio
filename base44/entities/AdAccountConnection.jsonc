@@ -21,6 +21,7 @@
     "provider_user_name": { "type": "string", "description": "Name of the Meta account that connected" },
     "ad_account_id": { "type": "string", "description": "Chosen ad account (Meta: act_…; Google: the account number, digits only)" },
     "login_customer_id": { "type": "string", "description": "Google Ads: the account used to reach the chosen one (itself, or its manager account)" },
+    "auth_failed_at": { "type": "string", "format": "date-time", "description": "When the platform last refused the stored sign-in (revoked or cancelled); Settings then asks to connect again. Cleared on connecting or disconnecting" },
     "identity_id": { "type": "string", "description": "TikTok: the identity (name and picture shown on ads) last made in the chosen ad account" },
     "identity_name": { "type": "string", "description": "TikTok: that identity's name" },
     "identity_avatar_asset_id": { "type": "string", "description": "TikTok: the project image used as its picture, if any" },

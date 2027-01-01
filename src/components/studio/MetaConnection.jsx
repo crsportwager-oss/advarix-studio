@@ -79,7 +79,7 @@ export function MetaConnection({ tenantId }) {
             <div>
               <dt className="text-muted-foreground">Connection</dt>
               <dd className={conn.expired ? "text-destructive" : conn.expiresSoon ? "text-amber-400" : ""}>
-                {conn.expired ? "Expired. Connect again." : conn.expiresAt ? `Works until ${formatDate(conn.expiresAt)}` : "Connected"}
+                {conn.refused ? "Meta refused Studio's access. Connect again." : conn.expired ? "Expired. Connect again." : conn.expiresAt ? `Works until ${formatDate(conn.expiresAt)}` : "Connected"}
               </dd>
             </div>
             {conn.adAccount && <div><dt className="text-muted-foreground">Ad account</dt><dd>{conn.adAccount.name} ({conn.adAccount.currency})</dd></div>}

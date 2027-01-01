@@ -1,5 +1,6 @@
 // The steps behind connecting Meta and sending an ad to it, with every outside dependency passed in
 // (entities, the Meta client, file downloads), so they're tested end to end against a fake Meta.
+import { noteAuthFailure } from "@/lib/ad-connection-auth";
 import { checkAdFor } from "@/lib/ad-specs";
 import { META, MetaError, createVideoAd, decryptToken, encryptToken, exchangeCode, metaClient, publishPaused, sha256Hex, toMinorUnits, verifyState } from "@/lib/providers/meta-ads";
 
@@ -31,7 +32,7 @@ export async function disconnectMetaOf(entities, workspaceId, email) {
   const who = String(email ?? "").trim().toLowerCase();
   const conn = await metaConnectionOf(entities, workspaceId);
   if (!conn || conn.status !== "connected" || String(conn.connected_by_email ?? "").toLowerCase() !== who) return false;
-  await entities.AdAccountConnection.update(conn.id, { status: "disconnected", token_encrypted: "", token_expires_at: null, oauth_nonce_hash: "", oauth_nonce_expires_at: null });
+  await entities.AdAccountConnection.update(conn.id, { status: "disconnected", token_encrypted: "", token_expires_at: null, oauth_nonce_hash: "", oauth_nonce_expires_at: null, auth_failed_at: null });
   return true;
 }
 
@@ -44,7 +45,9 @@ export function connectionView(c, now = Date.now()) {
     adAccount: c.ad_account_id ? { id: c.ad_account_id, name: c.ad_account_name ?? c.ad_account_id, currency: c.currency ?? "" } : null,
     page: c.page_id ? { id: c.page_id, name: c.page_name ?? c.page_id } : null,
     expiresAt,
-    expired: Boolean(expiresAt && Date.parse(expiresAt) <= now),
+    // refused: Meta turned down the stored sign-in (for example, access removed in Facebook's settings).
+    refused: Boolean(c.auth_failed_at),
+    expired: Boolean(c.auth_failed_at) || Boolean(expiresAt && Date.parse(expiresAt) <= now),
     expiresSoon: Boolean(expiresAt && Date.parse(expiresAt) - now <= 7 * DAY),
     connectedBy: c.connected_by_email ?? null,
     connectedAt: c.connected_at ?? null,
@@ -72,7 +75,7 @@ export async function completeConnect({ entities, state, code, settings, isManag
     // Reconnecting as the same Meta person (to renew the token) keeps the chosen ad account and Page.
     const samePerson = conn.provider_user_id && conn.provider_user_id === me.id;
     await entities.AdAccountConnection.update(conn.id, {
-      status: "connected", token_encrypted: await encryptToken(token, settings.tokenKey), token_expires_at: new Date(now + expiresIn * 1000).toISOString(),
+      status: "connected", auth_failed_at: null, token_encrypted: await encryptToken(token, settings.tokenKey), token_expires_at: new Date(now + expiresIn * 1000).toISOString(),
       provider_user_id: me.id, provider_user_name: me.name, connected_by_email: s.email, connected_at: new Date(now).toISOString(),
       ...(samePerson ? {} : { ad_account_id: "", ad_account_name: "", currency: "", page_id: "", page_name: "" }),
     });
@@ -88,18 +91,19 @@ export async function clientFor(conn, settings, { fetchFn = fetch, now = Date.no
   if (!settings) throw new MetaError("setup", "Meta isn't set up for this app yet.");
   const view = connectionView(conn, now);
   if (!view) throw new MetaError("auth", "Connect a Meta account in Settings first.");
+  if (view.refused) throw new MetaError("auth", "Meta refused Studio's access. Connect again in Settings.");
   if (view.expired) throw new MetaError("auth", "The Meta connection has expired. Connect again in Settings.");
   return metaClient({ token: await decryptToken(conn.token_encrypted, settings.tokenKey), appSecret: settings.appSecret, fetchFn });
 }
 
-/** Downloads one of the workspace's files for upload, refusing anything over Meta's image limit. */
-export async function fetchBytes(url, fetchFn = fetch, max = META.maxImageBytes) {
+/** Downloads one of the workspace's files for upload, refusing anything over the platform's image limit. */
+export async function fetchBytes(url, fetchFn = fetch, max = META.maxImageBytes, tooBig = "An image is over Meta's 30 MB limit.") {
   if (!/^https:\/\//.test(url ?? "")) throw new MetaError("technical", "A file couldn't be read from storage.");
   const res = await fetchFn(url, { signal: AbortSignal.timeout(60_000) }).catch(() => null);
   if (!res?.ok) throw new MetaError("technical", "A file couldn't be read from storage. Try again.");
-  if (Number(res.headers.get("content-length") ?? 0) > max) throw new MetaError("setup", "An image is over Meta's 30 MB limit.");
+  if (Number(res.headers.get("content-length") ?? 0) > max) throw new MetaError("setup", tooBig);
   const bytes = await res.arrayBuffer();
-  if (bytes.byteLength > max) throw new MetaError("setup", "An image is over Meta's 30 MB limit.");
+  if (bytes.byteLength > max) throw new MetaError("setup", tooBig);
   return bytes;
 }
 
@@ -158,6 +162,7 @@ export async function sendAdToMeta({ entities, workspaceId, ad, chosen, bannedTe
     });
     return { publish: publishView({ ...publish, ...done }) };
   } catch (error) {
+    await noteAuthFailure(entities, conn, error, now);
     const created = error?.created ?? {};
     const failed = await save({
       status: "failed", error_message: String(error?.message ?? "Sending to Meta failed.").slice(0, 500),

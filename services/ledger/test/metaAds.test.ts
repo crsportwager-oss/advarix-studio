@@ -397,3 +397,15 @@ describe('review fixes', () => {
     expect(noConn).toMatchObject({ cleaned_up: false, error_message: expect.stringMatching(/may still be in Ads Manager/) });
   });
 });
+
+describe('refused Meta access', () => {
+  it('shows a refused connection as needing to connect again, with its own message', async () => {
+    const NOW2 = Date.parse('2027-01-01T12:00:00Z');
+    const conn = { id: 'c1', tenant_id: 'ws1', platform: 'meta', status: 'connected', token_encrypted: 'x', token_expires_at: new Date(NOW2 + 30 * 86400_000).toISOString(), auth_failed_at: new Date(NOW2).toISOString() };
+    expect(connectionView(conn, NOW2)).toMatchObject({ refused: true, expired: true });
+    expect(connectionView({ ...conn, auth_failed_at: null }, NOW2)).toMatchObject({ refused: false, expired: false });
+    // @ts-expect-error plain JavaScript module from the Base44 app
+    const { clientFor } = await import('../../../src/lib/meta-publishing.js');
+    await expect(clientFor(conn, { appSecret: 's', tokenKey: 'k'.repeat(48) }, { now: NOW2 })).rejects.toThrow("Meta refused Studio's access. Connect again in Settings.");
+  });
+});

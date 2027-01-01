@@ -1,6 +1,7 @@
 // The steps behind connecting Google Ads and sending an ad to it, with every outside dependency passed in
 // (entities, fetch), so they're tested end to end against a fake Google. The stored sign-in is a refresh
 // token, encrypted; each use trades it for a short-lived access token.
+import { noteAuthFailure } from "@/lib/ad-connection-auth";
 import { checkAdFor } from "@/lib/ad-specs";
 import { fetchBytes } from "@/lib/meta-publishing";
 import { GOOGLE_ADS, GOOGLE_ADS_HOME, GoogleAdsError, createdIds, exchangeGoogleCode, formatCustomerId, geoTargetsFor, googleAdsClient, pausedDisplayOperations, refreshAccessToken, toMicros } from "@/lib/providers/google-ads";
@@ -23,7 +24,7 @@ export const GOOGLE_CONNECT_ERRORS = {
 export const googleConnectionOf = async (entities, workspaceId) =>
   (await entities.AdAccountConnection.filter({ tenant_id: workspaceId, platform: "google" }, "-created_date", 5)).find((c) => c.tenant_id === workspaceId) ?? null;
 
-const CLEARED = { status: "disconnected", token_encrypted: "", token_expires_at: null, oauth_nonce_hash: "", oauth_nonce_expires_at: null };
+const CLEARED = { status: "disconnected", token_encrypted: "", token_expires_at: null, oauth_nonce_hash: "", oauth_nonce_expires_at: null, auth_failed_at: null };
 
 /** Disconnects the workspace's Google Ads connection if this person made it (they left or were removed). */
 export async function disconnectGoogleOf(entities, workspaceId, email) {
@@ -40,6 +41,7 @@ export function googleConnectionView(c) {
   if (!c || c.status !== "connected") return null;
   return {
     adAccount: c.ad_account_id ? { id: c.ad_account_id, label: formatCustomerId(c.ad_account_id), name: c.ad_account_name ?? formatCustomerId(c.ad_account_id), currency: c.currency ?? "", test: Boolean(c.ad_account_test) } : null,
+    needsReconnect: Boolean(c.auth_failed_at),
     connectedBy: c.connected_by_email ?? null,
     connectedAt: c.connected_at ?? null,
   };
@@ -63,7 +65,7 @@ export async function completeGoogleConnect({ entities, state, code, settings, i
     // Reconnecting as the same Google account keeps the chosen Google Ads account.
     const samePerson = Boolean(subject) && conn.provider_user_id === subject;
     await entities.AdAccountConnection.update(conn.id, {
-      status: "connected", token_encrypted: await encryptToken(refreshToken, settings.tokenKey), token_expires_at: null,
+      status: "connected", auth_failed_at: null, token_encrypted: await encryptToken(refreshToken, settings.tokenKey), token_expires_at: null,
       provider_user_id: subject || null, provider_user_name: null, connected_by_email: s.email, connected_at: new Date(now).toISOString(),
       ...(samePerson ? {} : { ad_account_id: "", ad_account_name: "", currency: "", login_customer_id: "", ad_account_test: false }),
     });
@@ -137,21 +139,25 @@ export async function sendAdToGoogle({ entities, workspaceId, ad, chosen, banned
     currency: conn.currency, countries, asset_ids: [...landscape, ...square].map((a) => a.id), ad_ids: [], sent_by_email: email,
   });
   const save = (patch) => entities.AdPublish.update(publish.id, patch);
+  // Only a lost answer to the create request itself leaves the outcome unknown.
+  let creating = false;
   try {
     const login = conn.login_customer_id || conn.ad_account_id;
     const geoTargets = await geoTargetsFor(client, conn.ad_account_id, login, countries);
     const images = [];
     for (const [shape, list] of [["landscape", landscape], ["square", square]]) {
-      for (const a of list) images.push({ shape, name: a.name, base64: toBase64(await fetchBytes(a.preview_url, fetchFn, GOOGLE_ADS.maxImageBytes)) });
+      for (const a of list) images.push({ shape, name: a.name, base64: toBase64(await fetchBytes(a.preview_url, fetchFn, GOOGLE_ADS.maxImageBytes, "An image is over Google Ads' 5 MB limit.")) });
     }
     const ops = pausedDisplayOperations({ customerId: conn.ad_account_id, ad, images, budgetMicros, cpcBidMicros, geoTargets, stamp: stampOf(now) });
+    creating = true;
     const ids = createdIds(await client.mutate(conn.ad_account_id, ops, login));
     if (!ids.campaign_id) throw new GoogleAdsError("technical", "Google Ads didn't say what it created. Check Google Ads before sending again.");
     const done = await save({ status: "paused", campaign_id: ids.campaign_id, adset_id: ids.ad_group_id, ad_ids: ids.ad_ids, finished_at: new Date(now).toISOString() });
     return { publish: googlePublishView({ ...publish, ...done }) };
   } catch (error) {
     // The request is all-or-nothing, so a refusal leaves nothing behind. Only a lost answer is uncertain.
-    const uncertain = error?.code === "timeout" || error?.code === "network";
+    await noteAuthFailure(entities, conn, error, now);
+    const uncertain = creating && (error?.code === "timeout" || error?.code === "network");
     const message = uncertain
       ? "Google Ads didn't answer in time, so Studio can't tell whether the campaign was made. Check Google Ads for a paused campaign with this ad's name before sending again."
       : error?.message ?? "Sending to Google Ads failed.";
