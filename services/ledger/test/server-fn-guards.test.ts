@@ -23,6 +23,12 @@ const SELF_SCOPED: Record<string, string> = {
   'account-deletion-fns.js:deleteMyAccount': 'deletes the signed-in account and erases records found by its own email',
   'staff-fns.js:getMyStaffRole': "returns only the signed-in person's own staff role",
 };
+// Deliberately public: they read only published legal text (LegalPublication, readable by anyone) with the
+// visitor's own client, never the service role. Checked below.
+const PUBLIC_READ: Record<string, string> = {
+  'legal-fns.js:getPublishedLegal': 'the published text of one public legal page',
+  'legal-fns.js:listPublishedLegal': 'which public legal pages are live, for footers',
+};
 const ROLE_CHECK = /requireWorkspaceRole\(|requirePlatformAdmin\(|requireStaff\(/;
 
 const fns = walk(SRC).flatMap((file) => {
@@ -44,12 +50,18 @@ describe('server function guards', () => {
   });
 
   it('every one requires a signed-in user', () => {
-    const missing = fns.filter((f) => !/\.middleware\(\[requireUser\]\)/.test(f.body)).map((f) => f.key);
+    const missing = fns.filter((f) => !PUBLIC_READ[f.key] && !/\.middleware\(\[requireUser\]\)/.test(f.body)).map((f) => f.key);
     expect(missing).toEqual([]);
+    for (const key of Object.keys(PUBLIC_READ)) {
+      const f = fns.find((x) => x.key === key);
+      expect(f, key).toBeDefined();
+      expect(f!.body, key).not.toMatch(/asServiceRole|serviceEntities|\.create\(|\.update\(|\.delete\(/);
+      expect(f!.body, key).toMatch(/context\.getBase44\(\)\.entities\.LegalPublication\./);
+    }
   });
 
   it('every one checks a workspace role or platform admin, unless it only touches the caller\'s own records', () => {
-    const missing = fns.filter((f) => !ROLE_CHECK.test(f.body) && !SELF_SCOPED[f.key]).map((f) => f.key);
+    const missing = fns.filter((f) => !ROLE_CHECK.test(f.body) && !SELF_SCOPED[f.key] && !PUBLIC_READ[f.key]).map((f) => f.key);
     expect(missing).toEqual([]);
     // The exceptions list stays honest: each still exists and still has no role check.
     for (const key of Object.keys(SELF_SCOPED)) {
@@ -66,7 +78,7 @@ describe('server function guards', () => {
 
   it('checks access before using service-role data', () => {
     // In each handler, the role check comes before the first service-role read or write.
-    const late = fns.filter((f) => !SELF_SCOPED[f.key]).filter((f) => {
+    const late = fns.filter((f) => !SELF_SCOPED[f.key] && !PUBLIC_READ[f.key]).filter((f) => {
       const h = f.body.slice(f.body.indexOf('.handler('));
       const check = h.search(ROLE_CHECK);
       const use = h.search(/asServiceRole|serviceEntities\(/);

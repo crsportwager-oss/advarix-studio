@@ -255,7 +255,7 @@ describe('TikTok in setup status', () => {
 describe('legal pages in setup status', () => {
   it('asks for the privacy policy and terms until both are published, naming the addresses', async () => {
     const none = setupChecklist(await facts({ legalPages: { privacy: { raw: '<!-- placeholder -->' }, terms: { raw: '' } } }).run());
-    expect(byId(none).legal_pages).toMatchObject({ status: 'missing', optional: false, detail: "The privacy policy and terms of service aren't published yet.", fix: expect.stringMatching(/legal\/privacy, \/terms and \/data-deletion/) });
+    expect(byId(none).legal_pages).toMatchObject({ status: 'missing', optional: false, detail: "The privacy policy and terms of service aren't published yet.", fix: expect.stringMatching(/Admin > Legal review.*<APP_URL>\/privacy and <APP_URL>\/terms-of-service/) });
     const one = setupChecklist(await facts({ legalPages: { privacy: { raw: 'Policy' }, terms: { raw: '<!-- x -->' } } }).run());
     expect(byId(one).legal_pages.detail).toBe("The terms of service isn't published yet.");
   });

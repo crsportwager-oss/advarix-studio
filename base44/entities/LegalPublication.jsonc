@@ -1,0 +1,92 @@
+// Access: anyone may read (these are the published legal pages); only platform admins write. Holds no personal data.
+{
+  "name": "LegalPublication",
+  "type": "object",
+  "description": "The published text of a public legal document: one row per document, replaced when a newer approved version is published (Phase 5).",
+  "properties": {
+    "document_key": {
+      "type": "string",
+      "enum": [
+        "privacy",
+        "terms",
+        "cookies",
+        "refunds",
+        "tax",
+        "aup",
+        "saas_agreement",
+        "dev_agreement",
+        "msa",
+        "nda",
+        "dpa"
+      ],
+      "description": "Which document"
+    },
+    "version_id": {
+      "type": "string",
+      "description": "The LegalVersion published"
+    },
+    "version": {
+      "type": "number",
+      "description": "Its version number"
+    },
+    "title": {
+      "type": "string",
+      "description": "Document title"
+    },
+    "body": {
+      "type": "string",
+      "description": "The published text"
+    },
+    "sha256": {
+      "type": "string",
+      "description": "SHA-256 of body"
+    },
+    "counsel_approved": {
+      "type": "boolean",
+      "description": "True only when published from a version counsel approved"
+    },
+    "counsel_review_id": {
+      "type": "string",
+      "description": "The LegalReview that approved it"
+    },
+    "effective_date": {
+      "type": "string",
+      "format": "date",
+      "description": "Date it takes effect"
+    },
+    "requires_reacceptance": {
+      "type": "boolean",
+      "description": "Customers must accept this version again (a material change)"
+    },
+    "published_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When it was published"
+    }
+  },
+  "required": [
+    "document_key",
+    "version",
+    "body",
+    "sha256",
+    "counsel_approved"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {},
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

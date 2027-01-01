@@ -141,7 +141,17 @@ export async function setupFacts({ context, read = (k) => secrets.get(k), fetchI
       facts.signed = error instanceof LedgerError && error.code === "UNAUTHENTICATED" ? "mismatch" : "error";
     }
   }
-  facts.legal = { policy: isPublished(legalPages.privacy?.raw), terms: isPublished(legalPages.terms?.raw) };
+  // Published from the legal review dashboard (LegalPublication); the privacy policy also counts while its
+  // bundled text is live. counselApproved lists the documents published from a version counsel approved.
+  let pubs = [];
+  try { pubs = await context.getBase44().asServiceRole.entities.LegalPublication.list("-published_at", 50); } catch { /* none yet */ }
+  const pub = (k) => pubs.find((p) => p.document_key === k);
+  facts.legal = {
+    policy: Boolean(pub("privacy")) || isPublished(legalPages.privacy?.raw),
+    terms: Boolean(pub("terms")) || isPublished(legalPages.terms?.raw),
+    refunds: Boolean(pub("refunds")),
+    counselApproved: pubs.filter((p) => p.counsel_approved).map((p) => p.document_key),
+  };
   facts.runwayKeyLength = String(read("RUNWAY_API_KEY") ?? "").trim().length;
   facts.moderationKeyLength = String(read("OPENAI_MODERATION_KEY") ?? "").trim().length;
   facts.csamModeration = String(read("OPENAI_CSAM_MODERATION") ?? "").trim().toLowerCase() === "on";

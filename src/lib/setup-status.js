@@ -91,11 +91,11 @@ export function setupChecklist(f, now = Date.now()) {
     f.payments === "ok" ? "Base44 payments answers." : "Base44 payments isn't connected, or didn't answer.",
     "Connect Stripe or Base44 Payments in the Base44 dashboard, in test mode first (Blockers 16–18).", "Buying credits and plans"));
   out.push(stripeItem(f.stripe ?? { secret: "missing" }));
-  const legal = f.legal ?? { policy: false, terms: false };
+  const legal = f.legal ?? { policy: false, terms: false, refunds: false, counselApproved: [] };
   const unpublished = [!legal.policy && "privacy policy", !legal.terms && "terms of service"].filter(Boolean);
   out.push(item("legal_pages", "Privacy policy and terms", unpublished.length ? "missing" : "ok",
     unpublished.length ? `The ${unpublished.join(" and ")} ${unpublished.length === 1 ? "isn't" : "aren't"} published yet.` : "Both are published, with the data deletion page, under <APP_URL>/api/public-routes/legal/.",
-    "Put your texts in src/content/legal/privacy.md and terms.md (or send them to be added). Meta, Google and TikTok ask for these addresses: <APP_URL>/api/public-routes/legal/privacy, /terms and /data-deletion.",
+    "Publish them from Admin > Legal review once counsel has approved them. Meta, Google and TikTok ask for these addresses: <APP_URL>/privacy and <APP_URL>/terms-of-service (or, while the app is Private, <APP_URL>/api/public-routes/legal/privacy and /terms).",
     "Meta's App Review, Google's sign-in verification and TikTok's app review"));
 
   // Optional formats and integrations: "Not set up" is fine; only a broken setup needs fixing.

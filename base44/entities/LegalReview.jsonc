@@ -1,0 +1,134 @@
+// Access: platform admins only. Counsel's decision on one exact version, as recorded by an administrator.
+{
+  "name": "LegalReview",
+  "type": "object",
+  "description": "A legal review of one version of a legal document: who reviewed it, for which jurisdictions, and their decision with evidence (Phase 5).",
+  "properties": {
+    "document_key": {
+      "type": "string",
+      "enum": [
+        "privacy",
+        "terms",
+        "cookies",
+        "refunds",
+        "tax",
+        "aup",
+        "saas_agreement",
+        "dev_agreement",
+        "msa",
+        "nda",
+        "dpa"
+      ],
+      "description": "Which document"
+    },
+    "version_id": {
+      "type": "string",
+      "description": "The LegalVersion reviewed"
+    },
+    "version": {
+      "type": "number",
+      "description": "Its version number"
+    },
+    "reviewed_sha256": {
+      "type": "string",
+      "description": "SHA-256 of the text sent for review"
+    },
+    "outcome": {
+      "type": "string",
+      "enum": [
+        "pending",
+        "changes_requested",
+        "approved",
+        "withdrawn"
+      ],
+      "description": "Counsel's decision"
+    },
+    "reviewer_name": {
+      "type": "string",
+      "description": "The lawyer assigned"
+    },
+    "law_firm": {
+      "type": "string",
+      "description": "Their firm"
+    },
+    "jurisdictions": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Jurisdictions reviewed for, e.g. Delaware, Ontario, EU"
+    },
+    "submitted_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When it was sent to counsel"
+    },
+    "reviewed_at": {
+      "type": "string",
+      "format": "date",
+      "description": "Date of counsel's decision"
+    },
+    "comments": {
+      "type": "string",
+      "description": "Counsel's comments"
+    },
+    "requested_revisions": {
+      "type": "string",
+      "description": "Changes counsel asked for"
+    },
+    "approved_sha256": {
+      "type": "string",
+      "description": "SHA-256 of the exact text approved (set only when approved)"
+    },
+    "approval_date": {
+      "type": "string",
+      "format": "date",
+      "description": "Date of approval"
+    },
+    "evidence_note": {
+      "type": "string",
+      "description": "Where counsel's written decision is kept"
+    },
+    "evidence_file_uri": {
+      "type": "string",
+      "description": "Private file: counsel's written decision"
+    },
+    "evidence_file_name": {
+      "type": "string",
+      "description": "Its file name"
+    },
+    "recorded_by_email": {
+      "type": "string",
+      "description": "The administrator who recorded the decision"
+    }
+  },
+  "required": [
+    "document_key",
+    "version_id",
+    "version",
+    "reviewed_sha256",
+    "outcome"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

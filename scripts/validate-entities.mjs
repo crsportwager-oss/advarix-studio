@@ -6,7 +6,9 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const dir = new URL('../base44/entities/', import.meta.url).pathname;
-const GLOBAL = new Set(['Workspace', 'ProviderModel', 'Plan', 'CreditPack', 'AccountDeletion', 'SupportRequest', 'TickRun', 'PlatformSetting', 'PromoGrant', 'PlatformStaff', 'AdminAudit', 'Competitor', 'DataDeletionRequest']); // platform-wide, not owned by one workspace
+// Published content anyone may read, with no personal data; writes stay admin-only.
+const PUBLIC_READ = new Set(['LegalPublication']);
+const GLOBAL = new Set(['Workspace', 'ProviderModel', 'Plan', 'CreditPack', 'AccountDeletion', 'SupportRequest', 'TickRun', 'PlatformSetting', 'PromoGrant', 'PlatformStaff', 'AdminAudit', 'Competitor', 'DataDeletionRequest', 'LegalVersion', 'LegalReview', 'LegalPublication']); // platform-wide, not owned by one workspace
 const OPS = ['create', 'read', 'update', 'delete'];
 
 /** Remove // and /* *\/ comments outside strings, so JSONC parses as JSON. */
@@ -46,7 +48,7 @@ for (const file of files) {
       const rule = schema.rls[op];
       if (rule === undefined) fail(`rls.${op} is missing`);
       // An empty rule ({}) lets anyone do this. Never allowed for workspace data or platform config.
-      else if (rule && typeof rule === 'object' && Object.keys(rule).length === 0) fail(`rls.${op} is open to everyone`);
+      else if (rule && typeof rule === 'object' && Object.keys(rule).length === 0 && !(op === 'read' && PUBLIC_READ.has(schema.name))) fail(`rls.${op} is open to everyone`);
     }
   }
 }

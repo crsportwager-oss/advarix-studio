@@ -70,9 +70,12 @@ describe('legal pages', () => {
     for (const bad of ['constructor', '__proto__', 'toString', '..%2Fsecrets', 'nope']) {
       expect(legalResponse(`https://studio.example/api/public-routes/legal/${bad}`).status).toBe(404);
     }
-    // The route only hands the address to legalResponse: no data, no login.
+    // The route reads only published legal text, with the visitor's anonymous client: no service role, no login.
     const route = readFileSync(new URL('../../../src/routes/api/public-routes/legal/$page.js', import.meta.url), 'utf8');
-    expect(route).toContain('legalResponse(request.url)');
-    expect(route).not.toMatch(/getBase44|asServiceRole|serviceEntities|verifyCaller/);
+    expect(route).toContain('legalResponse(request.url, await published(context, legalPageName(request.url)))');
+    expect(route).toContain('context.getBase44().entities.LegalPublication.filter');
+    expect(route).not.toMatch(/asServiceRole|serviceEntities|verifyCaller|\.create\(|\.update\(/);
+    // A published text replaces the bundled one, still rendered safely.
+    expect(legalPageHtml('terms', '# Terms\n\nPublished <b>text</b>')).toContain('<p>Published &lt;b&gt;text&lt;/b&gt;</p>');
   });
 });

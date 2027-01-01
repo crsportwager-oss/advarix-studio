@@ -1,0 +1,6 @@
+// /privacy-policy is another address for the privacy policy, which lives at /privacy.
+import { createFileRoute, redirect } from "@tanstack/react-router";
+
+export const Route = createFileRoute("/privacy-policy")({
+  beforeLoad: () => { throw redirect({ to: "/privacy", statusCode: 301 }); },
+});
