@@ -31,7 +31,7 @@ async function respond({ request, context }) {
   let result;
   try {
     if (url.searchParams.get("error")) {
-      result = { ok: false, reason: "The Meta sign-in was cancelled." };
+      result = { ok: false, code: "cancelled" };
       const s = await verifyState(url.searchParams.get("state"), settings.appSecret);
       result.tenantId = s?.tenantId;
     } else {
@@ -39,13 +39,13 @@ async function respond({ request, context }) {
     }
   } catch (error) {
     console.error("meta callback failed", String(error?.message ?? "").slice(0, 120));
-    result = { ok: false, reason: "Connecting to Meta failed. Try again." };
+    result = { ok: false, code: "failed" };
   }
   if (result.ok) {
     await logActivity({ context, entities, tenantId: result.tenantId, action: "adaccount.connect", target: { type: "ad_account", id: "", name: "Meta" }, actor: { type: "member", email: result.email, name: null } });
     return back(settings.appUrl, result.tenantId, { meta: "connected" });
   }
-  return back(settings.appUrl, result.tenantId, { meta: "error", reason: result.reason.slice(0, 200) });
+  return back(settings.appUrl, result.tenantId, { meta: "error", code: result.code ?? "failed" });
 }
 
 export const Route = createFileRoute("/api/public-routes/meta/callback")({

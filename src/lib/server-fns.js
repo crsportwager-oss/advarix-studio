@@ -5,6 +5,7 @@
 //   3. checks the caller's workspace membership and role before reading or changing anything,
 //   4. only then uses the service role, scoped to that workspace.
 import { createServerFn } from "@tanstack/react-start";
+import { disconnectMetaOf } from "@/lib/meta-publishing";
 import { emailSender, sendNotifications } from "@/lib/notify.server";
 import { z } from "zod";
 import { logActivity } from "@/lib/activity.server";
@@ -404,6 +405,8 @@ export const removeMember = createServerFn({ method: "POST" })
     if (!isSelf && target.role === "owner" && membership.role !== "owner") throw new AccessError("Only an owner can remove an owner.");
     await assertNotLastOwner(entities, workspace.id, target);
     await entities.Membership.update(target.id, { status: "revoked" });
+    // A Meta connection made with their sign-in stops being used once they've left.
+    const metaDisconnected = await disconnectMetaOf(entities, workspace.id, target.user_email);
     // Their open tasks stay assigned (nothing is changed for them); the remover is told so they can reassign.
     const openTasks = target.status === "active"
       ? openTasksFor(await entities.Task.filter({ tenant_id: workspace.id, assignee_email: normalizeEmail(target.user_email) }, "-created_date", 500), target.user_email)
@@ -412,7 +415,7 @@ export const removeMember = createServerFn({ method: "POST" })
       await syncLedger(() => ledger.syncMember(workspace.id, normalizeEmail(target.user_email), target.role, "revoked", target.team_id ?? null));
     }
     await logActivity({ context, entities, tenantId: workspace.id, action: isSelf ? "member.leave" : "member.remove", target: { type: "member", id: target.id, name: isSelf ? null : normalizeEmail(target.user_email) }, detail: { role: target.role, was: target.status } });
-    return { ok: true, leftWorkspace: isSelf, openTasks };
+    return { ok: true, leftWorkspace: isSelf, openTasks, metaDisconnected };
   });
 
 // ───────────────────────────── credits ─────────────────────────────

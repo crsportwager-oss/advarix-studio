@@ -10,8 +10,30 @@ export const VIDEO_DEADLINE_MINUTES = 30;
 export const SEND_LOCK_MINUTES = VIDEO_DEADLINE_MINUTES + 10;
 export const MIN_CHECK_SECONDS = 5;
 
+/**
+ * Why a sign-in didn't work. Only these codes travel in the address back to Settings, never free text,
+ * so a crafted link can't make Studio show a message of someone else's choosing.
+ */
+export const CONNECT_ERRORS = {
+  cancelled: "The Meta sign-in was cancelled.",
+  expired: "This sign-in link is invalid or has expired. Start again from Settings.",
+  used: "This sign-in was already used or has expired. Start again from Settings.",
+  not_manager: "Only the workspace's owners and admins can connect Meta.",
+  permissions: "Meta didn't give Studio the permissions it needs. Connect again and allow every permission asked for.",
+  failed: "Connecting to Meta failed. Try again.",
+};
+
 export const metaConnectionOf = async (entities, workspaceId) =>
   (await entities.AdAccountConnection.filter({ tenant_id: workspaceId, platform: "meta" }, "-created_date", 5)).find((c) => c.tenant_id === workspaceId) ?? null;
+
+/** Disconnects the workspace's Meta connection if this person made it (they left or were removed). */
+export async function disconnectMetaOf(entities, workspaceId, email) {
+  const who = String(email ?? "").trim().toLowerCase();
+  const conn = await metaConnectionOf(entities, workspaceId);
+  if (!conn || conn.status !== "connected" || String(conn.connected_by_email ?? "").toLowerCase() !== who) return false;
+  await entities.AdAccountConnection.update(conn.id, { status: "disconnected", token_encrypted: "", token_expires_at: null, oauth_nonce_hash: "", oauth_nonce_expires_at: null });
+  return true;
+}
 
 /** What the screens may see of a connection: never the token. */
 export function connectionView(c, now = Date.now()) {
@@ -36,25 +58,28 @@ export function connectionView(c, now = Date.now()) {
  */
 export async function completeConnect({ entities, state, code, settings, isManager, fetchFn = fetch, now = Date.now() }) {
   const s = await verifyState(state, settings.appSecret, now);
-  if (!s) return { ok: false, reason: "This sign-in link is invalid or has expired. Start again from Settings." };
+  if (!s) return { ok: false, code: "expired", reason: CONNECT_ERRORS.expired };
   const conn = await metaConnectionOf(entities, s.tenantId);
   const nonceOk = conn?.oauth_nonce_hash && conn.oauth_nonce_hash === (await sha256Hex(s.nonce)) && Date.parse(conn.oauth_nonce_expires_at ?? "") > now;
-  if (!nonceOk) return { ok: false, tenantId: s.tenantId, reason: "This sign-in was already used or has expired. Start again from Settings." };
+  if (!nonceOk) return { ok: false, tenantId: s.tenantId, code: "used", reason: CONNECT_ERRORS.used };
   // One use only, whatever happens next.
   await entities.AdAccountConnection.update(conn.id, { oauth_nonce_hash: "", oauth_nonce_expires_at: null });
-  if (!(await isManager(s.tenantId, s.email))) return { ok: false, tenantId: s.tenantId, reason: "Only the workspace's owners and admins can connect Meta." };
-  if (!code || code.length > 2000) return { ok: false, tenantId: s.tenantId, reason: "Meta didn't complete the sign-in." };
+  if (!(await isManager(s.tenantId, s.email))) return { ok: false, tenantId: s.tenantId, code: "not_manager", reason: CONNECT_ERRORS.not_manager };
+  if (!code || code.length > 2000) return { ok: false, tenantId: s.tenantId, code: "failed", reason: CONNECT_ERRORS.failed };
   try {
     const { token, expiresIn } = await exchangeCode({ code, appId: settings.appId, appSecret: settings.appSecret, appUrl: settings.appUrl, fetchFn });
     const me = await metaClient({ token, appSecret: settings.appSecret, fetchFn }).me();
+    // Reconnecting as the same Meta person (to renew the token) keeps the chosen ad account and Page.
+    const samePerson = conn.provider_user_id && conn.provider_user_id === me.id;
     await entities.AdAccountConnection.update(conn.id, {
       status: "connected", token_encrypted: await encryptToken(token, settings.tokenKey), token_expires_at: new Date(now + expiresIn * 1000).toISOString(),
-      provider_user_name: me.name, connected_by_email: s.email, connected_at: new Date(now).toISOString(),
-      ad_account_id: "", ad_account_name: "", currency: "", page_id: "", page_name: "",
+      provider_user_id: me.id, provider_user_name: me.name, connected_by_email: s.email, connected_at: new Date(now).toISOString(),
+      ...(samePerson ? {} : { ad_account_id: "", ad_account_name: "", currency: "", page_id: "", page_name: "" }),
     });
     return { ok: true, tenantId: s.tenantId, email: s.email };
   } catch (error) {
-    return { ok: false, tenantId: s.tenantId, reason: error instanceof MetaError ? error.message : "Connecting to Meta failed. Try again." };
+    console.error("meta connect failed", error?.kind ?? "", String(error?.message ?? "").slice(0, 120));
+    return { ok: false, tenantId: s.tenantId, code: error?.kind === "setup" ? "permissions" : "failed", reason: CONNECT_ERRORS.failed };
   }
 }
 
@@ -141,6 +166,24 @@ export async function sendAdToMeta({ entities, workspaceId, ad, chosen, bannedTe
     });
     return { publish: publishView({ ...publish, ...failed }) };
   }
+}
+
+/**
+ * A send still "sending" with no videos waiting, past the lock, was interrupted part-way (the server
+ * stopped mid-send). Deletes what it made, if it can, and records the failure. Returns the record or null.
+ */
+export async function settleStaleSend({ entities, publish, conn, settings, fetchFn = fetch, now = Date.now() }) {
+  if (publish.status !== "sending" || (publish.pending_videos ?? []).length) return null;
+  if (now - Date.parse(publish.created_date ?? 0) < SEND_LOCK_MINUTES * 60_000) return null;
+  let cleaned = null;
+  if (publish.campaign_id) {
+    const client = await clientFor(conn, settings, { fetchFn, now }).catch(() => null);
+    cleaned = client ? Boolean(await client.remove(publish.campaign_id)) : false;
+  }
+  const message = cleaned === false
+    ? "Sending stopped part-way. Part of it may still be in Ads Manager, paused; check and delete it there, then send again."
+    : "Sending stopped part-way, so what was made was deleted. Send again.";
+  return { ...publish, ...(await entities.AdPublish.update(publish.id, { status: "failed", error_message: message, cleaned_up: cleaned, finished_at: new Date(now).toISOString() })) };
 }
 
 /**

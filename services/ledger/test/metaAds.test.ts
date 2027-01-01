@@ -3,7 +3,9 @@ import { describe, expect, it } from 'vitest';
 // @ts-expect-error plain JavaScript module from the Base44 app
 import { META, connectUrl, decryptToken, encryptToken, metaClient, publishPaused, sha256Hex, signState, toMinorUnits, verifyState } from '../../../src/lib/providers/meta-ads.js';
 // @ts-expect-error plain JavaScript module from the Base44 app
-import { advanceMetaPublish, completeConnect, connectionView, sendAdToMeta } from '../../../src/lib/meta-publishing.js';
+import { CONNECT_ERRORS, advanceMetaPublish, completeConnect, connectionView, disconnectMetaOf, sendAdToMeta, settleStaleSend } from '../../../src/lib/meta-publishing.js';
+// @ts-expect-error plain JavaScript module from the Base44 app
+import { PERSON_CLEAR } from '../../../src/lib/account-deletion.js';
 
 type Rec = Record<string, any>;
 const SECRET = 'app-secret-0123456789abcdef';
@@ -340,5 +342,58 @@ describe('sending videos', () => {
     }) });
     expect(await advanceMetaPublish({ entities: racing, publish: store.AdPublish![0], ad: AD_V, conn: c, settings: SETTINGS, fetchFn: meta.fetchFn, now: NOW + 60_000 })).toBeNull();
     expect(meta.calls).toHaveLength(0);
+  });
+});
+
+describe('review fixes', () => {
+  const exchange = () => fakeMeta([
+    [/oauth\/access_token$/, (c) => (c.params.get('grant_type') === 'fb_exchange_token' ? { access_token: 'LONG2', expires_in: 5_184_000 } : { access_token: 'SHORT' })],
+    [/\/me$/, () => ({ id: '9', name: 'Ama Owner' })],
+  ]);
+  const pending = async (over: Rec) => {
+    const nonce = 'nonce-2';
+    const { store, entities } = fakeEntities({ AdAccountConnection: [{ id: 'conn1', tenant_id: 'ws1', platform: 'meta', status: 'connected', oauth_nonce_hash: await sha256Hex(nonce), oauth_nonce_expires_at: new Date(NOW + 600_000).toISOString(), ad_account_id: 'act_1', ad_account_name: 'GT', currency: 'CAD', page_id: '55', page_name: 'Page', ...over }] });
+    return { store, entities, state: await signState({ tenantId: 'ws1', email: 'owner@example.com', nonce, exp: NOW + 600_000 }, SECRET) };
+  };
+
+  it('sends back only short codes, whose messages are fixed', async () => {
+    const r = await completeConnect({ entities: fakeEntities().entities, state: 'forged.state', code: 'c', settings: SETTINGS, isManager: async () => true, now: NOW });
+    expect(r).toMatchObject({ ok: false, code: 'expired' });
+    expect(Object.keys(CONNECT_ERRORS).sort()).toEqual(['cancelled', 'expired', 'failed', 'not_manager', 'permissions', 'used']);
+    const c = await pending({});
+    expect(await completeConnect({ entities: c.entities, state: c.state, code: 'c', settings: SETTINGS, isManager: async () => false, now: NOW })).toMatchObject({ code: 'not_manager' });
+  });
+
+  it('keeps the ad account and Page when the same Meta person reconnects, not when someone else does', async () => {
+    const same = await pending({ provider_user_id: '9' });
+    await completeConnect({ entities: same.entities, state: same.state, code: 'c', settings: SETTINGS, isManager: async () => true, fetchFn: exchange().fetchFn, now: NOW });
+    expect(same.store.AdAccountConnection![0]).toMatchObject({ ad_account_id: 'act_1', page_id: '55', provider_user_id: '9' });
+    expect(await decryptToken(same.store.AdAccountConnection![0]!.token_encrypted, KEY)).toBe('LONG2');
+    const other = await pending({ provider_user_id: '7' });
+    await completeConnect({ entities: other.entities, state: other.state, code: 'c', settings: SETTINGS, isManager: async () => true, fetchFn: exchange().fetchFn, now: NOW });
+    expect(other.store.AdAccountConnection![0]).toMatchObject({ ad_account_id: '', page_id: '', provider_user_id: '9' });
+  });
+
+  it('disconnects Meta when the person who connected it leaves, or deletes their account', async () => {
+    const { store, entities } = fakeEntities({ AdAccountConnection: [{ id: 'conn1', tenant_id: 'ws1', platform: 'meta', status: 'connected', token_encrypted: 'v1.x.y', connected_by_email: 'ama@example.com' }] });
+    expect(await disconnectMetaOf(entities, 'ws1', 'someone@example.com')).toBe(false);
+    expect(store.AdAccountConnection![0]!.status).toBe('connected');
+    expect(await disconnectMetaOf(entities, 'ws1', 'Ama@Example.com')).toBe(true);
+    expect(store.AdAccountConnection![0]).toMatchObject({ status: 'disconnected', token_encrypted: '' });
+    const rule = PERSON_CLEAR.find(([e]: [string]) => e === 'AdAccountConnection');
+    expect(rule).toEqual(['AdAccountConnection', 'connected_by_email', expect.objectContaining({ status: 'disconnected', token_encrypted: '' })]);
+  });
+
+  it('settles a send that stopped part-way, once the lock has passed', async () => {
+    const meta = fakeMeta([[/DELETE .*\/camp9$/, () => ({ success: true })]]);
+    const conn = { id: 'conn1', tenant_id: 'ws1', platform: 'meta', status: 'connected', token_encrypted: await encryptToken('T', KEY), token_expires_at: new Date(NOW + 86_400_000).toISOString(), ad_account_id: 'act_1', page_id: '55' };
+    const rec = { id: 'p9', tenant_id: 'ws1', ad_id: 'ad1', status: 'sending', campaign_id: 'camp9', pending_videos: [], created_date: new Date(NOW).toISOString() };
+    const { store, entities } = fakeEntities({ AdPublish: [rec] });
+    expect(await settleStaleSend({ entities, publish: rec, conn, settings: SETTINGS, fetchFn: meta.fetchFn, now: NOW + 30 * 60_000 })).toBeNull();
+    const r = await settleStaleSend({ entities, publish: rec, conn, settings: SETTINGS, fetchFn: meta.fetchFn, now: NOW + 41 * 60_000 });
+    expect(r).toMatchObject({ status: 'failed', cleaned_up: true, error_message: expect.stringMatching(/stopped part-way, so what was made was deleted/) });
+    expect(store.AdPublish![0]!.status).toBe('failed');
+    const noConn = await settleStaleSend({ entities: fakeEntities({ AdPublish: [rec] }).entities, publish: rec, conn: null, settings: SETTINGS, now: NOW + 41 * 60_000 });
+    expect(noConn).toMatchObject({ cleaned_up: false, error_message: expect.stringMatching(/may still be in Ads Manager/) });
   });
 });

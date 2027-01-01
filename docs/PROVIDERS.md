@@ -80,7 +80,9 @@ To switch it on:
 3. Store the secrets: `base44 secrets set META_APP_ID`, `base44 secrets set META_APP_SECRET`, and `base44 secrets set META_TOKEN_KEY` (a long random value, for example from `openssl rand -base64 48`; changing it later means reconnecting). `APP_URL` must be set.
 4. Connect a test ad account, send one ad, and check it in Ads Manager. If Meta rejects a setting, check the block marked VERIFY at the top of `src/lib/providers/meta-ads.js` (Marketing API v27.0, January 2027).
 
-Long-lived tokens last about 60 days; Settings warns a week ahead and offers **Connect again**.
+Long-lived tokens last about 60 days; Settings warns a week ahead and offers **Connect again**. Reconnecting as the same Meta person keeps the chosen ad account and Page.
+
+The connection uses the Meta sign-in of the person who made it, so it's **disconnected automatically** when that person is removed from the workspace, leaves, or deletes their account. The remover is told, and an owner or admin can connect again. A send interrupted part-way (the server stopped mid-send) is settled by the background run after 40 minutes: what it made is deleted if possible, and the record says so. An ad can't be deleted while it's still being sent. After a sign-in, Settings shows only fixed messages for a short code in the address, never text taken from the address.
 
 ## Rules every new provider follows (Section 11)
 

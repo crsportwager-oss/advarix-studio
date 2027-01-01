@@ -8,6 +8,7 @@ import { formatDate, friendlyError } from "@/components/studio/parts";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { CONNECT_ERRORS } from "@/lib/meta-publishing";
 import { chooseMetaAccount, disconnectMeta, getMetaConnection, listMetaChoices, startMetaConnect } from "@/lib/meta-fns";
 
 export const metaQuery = (tenantId, adId = null) => ({
@@ -30,7 +31,8 @@ export function MetaConnection({ tenantId }) {
     const result = p.get("meta");
     if (!result) return;
     if (result === "connected") toast.success("Meta connected. Now choose the ad account and Page.");
-    else toast.error(p.get("reason") || "Connecting to Meta failed.");
+    // Only known codes are shown; anything else in the address is ignored.
+    else toast.error(CONNECT_ERRORS[p.get("code")] ?? CONNECT_ERRORS.failed);
     window.history.replaceState(null, "", window.location.pathname);
     refresh();
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
