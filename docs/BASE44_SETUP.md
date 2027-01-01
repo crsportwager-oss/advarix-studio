@@ -37,9 +37,9 @@ Allow an afternoon. Every part ends with something to check. The Base44 commands
    npx base44 visibility private
    ```
    Webhook addresses (Stripe, Meta, Google, TikTok, legal pages) stay reachable while the app is private.
-5. Build and deploy. This sends the 38 data tables (`base44/entities/`) and the site:
+5. Build and deploy. This sends the 47 data tables (`base44/entities/`) and the site:
    ```bash
-   npx base44 deploy --build
+   npx base44 deploy --build --git-hash "$(git rev-parse HEAD)"
    ```
    If Base44 refuses a table, copy the error message (it contains no secrets) and send it to me.
 6. Open the app:
@@ -73,7 +73,7 @@ To see which names are set (never their values):
 npx base44 secrets list
 ```
 
-On Setup status, click **Check again** after adding secrets. If a new secret still isn't seen, deploy again with `npx base44 deploy --build`.
+On Setup status, click **Check again** after adding secrets. If a new secret still isn't seen, deploy again (push to `main`, or run the **Deploy to Base44** workflow from GitHub's Actions tab).
 
 ## Part 2: Make the shared secret
 
@@ -170,16 +170,38 @@ DATABASE_URL='<ledger database URL>' npm run restore-drill -- --keep-dump ./ledg
 
 ## Updating later
 
-When new code is merged:
+Once **Deploy from GitHub** (below) is set up, every change merged to `main` deploys itself after the tests pass. Without it, deploy from your computer:
 
 ```bash
 git pull
 ```
 ```bash
-npm install && npx base44 deploy --build
+npm install && npx base44 deploy --build --git-hash "$(git rev-parse HEAD)"
 ```
 
+Base44 deploys full-stack apps by the commit they were built from, so the `--git-hash` part is required.
+
 Redeploy the ledger on its host too: most hosts do this automatically when `main` changes. The ledger applies new database changes itself, and they only ever add, so the old version keeps working while the new one starts.
+
+## Deploy from GitHub
+
+The repository has a workflow, **Deploy to Base44** (`.github/workflows/deploy.yml`). After the tests (**CI**) pass on `main`, it builds the app and sends the data tables and the site to Base44, deploying the exact commit that was tested. You can also run it by hand from the **Actions** tab. Until the two settings below exist, it skips the deploy and shows a note, and nothing fails.
+
+Do Part 1 once from your computer first, so the Base44 app exists.
+
+1. **Find the app ID.** On the computer where you ran Part 1, open `base44/.app.jsonc` and copy the app ID. It isn't a secret.
+2. **Make a workspace API key in Base44.** Look in your Base44 workspace settings for API keys, and create one for this deploy. It starts with `b44k_`. Treat it like a password: anyone who has it can change your app. Don't paste it into chat or commit it.
+3. **Add both to GitHub.** Go to the repository's **Settings > Secrets and variables > Actions**:
+   - **Secrets** tab: **New repository secret**, name `BASE44_API_KEY`, value: the `b44k_…` key.
+   - **Variables** tab: **New repository variable**, name `BASE44_APP_ID`, value: the app ID.
+4. **Optional: require approval.** The workflow uses a GitHub environment called `production`. Under **Settings > Environments > production** you can add yourself as a required reviewer, so each deploy waits for your click.
+5. **Run it.** Go to **Actions > Deploy to Base44 > Run workflow**. When it finishes (green tick), open the app: it now runs the newest `main`.
+
+**Check:** the run's summary says "Deployed commit … to Base44 app …", and Admin > Setup status opens.
+
+If the run fails, copy the red error line from the **Build and deploy** step (it contains no secrets) and send it to me. "The workspace API key (BASE44_API_KEY) was rejected" means the key is wrong or isn't allowed for this app. "App not found" means `BASE44_APP_ID` is wrong.
+
+**What this doesn't deploy:** Base44 secrets (set those in Base44, Part 5) and the credit ledger. The ledger deploys from its container host, which most hosts do on every change to `main` (Part 4).
 
 ## Every secret, in one place
 

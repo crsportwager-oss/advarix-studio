@@ -2,6 +2,8 @@
 
 **First time?** Follow `docs/BASE44_SETUP.md`, the step-by-step version of this page. This page is the reference.
 
+**From GitHub:** after the first deploy, the **Deploy to Base44** workflow deploys the app on every green merge to `main` once the `BASE44_API_KEY` secret and `BASE44_APP_ID` variable are set (`docs/BASE44_SETUP.md`, *Deploy from GitHub*). Manual deploys need `--git-hash "$(git rev-parse HEAD)"`.
+
 Two parts: the **Studio app** runs on Base44; the **credit ledger** (`services/ledger`) runs as a container with
 its own PostgreSQL database. Do them in this order. Every step ends with something you can check.
 
