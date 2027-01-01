@@ -16,7 +16,7 @@ its current pricing, its commercial-use terms and that the endpoint is still liv
 Video is built and tested against a stand-in for Runway, with no paid calls. To switch it on:
 
 1. Create a Runway developer account, add billing, and make an API key.
-2. Store it: `base44 secrets set RUNWAY_API_KEY`. Video then appears in each project's Create tab, but it can't run until step 3.
+2. Store it as `RUNWAY_API_KEY` in Base44's Secrets. Video then appears in each project's Create tab, but it can't run until step 3.
 3. Set its price per second on the ledger host, from Runway's confirmed cost:
    `npm run set-price -- --model runway.video --unit second --credits <n> --direct-cost-usd <cost per second> --lowest-credit-price-usd <cheapest credit price>`.
 4. Make one short test video. If Runway rejects the request, check the settings block at the top of `src/lib/providers/runway-client.js` (model name, version header, ratio values) against Runway's current API reference; those were taken from public docs and weren't confirmed with a live key.
@@ -29,7 +29,7 @@ How it works: approving a video holds the credits and sends the job to Runway, t
 Voice is built and tested against a stand-in for ElevenLabs, with no paid calls. To switch it on:
 
 1. Create an ElevenLabs account on a plan that allows commercial use (free tiers don't), and make an API key.
-2. Store it: `base44 secrets set ELEVENLABS_API_KEY`. Voice then appears in each project's Create tab, with the account's stock voices to choose from.
+2. Store it as `ELEVENLABS_API_KEY` in Base44's Secrets. Voice then appears in each project's Create tab, with the account's stock voices to choose from.
 3. Set its price per 100 characters of script on the ledger host, from ElevenLabs' confirmed cost:
    `npm run set-price -- --model elevenlabs.voice --unit 100_characters --credits <n> --direct-cost-usd <cost per 100 characters> --lowest-credit-price-usd <cheapest credit price>`.
 4. Make one short test voice-over. If the voice list is empty or the request is rejected, check the settings block at the top of `src/lib/providers/elevenlabs-client.js` against ElevenLabs' current API reference.
@@ -42,8 +42,8 @@ How it works: the script is the words spoken, up to 2,000 characters, priced per
 Built and tested against a stand-in for OpenAI's moderation endpoint, with no real calls. It's required before launch (Section 30), and Setup status lists it as missing until the key is set. To switch it on:
 
 1. Make an API key in an OpenAI account (platform.openai.com). OpenAI doesn't charge for moderation calls, but it needs an account with an API key.
-2. Store it: `base44 secrets set OPENAI_MODERATION_KEY`.
-3. Optional, once OpenAI approves your organization for its CSAM image model (`omni-moderation-csam-latest`): `base44 secrets set OPENAI_CSAM_MODERATION` with the value `on`.
+2. Store it as `OPENAI_MODERATION_KEY` in Base44's Secrets (how: `docs/BASE44_SETUP.md`, *Storing secrets*).
+3. Optional, once OpenAI approves your organization for its CSAM image model (`omni-moderation-csam-latest`): add `OPENAI_CSAM_MODERATION` in Base44's Secrets with the value `on`.
 4. Test it once: upload an ordinary photo (it should save), then make one image. If uploads fail with "The safety check didn't answer", check the settings block at the top of `src/lib/providers/openai-moderation.js` against OpenAI's current API reference.
 
 What it checks:
@@ -103,7 +103,7 @@ Safety:
 To switch it on (the step-by-step version, with a test plan and troubleshooting, is `docs/META_SETUP.md`):
 1. At developers.facebook.com, create a **Business** app, add **Facebook Login for Business** and the **Marketing API**, and add `<APP_URL>/api/public-routes/meta/callback` as a valid OAuth redirect address.
 2. Request **Advanced Access** for `ads_management`, `business_management`, `pages_show_list`, `pages_read_engagement` and `pages_manage_ads` (App Review; Meta asks for a screen recording of the flow). Until approved, only people with a role on the app can connect.
-3. Store the secrets: `base44 secrets set META_APP_ID`, `base44 secrets set META_APP_SECRET`, and `base44 secrets set META_TOKEN_KEY` (a long random value, for example from `openssl rand -base64 48`; changing it later means reconnecting). `APP_URL` must be set.
+3. Add `META_APP_ID`, `META_APP_SECRET` and `META_TOKEN_KEY` in Base44's Secrets (the last is a long random value, for example from `openssl rand -base64 48`; changing it later means reconnecting). `APP_URL` must be set.
 4. Connect a test ad account, send one ad, and check it in Ads Manager. If Meta rejects a setting, check the block marked VERIFY at the top of `src/lib/providers/meta-ads.js` (Marketing API v27.0, January 2027).
 
 Long-lived tokens last about 60 days; Settings warns a week ahead and offers **Connect again**. Reconnecting as the same Meta person keeps the chosen ad account and Page.
@@ -125,7 +125,7 @@ The connection stores an encrypted refresh token and uses the Google sign-in of 
 Setup (the step-by-step version, with what each message means, is `docs/GOOGLE_ADS_SETUP.md`):
 1. **Developer token:** in a Google Ads manager account, open Admin → API Center and apply. A new token has **Test Account Access**, which only works with Google Ads test accounts. Apply for **Basic Access** before real accounts can be used.
 2. **OAuth client:** in Google Cloud, enable the Google Ads API, set up the OAuth consent screen, and create a **Web application** OAuth client. Add `<APP_URL>/api/public-routes/google-ads/callback` as an authorised redirect URI. While the consent screen is in "Testing", Google ends sign-ins after 7 days, so publish it before real use.
-3. Store the secrets: `base44 secrets set GOOGLE_ADS_DEVELOPER_TOKEN`, `GOOGLE_ADS_CLIENT_ID`, `GOOGLE_ADS_CLIENT_SECRET` and `GOOGLE_ADS_TOKEN_KEY` (a long random value, for example from `openssl rand -base64 48`; changing it later means reconnecting). `APP_URL` must be set.
+3. Add `GOOGLE_ADS_DEVELOPER_TOKEN`, `GOOGLE_ADS_CLIENT_ID`, `GOOGLE_ADS_CLIENT_SECRET` and `GOOGLE_ADS_TOKEN_KEY` in Base44's Secrets (the last is a long random value, for example from `openssl rand -base64 48`; changing it later means reconnecting). `APP_URL` must be set.
 4. Connect a **test account**, send one ad, and check it in Google Ads. The request follows Google's published API definitions for v26 and Google's own Python examples. It hasn't yet been tried against a real account: see the VERIFY line at the top of `src/lib/providers/google-ads.js`.
 
 Google Ads has no link that opens one campaign without Google's internal ids, so the history links to the campaigns page and names the account number to switch to.
@@ -143,7 +143,7 @@ Why not one-click paused campaigns as for Meta and Google: on 1 January 2027 Tik
 Setup (the step-by-step version, with what each message means, is `docs/TIKTOK_SETUP.md`):
 1. A **TikTok for Business** account (TikTok doesn't onboard personal accounts or individual developers), then register as a developer in the TikTok API for Business portal and create an app.
 2. In the app, ask for the permissions to manage ad accounts, upload creative files and manage identities, and set the **Advertiser redirect URL** to `<APP_URL>/api/public-routes/tiktok/callback`. TikTok reviews the app before it can be used.
-3. Store the secrets: `base44 secrets set TIKTOK_APP_ID`, `TIKTOK_APP_SECRET` and `TIKTOK_TOKEN_KEY` (a long random value, for example from `openssl rand -base64 48`; changing it later means reconnecting). `APP_URL` must be set.
+3. Add `TIKTOK_APP_ID`, `TIKTOK_APP_SECRET` and `TIKTOK_TOKEN_KEY` in Base44's Secrets (the last is a long random value, for example from `openssl rand -base64 48`; changing it later means reconnecting). `APP_URL` must be set.
 4. Connect an ad account, upload one ad with a video under about 10 MB (TikTok's advice for uploads by link), and check the video and identity appear in TikTok Ads Manager. The requests follow TikTok's official SDK and a field-by-field mirror of TikTok's documentation (the open-source Go SDK `bububa/tiktok-business`). They haven't yet been tried against a real account: see the VERIFY line at the top of `src/lib/providers/tiktok-ads.js`.
 
 ### When a platform refuses Studio's access

@@ -72,7 +72,7 @@ describe('setup status', () => {
     expect(items.push.status).toBe('missing');
     expect(items.alerts.status).toBe('missing');
     expect(items.payments.status).toBe('missing');
-    expect(items.ledger_url.fix).toMatch(/base44 secrets set LEDGER_URL/);
+    expect(items.ledger_url.fix).toMatch(/add LEDGER_URL \(its https address\) in Base44's Secrets/);
     expect(items.ledger_health.fix).toBeNull();
   });
 

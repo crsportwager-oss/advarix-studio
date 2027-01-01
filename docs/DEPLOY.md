@@ -1,9 +1,11 @@
 # Deploying Advarix Studio
 
+**First time?** Follow `docs/BASE44_SETUP.md`, the step-by-step version of this page. This page is the reference.
+
 Two parts: the **Studio app** runs on Base44; the **credit ledger** (`services/ledger`) runs as a container with
 its own PostgreSQL database. Do them in this order. Every step ends with something you can check.
 
-Secrets never go in the repository or in chat: set them in Base44 (`base44 secrets set NAME`, which asks for
+Secrets never go in the repository or in chat: set them in Base44's Secrets (`docs/BASE44_SETUP.md`, *Storing secrets*
 the value) and in your container host's secret settings.
 
 ## 1. Make the shared secret
@@ -51,17 +53,12 @@ The container applies database migrations, then starts. A missing or short `LEDG
 missing `DATABASE_URL` stops it from starting, on purpose.
 
 Check: open `https://<ledger address>/health`. You should see
-`{"data":{"ok":true,"database":"ok","schema":"003_erasure.sql",...}}`.
+`{"data":{"ok":true,"database":"ok","schema":"005_job_costs_and_failures.sql",...}}` (the newest migration; Setup status says if it doesn't match what the app expects).
 `"database":"unreachable"` with status 503 means `DATABASE_URL` is wrong or the database isn't reachable.
 
 ## 4. Connect the app
 
-```bash
-base44 secrets set LEDGER_URL
-base44 secrets set LEDGER_SHARED_SECRET
-base44 secrets set APP_URL
-base44 secrets set ADMIN_ALERT_EMAILS
-```
+Add `LEDGER_URL`, `LEDGER_SHARED_SECRET`, `APP_URL` and `ADMIN_ALERT_EMAILS` in Base44's Secrets (how: `docs/BASE44_SETUP.md`, *Storing secrets*).
 
 `LEDGER_URL` is the ledger's public https address. `ADMIN_ALERT_EMAILS` is one or more registered users'
 addresses, comma separated. Push notifications: run `npm run vapid-keys` on your computer and set
@@ -76,10 +73,10 @@ Only once the image service's cost per image is confirmed (Blockers 14 and 15). 
 ledger container (most hosts have a "run command" or console option):
 
 ```bash
-node dist/setPrice.js --model base44.generate-image --unit image --credits 5 --direct-cost-usd 0.004 --lowest-credit-price-usd 0.01
+node dist/setPrice.js --model base44.generate-image --unit image --direct-cost-usd 0.004 --lowest-credit-price-usd 0.0033
 ```
 
-The numbers above are placeholders. It refuses a price below the margin floor and tells you the minimum.
+The numbers above are placeholders: use the confirmed cost, and the cheapest price of one credit among the plans and packs on sale (Admin > Model prices shows it). Leave out `--credits` to use the standard charge (cost + 20%, at $0.001 a credit). It refuses a price below the floor and tells you the minimum.
 
 Check: Setup status shows **Model prices: Done**.
 

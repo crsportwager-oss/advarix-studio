@@ -74,15 +74,11 @@ For reference, Studio asks for these five permissions, and no others:
 1. In the app's dashboard, open **App settings → Basic**. Copy the **App ID** (digits only). Click **Show** next to **App Secret** and copy it too.
 
    **Never paste the App Secret into a chat, an email or a document.** Anyone who has it can act as your app.
-2. On your computer, in the Studio project folder, run each command below. Paste the value when asked:
+2. Store each value in Base44's Secrets, under exactly these names:
 
-   ```bash
-   base44 secrets set META_APP_ID
-   ```
+   Add `META_APP_ID` in Base44's Secrets (how: `docs/BASE44_SETUP.md`, *Storing secrets*).
 
-   ```bash
-   base44 secrets set META_APP_SECRET
-   ```
+   Add `META_APP_SECRET` in Base44's Secrets (how: `docs/BASE44_SETUP.md`, *Storing secrets*).
 
 3. `META_TOKEN_KEY` is a key you make yourself. Studio uses it to lock up each workspace's Meta sign-in before storing it. Make a long random one:
 
@@ -90,11 +86,9 @@ For reference, Studio asks for these five permissions, and no others:
    openssl rand -base64 48
    ```
 
-   Then store it (paste the output when asked):
+   Then store the output:
 
-   ```bash
-   base44 secrets set META_TOKEN_KEY
-   ```
+   Add `META_TOKEN_KEY` in Base44's Secrets (how: `docs/BASE44_SETUP.md`, *Storing secrets*).
 
    Keep it only in Base44. If it's ever changed, every workspace has to connect Meta again.
 

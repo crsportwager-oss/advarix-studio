@@ -2206,7 +2206,7 @@
         "label": "Push notification keys",
         "status": "missing",
         "detail": "VAPID_PUBLIC_KEY and VAPID_PRIVATE_KEY aren't set.",
-        "fix": "Run npm run vapid-keys on your computer, then base44 secrets set VAPID_PUBLIC_KEY and VAPID_PRIVATE_KEY (and APP_URL).",
+        "fix": "Run npm run vapid-keys on your computer, then add VAPID_PUBLIC_KEY and VAPID_PRIVATE_KEY (and APP_URL) in Base44's Secrets.",
         "unlocks": "Push notifications on phones and browsers"
       },
       {
@@ -2230,7 +2230,7 @@
         "label": "Video (Runway)",
         "status": "off",
         "detail": "RUNWAY_API_KEY isn't set. Optional: this format stays off until it is.",
-        "fix": "Make a key in your Runway developer account, then run: base44 secrets set RUNWAY_API_KEY (see docs/PROVIDERS.md).",
+        "fix": "Make a key in your Runway developer account, then add RUNWAY_API_KEY in Base44's Secrets (see docs/PROVIDERS.md).",
         "unlocks": "Video in each project's Create tab",
         "optional": true
       },
