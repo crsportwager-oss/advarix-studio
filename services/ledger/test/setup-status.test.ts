@@ -121,3 +121,23 @@ describe('setup status', () => {
     expect(broken.status).toBe('missing');
   });
 });
+
+describe('video in setup status', () => {
+  it('checks the video price only once a Runway key is set', async () => {
+    // @ts-expect-error plain JavaScript module from the Base44 app
+    const { setupFacts } = await import('../../../src/lib/setup-status.server.js');
+    const base: Record<string, string> = { LEDGER_URL: 'https://ledger.example.com', LEDGER_SHARED_SECRET: 's'.repeat(40) };
+    const run = (extra: Record<string, string>) => setupFacts({
+      context: {}, read: (k: string) => ({ ...base, ...extra })[k], tickRuns: async () => [],
+      fetchImpl: async () => new Response(JSON.stringify({ data: { ok: true, database: 'ok' } })),
+      ledgerApi: { prices: async (ids: string[]) => ids.filter((i) => i === 'base44.generate-image').map((i) => ({ provider_model_id: i })) },
+      vapid: async () => null, appUrl: () => null,
+    });
+    expect((await run({})).prices.map((p: { id: string }) => p.id)).toEqual(['base44.generate-image']);
+    const withKey = await run({ RUNWAY_API_KEY: 'key_'.padEnd(40, 'x') });
+    expect(withKey.prices).toEqual([
+      { id: 'base44.generate-image', label: 'Image', priced: true },
+      { id: 'runway.video', label: 'Video', priced: false },
+    ]);
+  });
+});

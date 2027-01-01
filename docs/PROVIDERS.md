@@ -7,9 +7,22 @@ its current pricing, its commercial-use terms and that the endpoint is still liv
 | Format | Status | Planned API | Alternatives | Avoid | You'll need |
 |---|---|---|---|---|---|
 | Images | **Connected** | Base44 image generation (`Core.GenerateImage`, built into the platform) | None needed yet | — | Nothing extra; it bills the app's Base44 credits. Confirm its commercial terms (OWNER_CHECKLIST) |
-| Video | Coming soon | **Runway API**: strong quality, and one account also reaches other video models, which makes a later switch easier | Luma API; Google's video generation through the Gemini API (check which models are live: the Veo preview models were reported shut down in October 2026) | OpenAI's Sora API: reported discontinued on 24 September 2026 | A Runway developer account, billing and an API key |
+| Video | **Built, waiting for a key** | **Runway API**: strong quality, and one account also reaches other video models, which makes a later switch easier | Luma API; Google's video generation through the Gemini API (check which models are live: the Veo preview models were reported shut down in October 2026) | OpenAI's Sora API: reported discontinued on 24 September 2026 | A Runway developer account, billing and an API key |
 | Voice | Coming soon | **ElevenLabs API**: leading voice quality, 70+ languages, voice cloning and dubbing | Google Cloud Text-to-Speech (largest choice of voices and languages; needs a Google Cloud project) | OpenAI's text-to-speech models: reported scheduled for shutdown on 6 January 2027 | An ElevenLabs account on a plan that allows commercial use (free tiers don't), and an API key |
 | Ads | Coming soon | Made from Studio's own images, video and voice, with ad copy written by the **Claude API** (Anthropic). Sent to ad accounts through the **Meta Marketing API**, **Google Ads API** and **TikTok API for Business** | Start with one ad platform (Meta reaches Facebook and Instagram) | — | An Anthropic API key; a Meta developer app with Marketing API access; a Google Ads developer token; TikTok business onboarding (TikTok doesn't onboard personal accounts or individual developers) |
+
+## Switching on video (Runway)
+
+Video is built and tested against a stand-in for Runway, with no paid calls. To switch it on:
+
+1. Create a Runway developer account, add billing, and make an API key.
+2. Store it: `base44 secrets set RUNWAY_API_KEY`. Video then appears in each project's Create tab, but it can't run until step 3.
+3. Set its price per second on the ledger host, from Runway's confirmed cost:
+   `npm run set-price -- --model runway.video --unit second --credits <n> --direct-cost-usd <cost per second> --lowest-credit-price-usd <cheapest credit price>`.
+4. Make one short test video. If Runway rejects the request, check the settings block at the top of `src/lib/providers/runway-client.js` (model name, version header, ratio values) against Runway's current API reference; those were taken from public docs and weren't confirmed with a live key.
+5. Set `launched: true` on the video model in `src/lib/models.js`, and change Video in `src/lib/formats.js` to `status: "available"` and `api: "Runway API"`. The landing page then shows Video as **Available now** (a test checks that these agree).
+
+How it works: approving a video holds the credits and sends the job to Runway, then returns at once. The open Create tab checks every 10 seconds (Runway asks for no more than one check every 5 seconds), and the 15-minute background run checks too, so a video finishes even if nobody is watching. The finished MP4 (50 MB at most) is saved to the project's assets, and only its seconds are charged. A refusal or failure charges nothing. A job still unfinished after 30 minutes is stopped by the ledger without charge, and cancelled at Runway.
 
 ## Rules every new provider follows (Section 11)
 

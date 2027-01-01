@@ -58,3 +58,24 @@ describe('job states', () => {
     expect([...FINAL_STATES].every((s) => s in JOB_STATES)).toBe(true);
   });
 });
+
+describe('video requests', () => {
+  it('needs a length of 5 or 10 seconds, a shape, and at most one start image', async () => {
+    // @ts-expect-error plain JavaScript module from the Base44 app
+    const { checkGenerationRequest: check } = await import('../../../src/lib/job-rules.js');
+    // @ts-expect-error plain JavaScript module from the Base44 app
+    const { getModel, jobDeadlineSeconds } = await import('../../../src/lib/models.js');
+    const video = getModel('runway.video');
+    const ok = { model: video, prompt: 'A serum bottle turning slowly', count: 5, ratio: 'portrait' };
+    expect(check(ok)).toEqual([]);
+    expect(check({ ...ok, count: 10, ratio: 'landscape' })).toEqual([]);
+    expect(check({ ...ok, count: 7 }).map((p: { message: string }) => p.message)).toEqual(['Choose a length of 5 or 10 seconds.']);
+    expect(check({ ...ok, ratio: null }).map((p: { message: string }) => p.message)).toEqual(['Choose landscape or portrait.']);
+    expect(check({ ...ok, ratio: 'square' }).map((p: { message: string }) => p.message)).toEqual(['Choose landscape or portrait.']);
+    const img = (id: string) => ({ asset: { id, name: `${id}.png`, type: 'image', status: 'ready' }, licence: { commercial_use: true } });
+    expect(check({ ...ok, references: [img('a'), img('b')] }).map((p: { message: string }) => p.message)).toContain('Use at most one image to start the video from.');
+    expect(video.launched).toBe(false);
+    expect(jobDeadlineSeconds(video)).toBe(1800);
+    expect(jobDeadlineSeconds(getModel('base44.generate-image'))).toBe(900);
+  });
+});

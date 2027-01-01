@@ -21,12 +21,13 @@ describe('wording about money', () => {
 });
 
 describe('landing page', () => {
-  it('shows a format as available only while a model of that kind exists, and names planned APIs as planned', async () => {
+  it('shows a format as available only while a launched model of that kind exists, and names planned APIs as planned', async () => {
     // @ts-expect-error plain JavaScript module from the Base44 app
     const { MODELS } = await import('../../../src/lib/models.js');
     // @ts-expect-error plain JavaScript module from the Base44 app
     const { FORMATS } = await import('../../../src/lib/formats.js');
-    const units = new Set(MODELS.map((m: { unit: string }) => m.unit));
+    // Available only once a model of that kind is launched (tested with a real job), not merely added.
+    const units = new Set(MODELS.filter((m: { launched?: boolean }) => m.launched).map((m: { kind: string }) => m.kind));
     for (const f of FORMATS as { id: string; status: string; api: string }[]) {
       expect(f.status === 'available', f.id).toBe(units.has(f.id));
       if (f.status !== 'available') expect(f.api, f.id).toMatch(/\(planned\)$/);

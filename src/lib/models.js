@@ -12,8 +12,31 @@ export const MODELS = [
     provider: "Base44 (Core.GenerateImage)",
     // Commercial-use terms for its outputs haven't been confirmed yet (docs/BLOCKERS.md), so outputs start with no licence.
     termsVerified: false,
+    // Shown as "Available now" on the landing page (src/lib/formats.js; a test keeps them in step).
+    launched: true,
+  },
+  {
+    id: "runway.video",
+    kind: "video",
+    label: "Video",
+    description: "Makes a short MP4 clip from your description, optionally starting from one of your images.",
+    // Priced per second of video; a job's count is its length in seconds.
+    unit: "second",
+    durations: [5, 10],
+    maxCount: 10,
+    maxReferences: 1,
+    ratios: { landscape: "Landscape 16:9", portrait: "Portrait 9:16" },
+    provider: "Runway API",
+    termsVerified: false,
+    // Runs only once RUNWAY_API_KEY is set and the ledger has a price for it. Set launched to true after a
+    // real test job, to show Video as "Available now" on the landing page.
+    launched: false,
+    async: true,
   },
 ];
+
+/** The job deadline (Section 34): video takes minutes, so it gets longer before the ledger stops it. */
+export const jobDeadlineSeconds = (model) => (model?.kind === "video" ? 1800 : 900);
 
 export const getModel = (id) => MODELS.find((m) => m.id === id) ?? null;
 

@@ -34,9 +34,11 @@ export async function setupFacts({ context, read = (k) => secrets.get(k), fetchI
   }
   if (facts.health?.reached && secret) {
     try {
-      const prices = await ledgerApi.prices(MODELS.map((m) => m.id));
+      // Only models that are offered: video counts once RUNWAY_API_KEY is set.
+      const offered = MODELS.filter((m) => m.kind !== "video" || String(read("RUNWAY_API_KEY") ?? "").trim().length >= 20);
+      const prices = await ledgerApi.prices(offered.map((m) => m.id));
       facts.signed = "ok";
-      facts.prices = MODELS.map((m) => ({ id: m.id, label: m.label, priced: prices.some((p) => p.provider_model_id === m.id) }));
+      facts.prices = offered.map((m) => ({ id: m.id, label: m.label, priced: prices.some((p) => p.provider_model_id === m.id) }));
     } catch (error) {
       facts.signed = error instanceof LedgerError && error.code === "UNAUTHENTICATED" ? "mismatch" : "error";
     }
