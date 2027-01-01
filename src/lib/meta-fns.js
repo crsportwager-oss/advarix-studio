@@ -1,5 +1,6 @@
 // Server functions for Meta: connecting a workspace's account (owners and admins), choosing the ad
 // account and Page, and sending an ad as a paused campaign. Tokens never leave the server.
+import { noteAuthFailure } from "@/lib/ad-connection-auth";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { logActivity } from "@/lib/activity.server";
@@ -69,6 +70,7 @@ export const listMetaChoices = createServerFn({ method: "GET" })
       const [adAccounts, pages] = await Promise.all([client.adAccounts(), client.pages()]);
       return { adAccounts, pages };
     } catch (error) {
+      await noteAuthFailure(entities, await metaConnectionOf(entities, workspace.id), error);
       throw asAccess(error);
     }
   });
@@ -89,6 +91,7 @@ export const chooseMetaAccount = createServerFn({ method: "POST" })
       await logActivity({ context, entities, tenantId: workspace.id, action: "adaccount.choose", target: { type: "ad_account", id: account.id, name: account.name } });
       return { connection: connectionView(updated) };
     } catch (error) {
+      await noteAuthFailure(entities, await metaConnectionOf(entities, workspace.id), error);
       throw asAccess(error);
     }
   });
@@ -138,6 +141,7 @@ export const publishAdToMeta = createServerFn({ method: "POST" })
       }
       return { ...result, lockMinutes: SEND_LOCK_MINUTES };
     } catch (error) {
+      await noteAuthFailure(entities, await metaConnectionOf(entities, workspace.id), error);
       throw asAccess(error);
     }
   });

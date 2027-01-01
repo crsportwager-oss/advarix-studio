@@ -52,3 +52,28 @@ test("a ready TikTok ad's videos are uploaded with the chosen name and picture",
   expect(body).toContain("a_sq");
   await expect(page.getByText(/Uploaded 1 video to TikTok ad account 7001234567890/)).toBeVisible();
 });
+
+test("when TikTok refuses Studio's access, Settings and the Ads tab ask to connect again", async ({ page }) => {
+  const answers = JSON.parse(await import("node:fs").then((fs) => fs.readFileSync(new URL("./fixtures/server-answers.json", import.meta.url), "utf8")));
+  const tiktok = structuredClone(answers.getTikTokConnection);
+  tiktok.connection.needsReconnect = true;
+  await page.route("**/_serverFn/**", async (route) => {
+    const id = new URL(route.request().url()).pathname.split("/_serverFn/")[1];
+    const name = JSON.parse(Buffer.from(decodeURIComponent(id), "base64url").toString()).export.split("_createServerFn")[0];
+    return name === "getTikTokConnection" ? route.fulfill({ json: { result: tiktok } }) : route.fallback();
+  });
+  await page.goto(`/w/${T}/settings`);
+  await settle(page);
+  const card = page.getByRole("region", { name: "TikTok ad account" });
+  await expect(card.getByText(/TikTok refused Studio's access, so nothing can be sent/)).toBeVisible();
+  await expect(card.getByRole("button", { name: "Connect again" })).toBeVisible();
+  await expect(card.getByText(/^Ready:/)).toHaveCount(0);
+  await expect(card.getByRole("button", { name: "Change ad account" })).toHaveCount(0);
+  await card.screenshot({ path: "test-results/tiktok-refused.png" });
+
+  await page.goto(`/w/${T}/projects/${P}?tab=ads`);
+  await settle(page);
+  await page.getByRole("button", { name: /Serum TikTok/ }).click();
+  await expect(page.getByText(/TikTok refused Studio's access\. To upload this ad's videos to TikTok,/)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Upload to TikTok" })).toHaveCount(0);
+});

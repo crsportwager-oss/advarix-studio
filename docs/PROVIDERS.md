@@ -120,6 +120,10 @@ Setup (the step-by-step version, with what each message means, is `docs/TIKTOK_S
 3. Store the secrets: `base44 secrets set TIKTOK_APP_ID`, `TIKTOK_APP_SECRET` and `TIKTOK_TOKEN_KEY` (a long random value, for example from `openssl rand -base64 48`; changing it later means reconnecting). `APP_URL` must be set.
 4. Connect an ad account, upload one ad with a video under about 10 MB (TikTok's advice for uploads by link), and check the video and identity appear in TikTok Ads Manager. The requests follow TikTok's official SDK and a field-by-field mirror of TikTok's documentation (the open-source Go SDK `bububa/tiktok-business`). They haven't yet been tried against a real account: see the VERIFY line at the top of `src/lib/providers/tiktok-ads.js`.
 
+### When a platform refuses Studio's access
+
+If Meta, Google Ads or TikTok turns down a workspace's stored sign-in (access removed on the platform, the sign-in cancelled there, or the stored sign-in no longer readable), Studio marks the connection. Settings then says "… refused Studio's access" with a **Connect again** button, and the Ads tab asks for that instead of offering to send. Connecting again or disconnecting clears the mark.
+
 ## Setup status
 
 The platform admin's **Setup status** page (`/admin/setup`) lists video, voice, Meta, Google Ads and TikTok as optional items. While unset they show as "Optional, not set up" and don't count against the total. A key too short to be real shows as needing fixing. For Meta, the page:

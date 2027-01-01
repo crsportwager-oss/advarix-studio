@@ -216,5 +216,6 @@ Each message below is what Studio shows, word for word.
 | "Meta refused the ad: …" | Meta's ad policies | Change the ad as Meta's message says |
 | "Meta is busy or unavailable: …" | Temporary | Try again in a few minutes |
 | "The Meta connection has expired or was removed. Connect again in Settings." | The sign-in ran out (about 60 days), or was removed in Facebook's settings | Connect again |
+| "Meta refused Studio's access. Connect again." (Settings) / "Meta refused Studio's access. Connect again in Settings." | Meta turned down the stored sign-in, for example after access was removed in Facebook's settings | Click **Connect again** in Settings |
 
 **If something fails, send me:** the exact message, which step you were on, and what Ads Manager shows. **Don't send** the App Secret, the token key, or screenshots showing them.

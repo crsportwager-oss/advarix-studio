@@ -28,7 +28,7 @@ export function GoogleConnection({ tenantId }) {
   const q = useQuery(googleQuery(tenantId));
   const conn = q.data?.connection;
   const [pick, setPick] = useState({ customerId: "", open: false });
-  const choosing = Boolean(conn && (!conn.adAccount || pick.open));
+  const choosing = Boolean(conn && !conn.needsReconnect && (!conn.adAccount || pick.open));
   const choices = useQuery({ queryKey: ["ws", tenantId, "google-accounts"], queryFn: () => listGoogleAccounts({ data: { tenantId } }), enabled: choosing && Boolean(q.data?.canManage), retry: false });
   const refresh = () => qc.invalidateQueries({ queryKey: ["ws", tenantId, "google"] });
 
@@ -85,6 +85,7 @@ export function GoogleConnection({ tenantId }) {
               </div>
             )}
           </dl>
+          {conn.needsReconnect && <p role="status" className="text-destructive">Google Ads refused Studio's access, so nothing can be sent until someone connects again. This happens when access is removed in Google Ads or the sign-in is cancelled there.</p>}
           {canManage && choosing && (
             <div className="space-y-3 rounded-lg border border-border p-3">
               {choices.isPending ? <p className="text-muted-foreground">Loading your Google Ads accounts…</p>
@@ -109,11 +110,12 @@ export function GoogleConnection({ tenantId }) {
           )}
           {canManage && (
             <div className="flex flex-wrap gap-2">
-              {conn.adAccount && !pick.open && <Button size="sm" variant="outline" onClick={() => setPick((p) => ({ ...p, open: true }))}>Change account</Button>}
+              {conn.needsReconnect && <Button size="sm" onClick={() => connect.mutate()} disabled={connect.isPending}>{connect.isPending && <Loader2 className="h-4 w-4 animate-spin" />}Connect again</Button>}
+              {conn.adAccount && !conn.needsReconnect && !pick.open && <Button size="sm" variant="outline" onClick={() => setPick((p) => ({ ...p, open: true }))}>Change account</Button>}
               <Button size="sm" variant="ghost" className="text-destructive" onClick={() => disconnect.mutate()} disabled={disconnect.isPending}>Disconnect</Button>
             </div>
           )}
-          {conn.adAccount && <p className="flex items-center gap-1.5 text-xs text-emerald-400"><CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />Ready: ads can be sent from any project's Ads tab.</p>}
+          {conn.adAccount && !conn.needsReconnect && <p className="flex items-center gap-1.5 text-xs text-emerald-400"><CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />Ready: ads can be sent from any project's Ads tab.</p>}
         </div>
       )}
     </section>

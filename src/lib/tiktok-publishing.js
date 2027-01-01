@@ -1,6 +1,7 @@
 // The steps behind connecting TikTok and uploading an ad's videos and identity to it, with every outside
 // dependency passed in (entities, fetch), so they're tested end to end against a fake TikTok. No campaign
 // is created: the customer finishes the ad in TikTok Ads Manager with what Studio uploaded.
+import { noteAuthFailure } from "@/lib/ad-connection-auth";
 import { checkAdFor } from "@/lib/ad-specs";
 import { decryptToken, encryptToken, sha256Hex, verifyState } from "@/lib/providers/meta-ads";
 import { TIKTOK, TIKTOK_ADS_MANAGER, TikTokError, exchangeTikTokCode, libraryName, tiktokClient } from "@/lib/providers/tiktok-ads";
@@ -28,7 +29,7 @@ export const bigTikTokVideos = (videos) => videos.filter((v) => Number(v.size_by
 export const tiktokConnectionOf = async (entities, workspaceId) =>
   (await entities.AdAccountConnection.filter({ tenant_id: workspaceId, platform: "tiktok" }, "-created_date", 5)).find((c) => c.tenant_id === workspaceId) ?? null;
 
-export const TIKTOK_DISCONNECT_PATCH = { status: "disconnected", token_encrypted: "", token_expires_at: null, oauth_nonce_hash: "", oauth_nonce_expires_at: null, identity_id: "", identity_name: "", identity_avatar_asset_id: "" };
+export const TIKTOK_DISCONNECT_PATCH = { status: "disconnected", auth_failed_at: null, token_encrypted: "", token_expires_at: null, oauth_nonce_hash: "", oauth_nonce_expires_at: null, identity_id: "", identity_name: "", identity_avatar_asset_id: "" };
 
 /** Disconnects the workspace's TikTok connection if this person made it (they left or were removed). */
 export async function disconnectTikTokOf(entities, workspaceId, email) {
@@ -45,6 +46,7 @@ export function tiktokConnectionView(c) {
   return {
     adAccount: c.ad_account_id ? { id: c.ad_account_id, name: c.ad_account_name || c.ad_account_id } : null,
     identityName: c.identity_name || null,
+    needsReconnect: Boolean(c.auth_failed_at),
     connectedBy: c.connected_by_email ?? null,
     connectedAt: c.connected_at ?? null,
   };
@@ -69,7 +71,7 @@ export async function completeTikTokConnect({ entities, state, authCode, setting
     // The chosen ad account stays chosen if this sign-in can still reach it; so does the identity.
     const keep = conn.ad_account_id && advertiserIds.includes(conn.ad_account_id);
     await entities.AdAccountConnection.update(conn.id, {
-      status: "connected", token_encrypted: await encryptToken(token, settings.tokenKey), token_expires_at: null,
+      status: "connected", auth_failed_at: null, token_encrypted: await encryptToken(token, settings.tokenKey), token_expires_at: null,
       provider_user_id: null, provider_user_name: null, connected_by_email: s.email, connected_at: new Date(now).toISOString(),
       ...(keep ? {} : { ad_account_id: advertiserIds.length === 1 ? advertiserIds[0] : "", ad_account_name: "", identity_id: "", identity_name: "", identity_avatar_asset_id: "" }),
     });
@@ -151,6 +153,7 @@ export async function uploadAdToTikTok({ entities, workspaceId, ad, chosen, avat
     const done = await save({ status: "uploaded", uploaded_video_ids: uploaded, identity_id: identityId, identity_name: name, finished_at: new Date(now).toISOString() });
     return { publish: tiktokPublishView({ ...publish, ...done }) };
   } catch (error) {
+    await noteAuthFailure(entities, conn, error, now);
     const part = uploaded.length ? ` ${uploaded.length} of ${videos.length} video${videos.length === 1 ? " was" : "s were"} uploaded before it stopped; they're in the ad account's library.` : "";
     const failed = await save({ status: "failed", uploaded_video_ids: uploaded, error_message: `${String(error?.message ?? "Uploading to TikTok failed.").replace(/([^.!?])$/, "$1.")}${part}`.slice(0, 500), finished_at: new Date(now).toISOString() });
     return { publish: tiktokPublishView({ ...publish, ...failed }) };

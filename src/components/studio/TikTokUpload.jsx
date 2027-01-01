@@ -38,11 +38,15 @@ export function TikTokUpload({ tenantId, ad, ready, dirty, hasFile, creatives = 
   if (!q.data || !ad) return null;
   const { configured, canManage, publishes } = q.data;
   if (!configured) return null;
-  const linked = Boolean(conn?.adAccount);
+  const linked = Boolean(conn?.adAccount) && !conn.needsReconnect;
 
   return (
     <div className="space-y-2 border-t border-border pt-2">
-      {!linked ? (
+      {conn?.needsReconnect ? (
+        <p className="text-xs text-destructive">
+          TikTok refused Studio's access. To upload this ad's videos to TikTok, {canManage ? <Link to="/w/$tenantId/settings" params={{ tenantId }} className="underline">connect again in Settings</Link> : "an owner or admin needs to connect again in Settings"}.
+        </p>
+      ) : !linked ? (
         <p className="text-xs text-muted-foreground">
           To upload this ad's videos to TikTok, {canManage ? <Link to="/w/$tenantId/settings" params={{ tenantId }} className="underline">connect a TikTok ad account in Settings</Link> : "an owner or admin needs to connect a TikTok ad account"}.
         </p>

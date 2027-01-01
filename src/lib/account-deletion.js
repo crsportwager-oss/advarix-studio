@@ -15,7 +15,7 @@ export const PERSON_CLEAR = [
   ["Ad", "created_by_email"], ["Ad", "updated_by_email"],
   ["AdPublish", "sent_by_email"],
   // Their Meta sign-in stops being used: the connection is disconnected and its token erased.
-  ["AdAccountConnection", "connected_by_email", { status: "disconnected", token_encrypted: "", token_expires_at: null, provider_user_id: null, provider_user_name: null, oauth_nonce_hash: "", identity_id: "", identity_name: "" }],
+  ["AdAccountConnection", "connected_by_email", { status: "disconnected", token_encrypted: "", token_expires_at: null, provider_user_id: null, provider_user_name: null, oauth_nonce_hash: "", identity_id: "", identity_name: "", auth_failed_at: null }],
   ["Membership", "invited_by"],
   ["CreditPurchase", "buyer_email"], ["Subscription", "buyer_email"], ["Subscription", "canceled_by"],
   ["ActivityEvent", "actor_email", { actor_name: DELETED_USER }],

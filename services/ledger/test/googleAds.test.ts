@@ -257,6 +257,36 @@ describe('sending an ad to Google Ads', () => {
     expect(unknownCountry.r.publish).toMatchObject({ status: 'failed', error_message: expect.stringMatching(/ZZ/) });
   });
 
+  it('says the outcome is unknown only when the create request itself went unanswered', async () => {
+    const geoLost = await send({ google: fakeGoogle([[/token/, () => ({ access_token: 'A' })], [/googleAds:search/, () => { throw Object.assign(new Error('timeout'), { name: 'TimeoutError' }); }]]) });
+    expect(geoLost.r.publish.status).toBe('failed');
+    expect(geoLost.r.publish.error_message).not.toMatch(/can't tell/);
+    expect(geoLost.store.AdPublish![0]!.cleaned_up).toBeNull();
+  });
+
+  it('names Google\'s own image limit when an image is too big', async () => {
+    const big = google();
+    const fetchFn = async (url: string, init?: RequestInit) => (url.startsWith('https://files.example') ? new Response(new Uint8Array(1), { headers: { 'content-length': String(6 * 1024 * 1024) } }) : big.fetchFn(url, init));
+    const r = await send({ google: { ...big, fetchFn } });
+    expect(r.r.publish.error_message).toBe("An image is over Google Ads' 5 MB limit.");
+  });
+
+  it('marks the connection as refused when Google turns down the sign-in, and connecting clears it', async () => {
+    const revoked = fakeGoogle([[/POST oauth2\.googleapis\.com\/token/, () => new Response(JSON.stringify({ error: 'invalid_grant' }), { status: 400 })]]);
+    const conn = await connected();
+    const f = fakeEntities({ AdAccountConnection: [conn] });
+    await expect(sendAdToGoogle({ entities: f.entities, workspaceId: 'ws1', ad: AD, chosen: [LAND, SQ], bannedTerms: [], conn, settings: SETTINGS, input: { dailyBudget: 20, maxCpc: 1, countries: ['CA'], notEuPolitical: true }, email: 'o@example.com', fetchFn: revoked.fetchFn, now: NOW })).rejects.toMatchObject({ kind: 'auth' });
+    // The refusal is noted by the server function around the send (no record was made yet); noteAuthFailure is tested directly.
+    // @ts-expect-error plain JavaScript module from the Base44 app
+    const { noteAuthFailure } = await import('../../../src/lib/ad-connection-auth.js');
+    expect(await noteAuthFailure(f.entities, conn, { kind: 'auth' }, NOW)).toBe(true);
+    const marked = f.store.AdAccountConnection![0]!;
+    expect(googleConnectionView(marked)).toMatchObject({ needsReconnect: true });
+    expect(await noteAuthFailure(f.entities, marked, { kind: 'auth' }, NOW)).toBe(false);
+    expect(await noteAuthFailure(f.entities, { ...conn, auth_failed_at: null }, { kind: 'technical' }, NOW)).toBe(false);
+    expect(await noteAuthFailure(f.entities, { ...conn, status: 'disconnected' }, { kind: 'auth' }, NOW)).toBe(false);
+  });
+
   it('asks to connect again when the stored sign-in no longer opens', async () => {
     await expect(send({ conn: { ...(await connected()), token_encrypted: 'v1.bad.seal' } })).rejects.toMatchObject({ kind: 'auth' });
     await expect(send({ conn: null })).rejects.toThrow(/Choose the Google Ads account/);
