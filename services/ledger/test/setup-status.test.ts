@@ -50,7 +50,7 @@ describe('setup status', () => {
     expect(required.every((i: any) => i.fix === null)).toBe(true);
     // Optional formats and Meta are "off", not gaps.
     expect(items.filter((i: any) => i.optional).map((i: any) => [i.id, i.status])).toEqual([['stripe_renewals', 'off'], ['video_key', 'off'], ['voice_key', 'off'], ['meta_app', 'off'], ['google_ads', 'off'], ['tiktok', 'off']]);
-    expect(setupSummary(items)).toEqual({ done: 12, total: 12, problems: 0, off: 6 });
+    expect(setupSummary(items)).toEqual({ done: 13, total: 13, problems: 0, off: 6 });
     expect(f.calls).toEqual(['https://ledger.example.com/health']);
   });
 
@@ -258,5 +258,15 @@ describe('legal pages in setup status', () => {
     expect(byId(none).legal_pages).toMatchObject({ status: 'missing', optional: false, detail: "The privacy policy and terms of service aren't published yet.", fix: expect.stringMatching(/Admin > Legal review.*<APP_URL>\/privacy and <APP_URL>\/terms-of-service/) });
     const one = setupChecklist(await facts({ legalPages: { privacy: { raw: 'Policy' }, terms: { raw: '<!-- x -->' } } }).run());
     expect(byId(one).legal_pages.detail).toBe("The terms of service isn't published yet.");
+  });
+});
+
+describe('tax setup check', () => {
+  it('is fine with no registration, and a problem when one is in force but tax can\'t be collected', async () => {
+    const base = await facts().run();
+    const tax = (over: object) => setupChecklist({ ...base, ...over }).find((i: { id: string }) => i.id === 'tax');
+    expect(tax({})).toMatchObject({ status: 'ok', fix: null });
+    expect(tax({ tax: { activeRegistrations: 1 } })).toMatchObject({ status: 'problem' });
+    expect(tax({ tax: { activeRegistrations: 1 } }).detail).toContain("can't add tax");
   });
 });

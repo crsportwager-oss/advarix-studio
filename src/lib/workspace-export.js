@@ -36,6 +36,8 @@ export const EXPORT_TABLES = {
   generations: { entity: "Generation", label: "Generations", drop: ["idempotency_key"] },
   credit_purchases: { entity: "CreditPurchase", label: "Credit purchases" },
   subscriptions: { entity: "Subscription", label: "Subscriptions" },
+  tax_records: { entity: "TaxRecord", label: "Tax records", drop: ["key"] },
+  tax_exemptions: { entity: "TaxExemption", label: "Tax exemptions", drop: ["recorded_by_email"] },
   refund_requests: { entity: "RefundRequest", label: "Refund requests", drop: ["attachments", "provider_payment_id", "history"] },
   escalation_events: { entity: "EscalationEvent", label: "Escalations" },
   activity: { entity: "ActivityEvent", label: "Activity log" },

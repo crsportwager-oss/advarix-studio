@@ -17,9 +17,29 @@ The plan and status for the owner's "Master legal, refund, tax and terms of serv
 | 5 | Legal document version control and the Legal Review dashboard | **Built** (this file's first PR) |
 | 3, 4 | Drafts: Terms of Service, Refund, Tax, Cookie and Acceptable Use policies; outlines for the five contract templates; privacy policy review notes | **Built**: starter drafts in `src/content/legal/drafts/`, loaded from the dashboard; notes in `docs/PRIVACY_REVIEW_NOTES.md` |
 | 1 | Refund requests: customers ask, administrators decide, refunds go through the payment processor, completed only when it confirms | Built |
-| 2 | Tax settings, registrations, product classes, transaction tax records and exports | Planned |
+| 2 | Tax settings, registrations, product classes, transaction tax records and exports | Built |
 | 6, 7 | Acceptance records at sign-up and purchase, re-acceptance prompts, checkout disclosures and links | Planned |
 | 8 | Testing: the owner's test-mode checks | Planned |
+
+## Phase 2: tax records
+
+Owner's decision: **records now, collection later.** Base44's Stripe checkout can't add a tax amount, so Studio collects no tax, and customers are told so next to every price: "No sales tax is added at checkout: the price shown is the total you pay." Nothing in Studio is tax advice, and no registration is assumed.
+
+**Admin > Tax** (finance staff and administrators):
+
+- **Transactions:** a `TaxRecord` for every credit pack sale, every plan payment (each month for monthly plans, each year for yearly ones), and every refund. Refunds are negative. A pack refunded in Stripe without a refund request is recorded with its amount left blank, "to confirm in Stripe", because Studio doesn't know whether it was partial. Each record is written once by the 15-minute background run (or **Update records**) and never changed. It keeps the processor reference, the product class, "tax collected: no" and the reason. The customer's location is recorded as unknown, because checkout doesn't collect a billing address.
+- **Totals and CSV export** for any dates. Spreadsheet formulas are stopped in the CSV. Each export is logged in Admin audit.
+- **Registrations** (administrators only): country, state or province, kind of tax, number, dates, filing frequency, and where the details come from, with a confirmation tick. Recording one doesn't start collecting tax. Setup status then shows a problem, because checkout still can't add tax.
+- **Exemption certificates** (administrators only), kept ready for when tax is collected.
+- **What Studio sells:** descriptions of the three products for the accountant. They are not official tax codes.
+
+Tax records are kept when a workspace is deleted (they hold no personal data) and are included in the workspace's data export.
+
+### Owner steps
+
+1. Give your accountant a CSV from **Admin > Tax > Export CSV**, and ask where Advarix must register: US states where sales pass economic-nexus thresholds, and Canada if you sell there.
+2. When a registration is issued, record it under **Registrations**. Setup status will show a problem until checkout can add tax.
+3. Then ask me to move checkout to Stripe Tax (or another checkout that can add tax), and collection can be switched on.
 
 ## Phase 1: refund requests
 

@@ -3755,7 +3755,8 @@
       "pricing.edit": true,
       "admin.only": true,
       "refunds.view": true,
-      "refunds.manage": true
+      "refunds.manage": true,
+      "tax.view": true
     }
   },
   "getPricingCentre": {
@@ -4832,5 +4833,107 @@
   },
   "decideRefundRequest": {
     "status": "refund_pending"
+  },
+  "getTaxOverview": {
+    "seller": {
+      "name": "Advarix Technologies Inc.",
+      "address": "8 The Green, STE R, Dover, Delaware 19901, USA",
+      "incorporated_in": "Delaware, USA"
+    },
+    "classes": {
+      "credit_pack": "Prepaid credits for AI content generation (digital service)",
+      "subscription": "Software-as-a-service subscription with monthly credits",
+      "custom_development": "Custom software development (professional services)"
+    },
+    "disclosure": "No sales tax is added at checkout: the price shown is the total you pay.",
+    "status": {
+      "collecting": false,
+      "registered": false,
+      "reason": "Not collected: checkout can't add tax, and no registration is in force"
+    },
+    "registrations": [],
+    "exemptions": [],
+    "totals": {
+      "usd": {
+        "sales_minor": 14800,
+        "refunds_minor": -9900,
+        "net_minor": 4900,
+        "tax_minor": 0,
+        "sales": 2,
+        "refunds": 1,
+        "unknown_refunds": 0
+      }
+    },
+    "records": [
+      {
+        "key": "refund-request:rr_demo_02",
+        "type": "refund",
+        "source": "credit_pack",
+        "tenant_id": "ws_demo",
+        "occurred_at": "2026-12-11T09:00:05Z",
+        "description": "Refund: 10,000 credits (Growth pack)",
+        "tax_class": "Prepaid credits for AI content generation (digital service)",
+        "currency": "usd",
+        "net_minor": -9900,
+        "tax_minor": 0,
+        "total_minor": -9900,
+        "tax_collected": false,
+        "jurisdiction": "Unknown (billing address not collected)",
+        "tax_note": "Not collected: checkout can't add tax, and no registration is in force",
+        "processor_reference": "re_demo_1"
+      },
+      {
+        "key": "subscription:sub_demo:payment:0",
+        "type": "sale",
+        "source": "credit_pack",
+        "tenant_id": "ws_demo",
+        "occurred_at": "2026-12-27T12:00:00Z",
+        "description": "Starter plan, month 1",
+        "tax_class": "Software-as-a-service subscription with monthly credits",
+        "currency": "usd",
+        "net_minor": 4900,
+        "tax_minor": 0,
+        "total_minor": 4900,
+        "tax_collected": false,
+        "jurisdiction": "Unknown (billing address not collected)",
+        "tax_note": "Not collected: checkout can't add tax, and no registration is in force",
+        "processor_reference": "sub_demo_1"
+      },
+      {
+        "key": "credit-pack:cp_demo",
+        "type": "sale",
+        "source": "credit_pack",
+        "tenant_id": "ws_demo",
+        "occurred_at": "2026-12-10T09:58:00Z",
+        "description": "10000 credits (Growth pack)",
+        "tax_class": "Prepaid credits for AI content generation (digital service)",
+        "currency": "usd",
+        "net_minor": 9900,
+        "tax_minor": 0,
+        "total_minor": 9900,
+        "tax_collected": false,
+        "jurisdiction": "Unknown (billing address not collected)",
+        "tax_note": "Not collected: checkout can't add tax, and no registration is in force",
+        "processor_reference": "cs_demo_1"
+      }
+    ],
+    "shown": 3,
+    "truncated": false
+  },
+  "exportTaxRecords": {
+    "filename": "advarix-tax-records-2026-01-01-to-2026-12-31.csv",
+    "csv": "\"occurred_at\"\r\n",
+    "rows": 3
+  },
+  "syncTaxRecords": {
+    "created": 0,
+    "waiting": 0,
+    "total": 3,
+    "truncated": false
+  },
+  "saveTaxRegistration": {
+    "registration": {
+      "id": "reg_1"
+    }
   }
 }

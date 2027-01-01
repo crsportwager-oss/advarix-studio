@@ -23,6 +23,9 @@ export const KEEP_STRIPPED = {
   Subscription: ["buyer_email", "canceled_by"],
   // The decision and amounts stay as the billing record; what the customer wrote and sent is removed.
   RefundRequest: ["requested_by_email", "details", "attachments"],
+  // Tax records must be kept for the tax authorities; they hold no personal data.
+  TaxRecord: [],
+  TaxExemption: [],
 };
 /** Workspace fields cleared when it's erased; id, type, status and dates stay so billing records still resolve. */
 export const WORKSPACE_CLEAR = ["notification_policy", "default_email_delivery", "escalation_rules", "escalations_on", "email_templates", "onboarding", "deletion_requested_by"];

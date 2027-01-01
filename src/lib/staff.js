@@ -11,6 +11,7 @@ const GRANTS = {
   "pricing.edit": ["finance"],
   "refunds.view": ["finance", "support"],
   "refunds.manage": ["finance"],
+  "tax.view": ["finance"],
 };
 
 export function staffCan(role, permission) {

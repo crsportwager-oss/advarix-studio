@@ -1,0 +1,81 @@
+// Access: platform admins only. Finance staff read it through server functions.
+{
+  "name": "TaxRegistration",
+  "type": "object",
+  "description": "A sales tax, GST/HST or VAT registration the company holds or has applied for. Recorded by administrators from the authority's documents; never assumed.",
+  "properties": {
+    "country": {
+      "type": "string",
+      "description": "Two-letter country code"
+    },
+    "region": {
+      "type": "string",
+      "description": "State or province, when the tax is regional"
+    },
+    "tax_type": {
+      "type": "string",
+      "description": "e.g. sales tax, GST/HST, VAT"
+    },
+    "registration_number": {
+      "type": "string",
+      "description": "Number issued by the tax authority"
+    },
+    "status": {
+      "type": "string",
+      "description": "active, pending or ended",
+      "enum": [
+        "active",
+        "pending",
+        "ended"
+      ]
+    },
+    "effective_from": {
+      "type": "string",
+      "description": "Date it takes effect (YYYY-MM-DD)"
+    },
+    "ended_on": {
+      "type": "string",
+      "description": "Date it ended (YYYY-MM-DD)"
+    },
+    "filing_frequency": {
+      "type": "string",
+      "description": "How often returns are due, e.g. monthly or quarterly"
+    },
+    "source_note": {
+      "type": "string",
+      "description": "Where this comes from: the authority's letter, the accountant"
+    },
+    "recorded_by_email": {
+      "type": "string",
+      "description": "Administrator who recorded it"
+    }
+  },
+  "required": [
+    "country",
+    "tax_type",
+    "status",
+    "source_note"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}
