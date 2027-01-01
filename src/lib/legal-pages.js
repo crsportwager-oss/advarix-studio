@@ -11,6 +11,8 @@ export const LEGAL_PAGES = {
   "data-deletion": { title: "Deleting your data", raw: dataDeletion },
 };
 export const LEGAL_PATH = "/api/public-routes/legal";
+/** The privacy policy as a site page. It opens without signing in only while the app is Public (see DECISIONS.md). */
+export const PRIVACY_PAGE = "/privacy";
 export const legalUrl = (appUrl, page) => `${String(appUrl ?? "").replace(/\/$/, "")}${LEGAL_PATH}/${page}`;
 
 const stripComments = (raw) => String(raw ?? "").replace(/<!--[\s\S]*?-->/g, "").trim();
@@ -18,25 +20,45 @@ const stripComments = (raw) => String(raw ?? "").replace(/<!--[\s\S]*?-->/g, "")
 export const isPublished = (raw) => stripComments(raw).length > 0;
 
 const escapeHtml = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
-// Bold (**text**) only, applied after escaping, so the text can't add HTML of its own.
-const inline = (s) => escapeHtml(s).replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+// Bold (**text**) and https links ([text](https://...)) only, applied after escaping, so the text can't add
+// HTML of its own: quotes are already escaped, so a link can't leave its href.
+const inline = (s) => escapeHtml(s)
+  .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
+  .replace(/\[([^\]]+)\]\((https:\/\/[^\s()]+)\)/g, '<a href="$2" rel="noopener noreferrer">$1</a>');
 
-/** Plain text with "# "/"## "/"### " headings, "- " lists and blank-line paragraphs, to safe HTML. */
+const cells = (row) => row.replace(/^\|/, "").replace(/\|$/, "").split("|").map((c) => c.trim());
+const isDivider = (row) => /^\|?(\s*:?-{3,}:?\s*\|)+\s*(:?-{3,}:?\s*)?\|?$/.test(row);
+function tableHtml(rows) {
+  const [head, ...rest] = rows;
+  const body = rest.filter((r) => !isDivider(r));
+  const tr = (r, tag) => `<tr>${cells(r).map((c) => `<${tag}${tag === "th" ? ' scope="col"' : ""}>${inline(c)}</${tag}>`).join("")}</tr>`;
+  return `<div class="legal-table"><table><thead>${tr(head, "th")}</thead><tbody>${body.map((r) => tr(r, "td")).join("")}</tbody></table></div>`;
+}
+
+/**
+ * Plain text with "# "/"## "/"### " headings, "- " lists, "| a | b |" tables and blank-line paragraphs, to
+ * safe HTML. A heading ending in {#some-id} gets that id, so it can be linked (/privacy#data-deletion).
+ */
 export function renderLegalText(raw) {
   const out = [];
   let list = null;
   let para = [];
+  let table = null;
   const flush = () => {
     if (para.length) out.push(`<p>${inline(para.join(" "))}</p>`);
     para = [];
     if (list) out.push(`<ul>${list.map((li) => `<li>${inline(li)}</li>`).join("")}</ul>`);
     list = null;
+    if (table) out.push(tableHtml(table));
+    table = null;
   };
   for (const line of stripComments(raw).split(/\r?\n/)) {
     const t = line.trim();
-    const h = /^(#{1,3})\s+(.+)$/.exec(t);
+    if (table && !t.startsWith("|")) { out.push(tableHtml(table)); table = null; }
+    const h = /^(#{1,3})\s+(.+?)(?:\s+\{#([a-z0-9-]+)\})?$/.exec(t);
     if (!t) flush();
-    else if (h) { flush(); out.push(`<h${h[1].length}>${inline(h[2])}</h${h[1].length}>`); }
+    else if (t.startsWith("|")) { if (!table) flush(); (table ??= []).push(t); }
+    else if (h) { flush(); out.push(`<h${h[1].length}${h[3] ? ` id="${h[3]}"` : ""}>${inline(h[2])}</h${h[1].length}>`); }
     else if (/^[-*]\s+/.test(t)) { if (para.length) { out.push(`<p>${inline(para.join(" "))}</p>`); para = []; } (list ??= []).push(t.replace(/^[-*]\s+/, "")); }
     else { if (list) { out.push(`<ul>${list.map((li) => `<li>${inline(li)}</li>`).join("")}</ul>`); list = null; } para.push(t); }
   }
@@ -63,7 +85,8 @@ export function legalPageHtml(page) {
 body{margin:0;background:#0b0d12;color:#e7e9ee;font:16px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif}
 main{max-width:46rem;margin:0 auto;padding:3rem 1.5rem}
 h1{font-size:1.9rem;line-height:1.25;margin:0 0 1.5rem}h2{font-size:1.25rem;margin:2rem 0 .5rem}h3{font-size:1.05rem;margin:1.5rem 0 .5rem}
-a{color:#67e8f9}ul{padding-left:1.25rem}li{margin:.25rem 0}
+a{color:#67e8f9}ul{padding-left:1.25rem}li{margin:.25rem 0}h2,h3{scroll-margin-top:1rem}
+.legal-table{overflow-x:auto;margin:1rem 0}table{border-collapse:collapse;width:100%;font-size:.95rem}th,td{border:1px solid #262a33;padding:.5rem .75rem;text-align:left;vertical-align:top}th{background:#151821}
 footer{margin-top:3rem;padding-top:1rem;border-top:1px solid #262a33;font-size:.875rem;color:#9aa1ad}
 </style>
 </head>

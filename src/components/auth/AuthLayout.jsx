@@ -1,4 +1,5 @@
 // Full-screen card shared by the auth pages; it sets its own color tokens so it stays readable under any theme.
+// Every auth screen links to the privacy policy (sign-up and sign-in included), below the card.
 export function AuthLayout({ icon: Icon, title, subtitle, footer, children }) {
   return (
     <main id="main" tabIndex={-1} className="flex min-h-screen items-center justify-center bg-background px-4 pt-[max(2rem,env(safe-area-inset-top))] pb-[max(2rem,env(safe-area-inset-bottom))] text-foreground">
@@ -12,6 +13,9 @@ export function AuthLayout({ icon: Icon, title, subtitle, footer, children }) {
         </div>
         <div className="rounded-2xl border border-border bg-card p-8 text-card-foreground shadow-sm">{children}</div>
         {footer && <p className="mt-6 text-center text-sm text-muted-foreground">{footer}</p>}
+        <p className="mt-6 text-center text-xs text-muted-foreground">
+          <a href="/privacy" className="underline underline-offset-2 hover:text-foreground">Privacy Policy</a>
+        </p>
       </div>
     </main>
   );

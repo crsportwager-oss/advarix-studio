@@ -14,6 +14,23 @@ describe('legal pages', () => {
     ].join('\n'));
   });
 
+  it('renders tables, https links and heading anchors, and nothing unsafe from them', () => {
+    const html = renderLegalText('## Deleting your data {#data-deletion}\n\n| Platform | What |\n| --- | --- |\n| **Meta** | a & b |\n| TikTok | <i>x</i> |\nAfter.\n\nSee [the policy](https://developers.google.com/terms/api-services-user-data-policy).\n[bad](javascript:alert(1)) [quote](https://x.example/"onmouseover="a)\n## Bad id {#"x"}');
+    expect(html).toContain('<h2 id="data-deletion">Deleting your data</h2>');
+    expect(html).toContain('<div class="legal-table"><table><thead><tr><th scope="col">Platform</th><th scope="col">What</th></tr></thead><tbody><tr><td><strong>Meta</strong></td><td>a &amp; b</td></tr><tr><td>TikTok</td><td>&lt;i&gt;x&lt;/i&gt;</td></tr></tbody></table></div>\n<p>After.</p>');
+    expect(html).toContain('<a href="https://developers.google.com/terms/api-services-user-data-policy" rel="noopener noreferrer">the policy</a>');
+    expect(html).not.toContain('href="javascript');
+    expect(html).not.toMatch(/href="[^"]*"onmouseover/);
+    expect(html).toContain('<h2>Bad id {#&quot;x&quot;}</h2>');
+  });
+
+  it('anchors the privacy policy\'s deletion section at #data-deletion, once', () => {
+    const html = renderLegalText(LEGAL_PAGES.privacy.raw);
+    expect(html.match(/id="data-deletion"/g)).toHaveLength(1);
+    expect(html).toContain('<h2 id="data-deletion">Deleting your data</h2>');
+    expect(html).not.toContain('{#');
+  });
+
   it('treats a file holding only the placeholder note as unpublished, and says so on the page', () => {
     expect(isPublished('<!-- Not published yet. -->\n')).toBe(false);
     expect(isPublished('<!-- note -->\nOur policy.')).toBe(true);
