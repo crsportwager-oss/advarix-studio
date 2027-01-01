@@ -47,8 +47,9 @@ export const MODELS = [
     maxReferences: 0,
     provider: "ElevenLabs API",
     termsVerified: false,
-    // Runs only once ELEVENLABS_API_KEY is set and the ledger has a price for it; launched after a real test.
-    launched: false,
+    // Runs only once ELEVENLABS_API_KEY is set and the ledger has a price for it. Launched after the owner's
+    // real test on the live app (2027-01-01).
+    launched: true,
   },
 ];
 

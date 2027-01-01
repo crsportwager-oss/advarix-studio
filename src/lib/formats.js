@@ -21,9 +21,9 @@ export const FORMATS = [
   {
     id: "voice",
     title: "Voice",
-    status: "coming",
-    body: "Voice-overs in many languages, with a cloned voice only where that person's consent is on record.",
-    api: "ElevenLabs API (planned)",
+    status: "available",
+    body: "Voice-overs in many languages from your script, read by a choice of stock voices. Priced per 100 characters.",
+    api: "ElevenLabs API",
   },
   {
     id: "ad",

@@ -8,7 +8,7 @@ its current pricing, its commercial-use terms and that the endpoint is still liv
 |---|---|---|---|---|---|
 | Images | **Connected** | Base44 image generation (`Core.GenerateImage`, built into the platform) | None needed yet | — | Nothing extra; it bills the app's Base44 credits. Confirm its commercial terms (OWNER_CHECKLIST) |
 | Video | **Built, waiting for a key** | **Runway API**: strong quality, and one account also reaches other video models, which makes a later switch easier | Luma API; Google's video generation through the Gemini API (check which models are live: the Veo preview models were reported shut down in October 2026) | OpenAI's Sora API: reported discontinued on 24 September 2026 | A Runway developer account, billing and an API key |
-| Voice | **Built, waiting for a key** | **ElevenLabs API**: leading voice quality, 70+ languages, voice cloning and dubbing | Google Cloud Text-to-Speech (largest choice of voices and languages; needs a Google Cloud project) | OpenAI's text-to-speech models: reported scheduled for shutdown on 6 January 2027 | An ElevenLabs account on a plan that allows commercial use (free tiers don't), and an API key |
+| Voice | **Connected (2027-01-01)** | **ElevenLabs API**: leading voice quality, 70+ languages, voice cloning and dubbing | Google Cloud Text-to-Speech (largest choice of voices and languages; needs a Google Cloud project) | OpenAI's text-to-speech models: reported scheduled for shutdown on 6 January 2027 | An ElevenLabs account on a plan that allows commercial use (free tiers don't), and an API key |
 | Ads | **Ad builder available**; sending to Meta and Google Ads and uploading to TikTok built, each waiting for its account | The ad builder (Ads tab) checks ads against each platform's rules and gives an ad sheet per platform, with no provider and no credits. Later: made from Studio's own images, video and voice, with ad copy written by the **Claude API** (Anthropic). Sent to ad accounts through the **Meta Marketing API**, **Google Ads API** and **TikTok API for Business** | Start with one ad platform (Meta reaches Facebook and Instagram) | — | An Anthropic API key; a Meta developer app with Marketing API access; a Google Ads developer token; TikTok business onboarding (TikTok doesn't onboard personal accounts or individual developers) |
 
 ## Switching on video (Runway)
@@ -25,6 +25,8 @@ Video is built and tested against a stand-in for Runway, with no paid calls. To 
 How it works: approving a video holds the credits and sends the job to Runway, then returns at once. The open Create tab checks every 10 seconds (Runway asks for no more than one check every 5 seconds), and the 15-minute background run checks too, so a video finishes even if nobody is watching. The finished MP4 (50 MB at most) is saved to the project's assets, and only its seconds are charged. A refusal or failure charges nothing. A job still unfinished after 30 minutes is stopped by the ledger without charge, and cancelled at Runway.
 
 ## Switching on voice (ElevenLabs)
+
+**Switched on 2027-01-01.** The owner's test voice-over on the live app was charged the quoted credits, and Voice shows as Available now.
 
 Voice is built and tested against a stand-in for ElevenLabs, with no paid calls. To switch it on:
 

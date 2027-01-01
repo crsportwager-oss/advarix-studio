@@ -81,7 +81,7 @@ describe('voice rules and pricing', () => {
     expect(checkGenerationRequest({ ...ok, count: 5 }).map((p: { message: string }) => p.message)).toEqual(["The script's length and its price don't match. Get a new price."]);
     expect(checkGenerationRequest({ ...ok, references: [{ asset: { type: 'image', status: 'ready', name: 'a' }, licence: null }] }).map((p: { message: string }) => p.message)).toContain("Voice-overs don't use reference images.");
     expect(checkGenerationRequest({ ...ok, prompt: 'bad word here', brand: { name: 'GT', banned_terms: ['bad word'] }, count: 1 }).map((p: { code: string }) => p.code)).toContain('POLICY_BLOCKED');
-    expect(voice.launched).toBe(false);
+    expect(voice.launched).toBe(true); // launched after the owner's live test (2027-01-01)
   });
 });
 
