@@ -4,6 +4,8 @@
 // the provider and it matches what was ordered; the ledger records each checkout once, so confirming
 // twice never adds credits twice.
 import { createServerFn } from "@tanstack/react-start";
+import { hashedTerms, publishedPurchaseKeys, readPublications, recordPurchaseAcceptance } from "@/lib/acceptance.server";
+import { checkoutLinks, packTerms } from "@/lib/checkout-terms";
 import { logActivity } from "@/lib/activity.server";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth-middleware";
@@ -59,13 +61,28 @@ export const getBilling = createServerFn({ method: "GET" })
   });
 
 /** Start a checkout for a pack. Returns the provider's hosted checkout page to send the buyer to. */
-export const startCreditPurchase = createServerFn({ method: "POST" })
+/** What the buyer reviews and agrees to before paying for a pack (legal framework, Phase 7). */
+export const getPackTerms = createServerFn({ method: "GET" })
   .middleware([requireUser])
   .validator(z.object({ tenantId: id, packId: id }))
+  .handler(async ({ data, context }) => {
+    const { entities } = await requireWorkspaceRole(context, data.tenantId, BILLING_ROLES);
+    const pack = await entities.CreditPack.get(data.packId).catch(() => null);
+    if (!pack || pack.status !== "active") throw new AccessError("This pack isn't on sale any more.", 404);
+    const published = publishedPurchaseKeys(await readPublications(entities));
+    return { ...(await hashedTerms(packTerms(pack, published))), links: checkoutLinks(published) };
+  });
+
+export const startCreditPurchase = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .validator(z.object({ tenantId: id, packId: id, termsSha256: z.string().length(64, { error: "Review the purchase terms first." }) }))
   .handler(async ({ data, context }) => {
     const { entities, workspace } = await requireWorkspaceRole(context, data.tenantId, BILLING_ROLES);
     const pack = await entities.CreditPack.get(data.packId).catch(() => null);
     if (!pack || pack.status !== "active") throw new AccessError("This pack isn't on sale any more.", 404);
+    const pubs = await readPublications(entities);
+    const terms = await hashedTerms(packTerms(pack, publishedPurchaseKeys(pubs)));
+    if (terms.sha256 !== data.termsSha256) throw new AccessError("The price or terms changed while you were reviewing them. Please review them again. Nothing was charged.", 409);
     // Credits can only be added if billing is connected; check before taking anyone's money.
     try {
       await ledger.syncTenant(workspace.id, workspace.name);
@@ -98,6 +115,7 @@ export const startCreditPurchase = createServerFn({ method: "POST" })
       throw new AccessError("The connected payment provider doesn't support this checkout yet. Nothing was charged.", 503);
     }
     await entities.CreditPurchase.update(record.id, { checkout_id: checkout.checkout_id, status: "pending" });
+    await recordPurchaseAcceptance(entities, { email, tenantId: workspace.id, kind: "credit_pack", ref: record.id, checkoutId: checkout.checkout_id, terms, pubs });
     await logActivity({ context, entities, tenantId: workspace.id, action: "credits.purchase_start", target: { type: "credit_purchase", id: record.id, name: `${pack.credits.toLocaleString("en-US")} credits (${pack.name})` }, detail: { amount_minor: pack.price_minor, currency: pack.currency } });
     return { url: checkout.redirect_url };
   });

@@ -37,6 +37,7 @@ export const EXPORT_TABLES = {
   credit_purchases: { entity: "CreditPurchase", label: "Credit purchases" },
   subscriptions: { entity: "Subscription", label: "Subscriptions" },
   tax_records: { entity: "TaxRecord", label: "Tax records", drop: ["key"] },
+  agreement_acceptances: { entity: "AgreementAcceptance", label: "Purchase terms agreed to", drop: ["documents"] },
   tax_exemptions: { entity: "TaxExemption", label: "Tax exemptions", drop: ["recorded_by_email"] },
   refund_requests: { entity: "RefundRequest", label: "Refund requests", drop: ["attachments", "provider_payment_id", "history"] },
   escalation_events: { entity: "EscalationEvent", label: "Escalations" },

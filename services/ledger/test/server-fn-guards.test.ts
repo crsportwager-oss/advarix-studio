@@ -22,6 +22,8 @@ const SELF_SCOPED: Record<string, string> = {
   'support-fns.js:closeMySupport': 'only a request whose requester is the signed-in email',
   'account-deletion-fns.js:deleteMyAccount': 'deletes the signed-in account and erases records found by its own email',
   'staff-fns.js:getMyStaffRole': "returns only the signed-in person's own staff role",
+  'acceptance-fns.js:getMyAgreements': "reads only the signed-in email's own acceptance records, and what's published",
+  'acceptance-fns.js:acceptAgreements': 'records acceptance for the signed-in email only, of the versions published now',
 };
 // Deliberately public: they read only published legal text (LegalPublication, readable by anyone) with the
 // visitor's own client, never the service role. Checked below.

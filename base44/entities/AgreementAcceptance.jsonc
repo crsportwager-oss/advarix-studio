@@ -1,0 +1,84 @@
+// Access: platform admins only. Written by server functions when a person accepts or pays; never edited. No IP address or browser details are stored.
+{
+  "name": "AgreementAcceptance",
+  "type": "object",
+  "description": "A record that a person accepted published legal documents, or agreed to purchase terms (legal framework, Phases 6 and 7).",
+  "properties": {
+    "user_email": {
+      "type": "string",
+      "description": "Who accepted (emptied if their account is deleted)"
+    },
+    "context": {
+      "type": "string",
+      "description": "When: first sign-in, re-acceptance of a new version, or a purchase",
+      "enum": [
+        "signup",
+        "reacceptance",
+        "purchase"
+      ]
+    },
+    "documents": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      },
+      "description": "The published documents accepted: key, version, sha256, publication_id"
+    },
+    "tenant_id": {
+      "type": "string",
+      "description": "Workspace, for purchases"
+    },
+    "purchase_kind": {
+      "type": "string",
+      "description": "credit_pack or subscription, for purchases"
+    },
+    "purchase_ref": {
+      "type": "string",
+      "description": "The CreditPurchase or Subscription id"
+    },
+    "checkout_id": {
+      "type": "string",
+      "description": "The payment provider's checkout id"
+    },
+    "terms_text": {
+      "type": "string",
+      "description": "The exact purchase terms shown and agreed to"
+    },
+    "terms_sha256": {
+      "type": "string",
+      "description": "SHA-256 of terms_text"
+    },
+    "accepted_at": {
+      "type": "string",
+      "description": "When",
+      "format": "date-time"
+    }
+  },
+  "required": [
+    "context",
+    "documents",
+    "accepted_at"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

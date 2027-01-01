@@ -12,6 +12,9 @@ import { Label } from "@/components/ui/label";
 import { emailConfirms } from "@/lib/account-deletion";
 import { deleteMyAccount, getAccountDeletion } from "@/lib/account-deletion-fns";
 import { useAuth } from "@/lib/AuthContext";
+import { LegalLinks } from "@/components/legal/LegalDocPage";
+import { agreementsQuery } from "@/components/studio/AcceptanceGate";
+import { legalDocument } from "@/lib/legal-docs";
 
 export const Route = createFileRoute("/_authed/account")({
   head: () => ({ meta: [{ title: "Your account · Advarix Studio" }] }),
@@ -37,6 +40,7 @@ function AccountPage() {
           <p className="mt-1 text-sm text-muted-foreground">Two-factor authentication protects your account and the credits in your workspaces.</p>
           <Button asChild variant="outline" size="sm" className="mt-4"><a href="/mfa"><ShieldCheck className="mr-1 h-4 w-4" aria-hidden /> Manage two-factor authentication</a></Button>
         </section>
+        <AgreementsSection />
         <section className="rounded-2xl border border-destructive/40 bg-card p-6" aria-labelledby="account-delete-h">
           <h2 id="account-delete-h" className="font-medium">Delete your account</h2>
           <p className="mt-1 text-sm text-muted-foreground">
@@ -97,5 +101,34 @@ function DeleteAccountDialog({ open, onOpenChange, email, workspaces }) {
         </form>
       </DialogContent>
     </Dialog>
+  );
+}
+
+const CONTEXT_LABEL = { signup: "Accepted", reacceptance: "Accepted an update", purchase: "Purchase" };
+
+function AgreementsSection() {
+  const { data } = useQuery(agreementsQuery);
+  const history = data?.history ?? [];
+  return (
+    <section className="rounded-2xl border border-border bg-card p-6" aria-labelledby="legal-h">
+      <h2 id="legal-h" className="font-medium">Legal</h2>
+      <nav aria-label="Legal documents" className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm">
+        <LegalLinks className="text-primary underline underline-offset-2" />
+      </nav>
+      <h3 className="mt-4 text-sm font-medium">What you've agreed to</h3>
+      {history.length === 0 ? (
+        <p className="mt-1 text-sm text-muted-foreground">Nothing yet. When our Terms of Service are published you'll be asked to accept them, and each purchase records the terms you agreed to.</p>
+      ) : (
+        <ul className="mt-2 space-y-1 text-sm text-muted-foreground">
+          {history.map((a) => (
+            <li key={a.id}>
+              {new Date(a.accepted_at).toLocaleDateString(undefined, { dateStyle: "medium" })}: {CONTEXT_LABEL[a.context]}
+              {a.documents.length > 0 ? ` · ${a.documents.map((d) => `${legalDocument(d.key)?.title ?? d.key} v${d.version}`).join(", ")}` : a.context === "purchase" ? " · price and renewal terms" : ""}
+              {a.purchase_kind ? ` (${a.purchase_kind === "subscription" ? "plan" : "credit pack"})` : ""}
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }

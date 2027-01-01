@@ -3,6 +3,8 @@
 // only after this server confirms the payment with the provider. Credits are added month by month for
 // months confirmed as paid (src/lib/subscriptions.js); each month is recorded once in the ledger.
 import { createServerFn } from "@tanstack/react-start";
+import { hashedTerms, publishedPurchaseKeys, readPublications, recordPurchaseAcceptance } from "@/lib/acceptance.server";
+import { checkoutLinks, planTerms } from "@/lib/checkout-terms";
 import { logActivity } from "@/lib/activity.server";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth-middleware";
@@ -68,14 +70,30 @@ export const getPlans = createServerFn({ method: "GET" })
   });
 
 /** Start a checkout for a plan. Upgrades start now and end the old plan once paid; cheaper changes wait for the old plan to end. */
-export const startSubscription = createServerFn({ method: "POST" })
+/** What the buyer reviews and agrees to before subscribing (legal framework, Phase 7). */
+export const getPlanTerms = createServerFn({ method: "GET" })
   .middleware([requireUser])
   .validator(z.object({ tenantId: id, planId: id, interval: z.enum(["month", "year"]) }))
+  .handler(async ({ data, context }) => {
+    const { entities } = await requireWorkspaceRole(context, data.tenantId, BILLING_ROLES);
+    const plan = await entities.Plan.get(data.planId).catch(() => null);
+    const amount = plan?.status === "active" ? planPriceMinor(plan, data.interval) : null;
+    if (!amount) throw new AccessError("This plan isn't available with that billing period.", 404);
+    const published = publishedPurchaseKeys(await readPublications(entities));
+    return { ...(await hashedTerms(planTerms({ plan, interval: data.interval, amountMinor: amount, monthlyCredits: planCreditsFor(plan, data.interval) }, published))), links: checkoutLinks(published) };
+  });
+
+export const startSubscription = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .validator(z.object({ tenantId: id, planId: id, interval: z.enum(["month", "year"]), termsSha256: z.string().length(64, { error: "Review the purchase terms first." }) }))
   .handler(async ({ data, context }) => {
     const { entities, workspace } = await requireWorkspaceRole(context, data.tenantId, BILLING_ROLES);
     const plan = await entities.Plan.get(data.planId).catch(() => null);
     const amount = plan?.status === "active" ? planPriceMinor(plan, data.interval) : null;
     if (!amount) throw new AccessError("This plan isn't available with that billing period.", 404);
+    const pubs = await readPublications(entities);
+    const terms = await hashedTerms(planTerms({ plan, interval: data.interval, amountMinor: amount, monthlyCredits: planCreditsFor(plan, data.interval) }, publishedPurchaseKeys(pubs)));
+    if (terms.sha256 !== data.termsSha256) throw new AccessError("The price or terms changed while you were reviewing them. Please review them again. Nothing was charged.", 409);
 
     const subs = await entities.Subscription.filter({ tenant_id: workspace.id }, "-created_date", 20);
     const current = currentOf(subs);
@@ -111,7 +129,7 @@ export const startSubscription = createServerFn({ method: "POST" })
           recurring: {
             frequency: data.interval, interval: 1,
             title: `Advarix Studio ${plan.name} (${data.interval === "year" ? "yearly" : "monthly"})`,
-            description: `${plan.included_credits.toLocaleString("en-US")} credits added every month. Renews automatically until cancelled.`,
+            description: `${planCreditsFor(plan, data.interval).toLocaleString("en-US")} credits added every month. Renews automatically until cancelled.`,
           },
         }],
         currency: "usd",
@@ -130,6 +148,7 @@ export const startSubscription = createServerFn({ method: "POST" })
       throw new AccessError("The connected payment provider doesn't support this checkout yet. Nothing was charged.", 503);
     }
     await entities.Subscription.update(record.id, { checkout_id: checkout.checkout_id, status: "pending" });
+    await recordPurchaseAcceptance(entities, { email, tenantId: workspace.id, kind: "subscription", ref: record.id, checkoutId: checkout.checkout_id, terms, pubs });
     await logActivity({ context, entities, tenantId: workspace.id, action: "plan.subscribe_start", target: { type: "subscription", id: record.id, name: plan.name }, detail: { interval: data.interval, amount_minor: amount, upgrade: Boolean(current) } });
     return { url: checkout.redirect_url };
   });

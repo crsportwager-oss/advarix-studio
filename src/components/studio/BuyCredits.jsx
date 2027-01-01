@@ -6,7 +6,8 @@ import { ErrorState, Loading, formatCredits, formatDate, friendlyError } from "@
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { formatMoney } from "@/lib/billing";
-import { confirmCreditPurchase, startCreditPurchase } from "@/lib/billing-fns";
+import { confirmCreditPurchase, getPackTerms, startCreditPurchase } from "@/lib/billing-fns";
+import { CheckoutReview } from "@/components/studio/CheckoutReview";
 import { billingQuery } from "@/lib/studio-queries";
 import { TAX_DISCLOSURE } from "@/lib/tax";
 import { cn } from "@/lib/utils";
@@ -30,8 +31,9 @@ export function BuyCredits({ tenantId, connected, returnedPurchase, onReturnHand
   const [confirming, setConfirming] = useState(Boolean(returnedPurchase));
   const handled = useRef(false);
 
+  const [reviewing, setReviewing] = useState(null);
   const buy = useMutation({
-    mutationFn: (packId) => startCreditPurchase({ data: { tenantId, packId } }),
+    mutationFn: ({ packId, termsSha256 }) => startCreditPurchase({ data: { tenantId, packId, termsSha256 } }),
     onSuccess: ({ url }) => { window.location.assign(url); },
     onError: (e) => toast.error(friendlyError(e)),
   });
@@ -98,8 +100,8 @@ export function BuyCredits({ tenantId, connected, returnedPurchase, onReturnHand
                   <p className="mt-3 text-3xl font-semibold tabular-nums">{formatCredits(p.credits)}<span className="ml-1 text-sm font-normal text-muted-foreground">credits</span></p>
                   <p className="mt-1 text-sm text-muted-foreground">{formatMoney(p.price_minor, p.currency)} · {formatMoney((p.price_minor / p.credits) * 100, p.currency).replace(/\.00$/, "")} per 100 credits</p>
                   {p.description && <p className="mt-3 text-sm text-muted-foreground">{p.description}</p>}
-                  <Button className="mt-5" variant={best ? "default" : "outline"} disabled={!canBuy || !connected || buy.isPending || confirming} onClick={() => buy.mutate(p.id)}>
-                    {buy.isPending && buy.variables === p.id ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : <CreditCard className="mr-1 h-4 w-4" />}
+                  <Button className="mt-5" variant={best ? "default" : "outline"} disabled={!canBuy || !connected || buy.isPending || confirming} onClick={() => setReviewing(p.id)}>
+                    {buy.isPending && buy.variables?.packId === p.id ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : <CreditCard className="mr-1 h-4 w-4" />}
                     Buy for {formatMoney(p.price_minor, p.currency)}
                   </Button>
                 </li>
@@ -109,6 +111,10 @@ export function BuyCredits({ tenantId, connected, returnedPurchase, onReturnHand
         )}
         {!canBuy && <p className="mt-3 text-xs text-muted-foreground">Only owners, admins and billing members can buy credits.</p>}
         {canBuy && !connected && packs.length > 0 && <p className="mt-3 text-xs text-muted-foreground">Buying is switched off until billing is connected.</p>}
+        {reviewing && (
+          <CheckoutReview queryKey={["ws", tenantId, "pack-terms", reviewing]} load={() => getPackTerms({ data: { tenantId, packId: reviewing } })}
+            pending={buy.isPending} onClose={() => setReviewing(null)} onConfirm={(termsSha256) => buy.mutate({ packId: reviewing, termsSha256 })} />
+        )}
         <p className="mt-3 text-xs text-muted-foreground">Prices are in US dollars. {TAX_DISCLOSURE} Your card details go only to the payment provider, never to Advarix.</p>
       </section>
 
@@ -148,7 +154,7 @@ export function BuyCredits({ tenantId, connected, returnedPurchase, onReturnHand
               </table>
             </div>
           )}
-          <p className="mt-2 text-xs text-muted-foreground">Receipts are emailed by the payment provider to the address used at checkout.</p>
+          <p className="mt-2 text-xs text-muted-foreground">Receipts are emailed by the payment provider to the address used at checkout. The terms you agreed to are listed under Your account, Legal.</p>
         </section>
       )}
     </div>

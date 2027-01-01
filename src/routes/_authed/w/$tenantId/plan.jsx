@@ -10,7 +10,8 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { formatMoney } from "@/lib/billing";
-import { cancelPlan, confirmSubscription, startSubscription } from "@/lib/plan-fns";
+import { cancelPlan, confirmSubscription, getPlanTerms, startSubscription } from "@/lib/plan-fns";
+import { CheckoutReview } from "@/components/studio/CheckoutReview";
 import { plansQuery } from "@/lib/studio-queries";
 import { TAX_DISCLOSURE } from "@/lib/tax";
 import { cn } from "@/lib/utils";
@@ -72,8 +73,9 @@ function PlanPage() {
     return () => { stop = true; };
   }, [returned, tenantId, queryClient, clearSearch]);
 
+  const [reviewing, setReviewing] = useState(null);
   const subscribe = useMutation({
-    mutationFn: (planId) => startSubscription({ data: { tenantId, planId, interval } }),
+    mutationFn: ({ planId, termsSha256 }) => startSubscription({ data: { tenantId, planId, interval, termsSha256 } }),
     onSuccess: ({ url }) => window.location.assign(url),
     onError: (e) => toast.error(friendlyError(e)),
   });
@@ -179,14 +181,18 @@ function PlanPage() {
                   )}
                   <Button className="mt-3" variant={isCurrent ? "outline" : "default"}
                     disabled={!price || isCurrent || !canManage || !connected || subscribe.isPending || confirming || (current && !upgrade)}
-                    onClick={() => subscribe.mutate(p.id)}>
-                    {subscribe.isPending && subscribe.variables === p.id && <Loader2 className="mr-1 h-4 w-4 animate-spin" />}
+                    onClick={() => setReviewing(p.id)}>
+                    {subscribe.isPending && subscribe.variables?.planId === p.id && <Loader2 className="mr-1 h-4 w-4 animate-spin" />}
                     {isCurrent ? "Current plan" : !current ? "Subscribe" : upgrade ? "Upgrade now" : "Available after your plan ends"}
                   </Button>
                 </li>
               );
             })}
           </ul>
+        )}
+        {reviewing && (
+          <CheckoutReview queryKey={["ws", tenantId, "plan-terms", reviewing, interval]} load={() => getPlanTerms({ data: { tenantId, planId: reviewing, interval } })}
+            pending={subscribe.isPending} onClose={() => setReviewing(null)} onConfirm={(termsSha256) => subscribe.mutate({ planId: reviewing, termsSha256 })} />
         )}
         <div className="mt-4 space-y-1 text-xs text-muted-foreground">
           {!canManage && <p>Only owners, admins and billing members can change the plan.</p>}

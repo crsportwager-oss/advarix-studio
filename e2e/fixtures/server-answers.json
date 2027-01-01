@@ -4935,5 +4935,64 @@
     "registration": {
       "id": "reg_1"
     }
+  },
+  "getMyAgreements": {
+    "due": [],
+    "history": [
+      {
+        "id": "aa_1",
+        "context": "purchase",
+        "documents": [],
+        "accepted_at": "2026-12-27T12:00:00Z",
+        "purchase_kind": "subscription",
+        "tenant_id": "ws_demo",
+        "terms_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+      }
+    ]
+  },
+  "acceptAgreements": {
+    "ok": true,
+    "due": []
+  },
+  "getPackTerms": {
+    "title": "500 credits (Starter)",
+    "lines": [
+      "You're buying 500 Advarix Studio credits (Starter) in one payment. It doesn't renew.",
+      "Price $9.00 USD. No sales tax is added at checkout: the price shown is the total you pay. Total $9.00 USD.",
+      "Credits bought in packs don't expire. Studio shows the price of each job in credits before it runs.",
+      "Refund requests are reviewed one by one: you can send one from the Credits page."
+    ],
+    "agreement": "I agree to the price and purchase terms above.",
+    "sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+    "links": [
+      {
+        "title": "Privacy Policy",
+        "href": "/privacy"
+      }
+    ]
+  },
+  "getPlanTerms": {
+    "title": "Starter plan (monthly)",
+    "lines": [
+      "You're subscribing to the Starter plan: 5,000 credits added at the start of each month of the plan.",
+      "Price $49.00 USD every month. No sales tax is added at checkout: the price shown is the total you pay. Total today $49.00 USD.",
+      "It renews automatically every month at the same price until you cancel. You can cancel at any time on the Plan page; the plan then stays active until the end of the month you've paid for.",
+      "Plan credits expire at the end of each month of the plan; unused plan credits don't roll over.",
+      "Refund requests are reviewed one by one: you can send one from the Credits page."
+    ],
+    "agreement": "I agree to the price, renewal and purchase terms above.",
+    "sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+    "links": [
+      {
+        "title": "Privacy Policy",
+        "href": "/privacy"
+      }
+    ]
+  },
+  "startCreditPurchase": {
+    "url": "http://localhost/checkout-test"
+  },
+  "startSubscription": {
+    "url": "http://localhost/checkout-test"
   }
 }
