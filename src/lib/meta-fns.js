@@ -7,7 +7,7 @@ import { logActivity } from "@/lib/activity.server";
 import { bannedTermsOf, creativesOf } from "@/lib/ad-data.server";
 import { requireUser } from "@/lib/auth-middleware";
 import { SEND_LOCK_MINUTES, clientFor, connectionView, metaConnectionOf, publishView, sendAdToMeta } from "@/lib/meta-publishing";
-import { META, MetaError, connectUrl, sha256Hex, signState } from "@/lib/providers/meta-ads";
+import { META, MetaError, connectUrl, decryptToken, revokeMetaToken, sha256Hex, signState } from "@/lib/providers/meta-ads";
 import { newToken } from "@/lib/review-crypto";
 import { AccessError, CAN, getOwned, normalizeEmail, requireWorkspaceRole } from "@/lib/workspace.server";
 
@@ -104,6 +104,12 @@ export const disconnectMeta = createServerFn({ method: "POST" })
     const { entities, workspace } = await requireWorkspaceRole(context, data.tenantId, CAN.manageWorkspace);
     const conn = await metaConnectionOf(entities, workspace.id);
     if (conn) {
+      // Ask Meta to cancel Studio's access too, as for Google and TikTok. The token is erased whatever Meta says.
+      const settings = await settingsOrNull();
+      if (settings && conn.token_encrypted) {
+        const token = await decryptToken(conn.token_encrypted, settings.tokenKey).catch(() => null);
+        if (token) await revokeMetaToken({ token, appSecret: settings.appSecret });
+      }
       await entities.AdAccountConnection.update(conn.id, { status: "disconnected", token_encrypted: "", token_expires_at: null, oauth_nonce_hash: "", oauth_nonce_expires_at: null, auth_failed_at: null, auth_notice_at: null });
       await logActivity({ context, entities, tenantId: workspace.id, action: "adaccount.disconnect", target: { type: "ad_account", id: conn.ad_account_id ?? "", name: conn.ad_account_name ?? "Meta" } });
     }
