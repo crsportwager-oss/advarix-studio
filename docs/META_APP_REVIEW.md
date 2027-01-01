@@ -14,8 +14,10 @@ Meta's forms and menu names change from time to time. If a field below isn't whe
 | 4 | **User data deletion:** choose **Data deletion callback URL**, enter `<APP_URL>/api/public-routes/meta/deletion` | App settings → Basic | Tested on the live app, 2027-01-01 |
 | 5 | **Terms of Service URL:** leave it blank if Meta marks it optional. Don't point it at Studio's terms page until the terms are written: that page currently says it isn't published | App settings → Basic | Terms not written |
 | 6 | **App icon** (1024 × 1024), **category** (Business and pages, or the nearest), **contact email** | App settings → Basic | Owner |
-| 7 | **Reviewer account in Studio** (section 3) | Studio | Owner |
-| 8 | **Screen recording** (section 4) | Your computer | Owner |
+| 7 | **Reviewer account in Studio** (section 3) | Studio | **Done (2027-01-01)** |
+| 8 | **Screen recording** (section 4) | Your computer | **Done (2027-01-01)** |
+
+**Submitted 2027-01-01.** Waiting for Meta's decision.
 
 ## 2. What to request, and what to paste
 
