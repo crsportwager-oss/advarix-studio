@@ -1,0 +1,36 @@
+// Access: platform admins only. Written by server functions; read by staff who can view pricing.
+{
+  "name": "AdminAudit",
+  "type": "object",
+  "description": "A sensitive change made by Advarix Studio staff: prices, plans, packs, free credits and staff roles (pricing v2.1, Section 23).",
+  "properties": {
+    "action": { "type": "string", "description": "What was done, e.g. price.set, plan.save, staff.add" },
+    "target": { "type": "string", "description": "What it was done to, e.g. a model, plan or pack name" },
+    "detail": { "type": "object", "description": "Before and after values; never secrets or customer data" },
+    "actor_email": { "type": "string", "description": "Who did it" },
+    "actor_role": { "type": "string", "enum": ["admin", "finance", "support"], "description": "Their staff role at the time" }
+  },
+  "required": ["action", "actor_role"],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

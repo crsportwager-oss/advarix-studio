@@ -13,8 +13,10 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { useAuth } from "@/lib/AuthContext";
-import { formatMoney, fullUseMargin } from "@/lib/billing";
+import { useStaff } from "@/lib/useStaff";
+import { MARGIN_TARGET, formatMoney, fullUseMargin, planMarginProblems } from "@/lib/billing";
+import { planLiveChanges } from "@/lib/live-change";
+import { LiveChangeReview } from "@/components/studio/LiveChangeReview";
 import { MarginCell } from "@/components/studio/MarginCell";
 import { PricingPresetButton } from "@/components/studio/PricingPresetButton";
 import { savePlan } from "@/lib/plan-fns";
@@ -25,11 +27,12 @@ export const Route = createFileRoute("/_authed/admin/plans")({
   component: PlansAdmin,
 });
 
+const PLAN_FIELD_LABELS = { status: "Status", monthly_price: "Monthly price", yearly_price: "Yearly price", included_credits: "Credits per month" };
 const STATUS = { draft: "Draft", active: "On sale", retired: "Retired" };
 
 function PlansAdmin() {
-  const { user } = useAuth();
-  const isAdmin = user?.role === "admin";
+  const { can, pending: staffPending } = useStaff();
+  const isAdmin = can("pricing.view");
   const { data, error, isPending, refetch } = useQuery({ ...plansAdminQuery, enabled: isAdmin });
   const [editing, setEditing] = useState(null);
 
@@ -43,8 +46,8 @@ function PlansAdmin() {
           description="Subscription plans workspaces can choose. A plan can only go on sale if its price per credit keeps every model above its margin floor. Price changes apply to new subscriptions only."
           actions={isAdmin && <div className="flex flex-wrap gap-2"><PricingPresetButton /><Button onClick={() => setEditing({})}><Plus className="mr-1 h-4 w-4" /> New plan</Button></div>}
         />
-        {!isAdmin ? (
-          <p className="rounded-xl border border-border bg-card p-6 text-sm text-muted-foreground">Only Advarix Studio administrators can manage plans.</p>
+        {staffPending ? <Loading /> : !isAdmin ? (
+          <p className="rounded-xl border border-border bg-card p-6 text-sm text-muted-foreground">Only Advarix Studio administrators and finance staff can manage plans.</p>
         ) : isPending ? <Loading /> : error ? <ErrorState error={error} onRetry={refetch} /> : data.plans.length === 0 ? (
           <EmptyState icon={Plus} title="No plans yet" description="Create plans from confirmed costs. Drafts aren't shown to anyone." action={<Button onClick={() => setEditing({})}>New plan</Button>} />
         ) : (
@@ -93,18 +96,17 @@ function PlanDialog({ plan, onClose }) {
   });
   const set = (k) => (v) => setForm((f) => ({ ...f, [k]: v }));
   const queryClient = useQueryClient();
+  const [reviewing, setReviewing] = useState(false);
+  const next = {
+    name: form.name, description: form.description, included_credits: Number(form.included_credits),
+    monthly_price: toNum(form.monthly_price), yearly_price: toNum(form.yearly_price),
+    features: Object.fromEntries(form.features.split("\n").map((l) => l.trim()).filter(Boolean).slice(0, 12).map((l) => [l.slice(0, 120), true])),
+    status: form.status, sort_order: Number(form.sort_order) || 0,
+  };
+  const changes = planLiveChanges(plan.id ? plan : null, next);
+  const problems = next.included_credits > 0 ? planMarginProblems(next) : [];
   const save = useMutation({
-    mutationFn: () => savePlan({
-      data: {
-        planId: plan.id,
-        plan: {
-          name: form.name, description: form.description, included_credits: Number(form.included_credits),
-          monthly_price: toNum(form.monthly_price), yearly_price: toNum(form.yearly_price),
-          features: Object.fromEntries(form.features.split("\n").map((l) => l.trim()).filter(Boolean).slice(0, 12).map((l) => [l.slice(0, 120), true])),
-          status: form.status, sort_order: Number(form.sort_order) || 0,
-        },
-      },
-    }),
+    mutationFn: () => savePlan({ data: { planId: plan.id, plan: next, confirmed: changes.length > 0 } }),
     onSuccess: async () => { await queryClient.invalidateQueries({ queryKey: ["admin", "plans"] }); toast.success("Plan saved"); onClose(); },
     onError: (e) => toast.error(friendlyError(e)),
   });
@@ -115,11 +117,20 @@ function PlanDialog({ plan, onClose }) {
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-lg">
-        <form onSubmit={(e) => { e.preventDefault(); if (valid) save.mutate(); }}>
+        <form onSubmit={(e) => { e.preventDefault(); if (!valid) return; if (changes.length && !reviewing) setReviewing(true); else save.mutate(); }}>
           <DialogHeader>
             <DialogTitle>{plan.id ? "Edit plan" : "New plan"}</DialogTitle>
             <DialogDescription>Existing subscribers keep the price and credits they signed up with.</DialogDescription>
           </DialogHeader>
+          {reviewing ? (
+            <LiveChangeReview
+              changes={changes}
+              labels={PLAN_FIELD_LABELS}
+              format={(f, v) => (v == null ? "—" : f === "status" ? STATUS[v] : f === "included_credits" ? formatCredits(v) : `$${Number(v).toFixed(2)}`)}
+              warning={problems.length ? `${problems.join(" ")} It can't go on sale like this.` : null}
+              note="Existing subscribers keep the price and credits they signed up with."
+            />
+          ) : (
           <div className="mt-6 space-y-4">
             <div className="space-y-2"><Label htmlFor="pl-name">Name</Label><Input id="pl-name" maxLength={80} value={form.name} onChange={(e) => set("name")(e.target.value)} /></div>
             <div className="space-y-2"><Label htmlFor="pl-desc">Description</Label><Input id="pl-desc" maxLength={300} value={form.description} onChange={(e) => set("description")(e.target.value)} /></div>
@@ -128,7 +139,7 @@ function PlanDialog({ plan, onClose }) {
               <div className="space-y-2"><Label htmlFor="pl-m">Monthly (USD)</Label><Input id="pl-m" type="number" min={0.5} step={0.01} placeholder="Not sold" value={form.monthly_price} onChange={(e) => set("monthly_price")(e.target.value)} /></div>
               <div className="space-y-2"><Label htmlFor="pl-y">Yearly (USD)</Label><Input id="pl-y" type="number" min={0.5} step={0.01} placeholder="Not sold" value={form.yearly_price} onChange={(e) => set("yearly_price")(e.target.value)} /></div>
             </div>
-            {valid && m && <p className="text-xs text-muted-foreground">${(m / credits).toFixed(4)} per credit monthly{toNum(form.yearly_price) ? `, $${(toNum(form.yearly_price) / 12 / credits).toFixed(4)} yearly` : ""}.</p>}
+            {valid && m && <p className="text-xs text-muted-foreground">${(m / credits).toFixed(4)} per credit monthly{toNum(form.yearly_price) ? `, $${(toNum(form.yearly_price) / 12 / credits).toFixed(4)} yearly` : ""}. Margin after fees if every credit is used: <MarginCell value={fullUseMargin({ priceUsd: m, credits, recurring: true })} /> (target {Math.round(MARGIN_TARGET * 100)}%).</p>}
             <div className="space-y-2"><Label htmlFor="pl-feat">Features, one per line</Label><Textarea id="pl-feat" rows={4} placeholder={"Priority queue\nBrand kits\nTeam budgets"} value={form.features} onChange={(e) => set("features")(e.target.value)} /></div>
             <p className="text-xs text-muted-foreground">Features are shown to buyers only. Make sure each one is actually available before listing it.</p>
             <div className="grid grid-cols-2 gap-4">
@@ -142,9 +153,10 @@ function PlanDialog({ plan, onClose }) {
               <div className="space-y-2"><Label htmlFor="pl-order">Display order</Label><Input id="pl-order" type="number" min={0} step={1} value={form.sort_order} onChange={(e) => set("sort_order")(e.target.value)} /></div>
             </div>
           </div>
+          )}
           <DialogFooter className="mt-6">
-            <Button type="button" variant="ghost" onClick={onClose}>Cancel</Button>
-            <Button type="submit" disabled={!valid || save.isPending}>{save.isPending ? "Saving…" : "Save plan"}</Button>
+            {reviewing ? <Button type="button" variant="ghost" onClick={() => setReviewing(false)}>Back</Button> : <Button type="button" variant="ghost" onClick={onClose}>Cancel</Button>}
+            <Button type="submit" disabled={!valid || save.isPending}>{save.isPending ? "Saving…" : reviewing ? "Confirm change" : changes.length ? "Review change" : "Save plan"}</Button>
           </DialogFooter>
         </form>
       </DialogContent>

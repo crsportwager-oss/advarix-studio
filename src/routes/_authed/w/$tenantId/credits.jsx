@@ -4,6 +4,7 @@ import { useCallback, useEffect } from "react";
 import { toast } from "sonner";
 import { z } from "zod";
 import { BuyCredits } from "@/components/studio/BuyCredits";
+import { CreditDetails } from "@/components/studio/CreditDetails";
 import { Coins, Lock, PlugZap, Wallet } from "lucide-react";
 import { ErrorState, Loading, PageHeader, StatCard, formatCredits } from "@/components/studio/parts";
 import { creditsQuery } from "@/lib/studio-queries";
@@ -60,6 +61,7 @@ function CreditsPage() {
             <StatCard label="Held for running jobs" value={formatCredits(data.balance.reserved)} icon={Lock} hint="Returned if a job uses less or fails" />
             <StatCard label="Total" value={formatCredits(data.balance.available + data.balance.reserved)} icon={Coins} />
           </div>
+          <CreditDetails tenantId={tenantId} />
           <section className="mt-8" aria-labelledby="hist-h">
             <h2 id="hist-h" className="mb-3 font-medium">History</h2>
             {data.entries.length === 0 ? (

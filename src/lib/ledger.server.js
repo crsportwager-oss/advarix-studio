@@ -87,9 +87,10 @@ export const ledger = {
   registry: () => callLedger("/v1/registry/list", {}),
   priceHistory: (providerModelId, limit = 50) => callLedger("/v1/registry/history", { providerModelId, limit }),
   setRegistryPrice: (entry) => callLedger("/v1/registry/set", entry),
-  rollbackPrice: ({ entryId, lowestCreditPriceMicros, actorId }) => callLedger("/v1/registry/rollback", { entryId, lowestCreditPriceMicros, actorId }),
+  rollbackPrice: ({ entryId, lowestCreditPriceMicros, actorId, effectiveFrom }) => callLedger("/v1/registry/rollback", { entryId, lowestCreditPriceMicros, actorId, effectiveFrom }),
   // Credits by type and expiry date (Section 25).
   lots: (tenantId, actorId) => callLedger("/v1/credits/lots", { tenantId, actorId }),
+  projectSpend: (tenantId, actorId, since) => callLedger("/v1/credits/project-spend", { tenantId, actorId, since }),
   grant: ({ tenantId, credits, reason, key, actorId, kind, expiresAt = null }) => callLedger("/v1/credits/grant", { tenantId, credits, reason, key, actorId, kind, expiresAt }),
   reversePayment: ({ provider, eventId, reason }) => callLedger("/v1/payments/reverse", { provider, eventId, reason }),
   syncTenant: (tenantId, name) => callLedger("/v1/tenants", { tenantId, name }),

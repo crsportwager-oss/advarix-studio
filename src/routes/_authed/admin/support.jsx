@@ -12,7 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import { useAuth } from "@/lib/AuthContext";
+import { useStaff } from "@/lib/useStaff";
 import { SUPPORT_CATEGORIES, SUPPORT_LIMITS } from "@/lib/support";
 import { answerSupportRequest, listSupportRequests } from "@/lib/support-fns";
 
@@ -24,8 +24,8 @@ export const Route = createFileRoute("/_authed/admin/support")({
 const TABS = { open: "Waiting for us", answered: "Answered", closed: "Closed" };
 
 function SupportInbox() {
-  const { user } = useAuth();
-  const isAdmin = user?.role === "admin";
+  const { can, pending: staffPending } = useStaff();
+  const isAdmin = can("support.view");
   const [status, setStatus] = useState("open");
   const [selected, setSelected] = useState(null);
   const { data, error, isPending, refetch } = useQuery({ queryKey: ["admin", "support", status], queryFn: () => listSupportRequests({ data: { status } }), enabled: isAdmin });
@@ -39,8 +39,8 @@ function SupportInbox() {
       <main id="main" tabIndex={-1} className="mx-auto max-w-6xl px-6 py-10">
         <Link to="/workspaces" className="mb-6 inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"><ArrowLeft className="h-4 w-4" /> Workspaces</Link>
         <PageHeader title="Support inbox" description="Questions and problems from signed-in customers. Your reply is emailed to them and shown on their Help page." />
-        {!isAdmin ? (
-          <p className="rounded-xl border border-border bg-card p-6 text-sm text-muted-foreground">Only Advarix Studio administrators can read support requests.</p>
+        {staffPending ? <Loading /> : !isAdmin ? (
+          <p className="rounded-xl border border-border bg-card p-6 text-sm text-muted-foreground">Only Advarix Studio administrators and support staff can read support requests.</p>
         ) : (
           <>
             {data && data.notifyTo === 0 && (

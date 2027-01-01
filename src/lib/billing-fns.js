@@ -10,7 +10,9 @@ import { requireUser } from "@/lib/auth-middleware";
 import { BILLING_ROLES, checkPack, checkProviderPurchase, creditPriceMicros, packMarginProblem } from "@/lib/billing";
 import { sha256Hex } from "@/lib/file-types";
 import { isLedgerOffline, ledger } from "@/lib/ledger.server";
-import { PAYMENTS_PROVIDER as PROVIDER, findPurchase, paymentsError, requirePlatformAdmin } from "@/lib/payments.server";
+import { PAYMENTS_PROVIDER as PROVIDER, findPurchase, paymentsError } from "@/lib/payments.server";
+import { adminAudit, requireStaff } from "@/lib/staff.server";
+import { CONFIRM_MESSAGE, packLiveChanges } from "@/lib/live-change";
 import { AccessError, getOwned, normalizeEmail, requireWorkspaceRole } from "@/lib/workspace.server";
 
 const id = z.string().min(1).max(100);
@@ -115,7 +117,7 @@ export const confirmCreditPurchase = createServerFn({ method: "POST" })
 export const listCreditPacks = createServerFn({ method: "GET" })
   .middleware([requireUser])
   .handler(async ({ context }) => {
-    const entities = requirePlatformAdmin(context);
+    const { entities } = await requireStaff(context, "pricing.view");
     const packs = await entities.CreditPack.list("sort_order", 200);
     return { packs: packs.map(packView) };
   });
@@ -124,6 +126,7 @@ export const saveCreditPack = createServerFn({ method: "POST" })
   .middleware([requireUser])
   .validator(z.object({
     packId: id.optional(),
+    confirmed: z.boolean().optional(),
     pack: z.object({
       name: z.string().trim().max(80),
       description: z.string().trim().max(300).default(""),
@@ -135,9 +138,14 @@ export const saveCreditPack = createServerFn({ method: "POST" })
     }),
   }))
   .handler(async ({ data, context }) => {
-    const entities = requirePlatformAdmin(context);
+    const staff = await requireStaff(context, "pricing.edit");
+    const { entities } = staff;
     const problems = checkPack(data.pack);
     if (problems.length) throw new AccessError(problems.join(" "), 400);
+    const before = data.packId ? await entities.CreditPack.get(data.packId).catch(() => null) : null;
+    if (data.packId && !before) throw new AccessError("That pack no longer exists.", 404);
+    const live = packLiveChanges(before, data.pack);
+    if (live.length && !data.confirmed) throw new AccessError(CONFIRM_MESSAGE, 409);
     // A pack on sale must keep every priced model above its margin floor (Appendix D), and meet the
     // margin target with every credit used, after card fees (pricing v2.1, Section 15).
     if (data.pack.status === "active") {
@@ -156,5 +164,6 @@ export const saveCreditPack = createServerFn({ method: "POST" })
       }
     }
     const pack = data.packId ? await entities.CreditPack.update(data.packId, data.pack) : await entities.CreditPack.create(data.pack);
+    await adminAudit(staff, data.packId ? "pack.update" : "pack.create", pack.name, { live_changes: live });
     return { pack: packView(pack) };
   });

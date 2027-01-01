@@ -5,7 +5,7 @@ import { z } from "zod";
 import { requireUser } from "@/lib/auth-middleware";
 import { alertAddresses } from "@/lib/breakers";
 import { emailSender, readAppUrl, reason } from "@/lib/notify.server";
-import { requirePlatformAdmin } from "@/lib/payments.server";
+import { requireStaff } from "@/lib/staff.server";
 import { oneLine } from "@/lib/notify";
 import { SUPPORT_CATEGORIES, SUPPORT_LIMITS, canAddMessage, customerEmail, staffEmail, submitBlocker, withMessage } from "@/lib/support";
 import { AccessError, normalizeEmail, serviceEntities } from "@/lib/workspace.server";
@@ -112,7 +112,7 @@ export const listSupportRequests = createServerFn({ method: "GET" })
   .middleware([requireUser])
   .validator(z.object({ status: z.enum(["open", "answered", "closed"]).default("open") }))
   .handler(async ({ data, context }) => {
-    const entities = requirePlatformAdmin(context);
+    const { entities } = await requireStaff(context, "support.view");
     const rows = await entities.SupportRequest.filter({ status: data.status }, data.status === "open" ? "last_message_at" : "-last_message_at", 100);
     const counts = {};
     for (const s of ["open", "answered"]) counts[s] = (await entities.SupportRequest.filter({ status: s }, "-created_date", 200)).length;
@@ -124,7 +124,7 @@ export const answerSupportRequest = createServerFn({ method: "POST" })
   .middleware([requireUser])
   .validator(z.object({ requestId: id, message: body.optional(), close: z.boolean().default(false) }))
   .handler(async ({ data, context }) => {
-    const entities = requirePlatformAdmin(context);
+    const { entities } = await requireStaff(context, "support.view");
     const r = await entities.SupportRequest.get(data.requestId).catch(() => null);
     if (!r) throw new AccessError("Not found.", 404);
     if (!data.message) {

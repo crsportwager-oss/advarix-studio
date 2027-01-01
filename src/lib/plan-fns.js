@@ -9,7 +9,9 @@ import { requireUser } from "@/lib/auth-middleware";
 import { BILLING_ROLES, planMarginProblems } from "@/lib/billing";
 import { PRESET_PACKS, PRESET_PLANS } from "@/lib/pricing-preset";
 import { isLedgerOffline, ledger } from "@/lib/ledger.server";
-import { paymentsError, requirePlatformAdmin } from "@/lib/payments.server";
+import { paymentsError } from "@/lib/payments.server";
+import { adminAudit, requireStaff } from "@/lib/staff.server";
+import { CONFIRM_MESSAGE, planLiveChanges } from "@/lib/live-change";
 import { CREDITABLE, LIVE, OPENING, settleSubscription as settle } from "@/lib/subscription-sync.server";
 import {
   checkPlan, confirmedUntil, intervalMonths, monthlyEquivalentMinor, monthsToCredit, nextCreditDate,
@@ -164,7 +166,7 @@ export const cancelPlan = createServerFn({ method: "POST" })
 export const listPlansAdmin = createServerFn({ method: "GET" })
   .middleware([requireUser])
   .handler(async ({ context }) => {
-    const entities = requirePlatformAdmin(context);
+    const { entities } = await requireStaff(context, "pricing.view");
     return { plans: (await entities.Plan.list("sort_order", 200)).map(planView) };
   });
 
@@ -173,6 +175,7 @@ export const savePlan = createServerFn({ method: "POST" })
   .middleware([requireUser])
   .validator(z.object({
     planId: id.optional(),
+    confirmed: z.boolean().optional(),
     plan: z.object({
       name: z.string().trim().max(80),
       description: z.string().trim().max(300).default(""),
@@ -186,9 +189,14 @@ export const savePlan = createServerFn({ method: "POST" })
     }),
   }))
   .handler(async ({ data, context }) => {
-    const entities = requirePlatformAdmin(context);
+    const staff = await requireStaff(context, "pricing.edit");
+    const { entities } = staff;
     const problems = checkPlan(data.plan);
     if (problems.length) throw new AccessError(problems.join(" "), 400);
+    const before = data.planId ? await entities.Plan.get(data.planId).catch(() => null) : null;
+    if (data.planId && !before) throw new AccessError("That plan no longer exists.", 404);
+    const live = planLiveChanges(before, data.plan);
+    if (live.length && !data.confirmed) throw new AccessError(CONFIRM_MESSAGE, 409);
     if (data.plan.status === "active") {
       // Every monthly plan must meet the margin target with all credits used, after card fees (pricing v2.1, Section 18).
       const marginIssues = planMarginProblems(data.plan);
@@ -208,6 +216,7 @@ export const savePlan = createServerFn({ method: "POST" })
       }
     }
     const plan = data.planId ? await entities.Plan.update(data.planId, data.plan) : await entities.Plan.create(data.plan);
+    await adminAudit(staff, data.planId ? "plan.update" : "plan.create", plan.name, { live_changes: live });
     return { plan: planView(plan) };
   });
 
@@ -219,7 +228,8 @@ export const savePlan = createServerFn({ method: "POST" })
 export const addPricingPreset = createServerFn({ method: "POST" })
   .middleware([requireUser])
   .handler(async ({ context }) => {
-    const entities = requirePlatformAdmin(context);
+    const staff = await requireStaff(context, "pricing.edit");
+    const { entities } = staff;
     const [plans, packs] = await Promise.all([entities.Plan.list("sort_order", 200), entities.CreditPack.list("sort_order", 200)]);
     const taken = (rows) => new Set(rows.map((r) => String(r.name ?? "").trim().toLowerCase()));
     const planNames = taken(plans);
@@ -233,6 +243,7 @@ export const addPricingPreset = createServerFn({ method: "POST" })
       await entities.CreditPack.create({ ...p, status: "draft" });
       added.packs.push(p.name);
     }
+    if (added.plans.length || added.packs.length) await adminAudit(staff, "pricing.preset_added", "Pricing document drafts", added);
     return added;
   });
 
