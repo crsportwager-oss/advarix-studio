@@ -134,7 +134,7 @@ export function setupChecklist(f, now = Date.now()) {
       : tiktokProblems.length ? `${tiktokProblems.join("; ")}.`
       : `Settings are in place. ${t.connected ?? 0} workspace${t.connected === 1 ? "" : "s"} connected, ${t.failedUploads7d ?? 0} failed upload${t.failedUploads7d === 1 ? "" : "s"} in the last 7 days. TikTok can only confirm the settings when someone connects.`,
     tiktokProblems.length || !anyTikTok
-      ? "Create an app in the TikTok API for Business developer portal with <APP_URL>/api/public-routes/tiktok/callback as its redirect address, then run: base44 secrets set TIKTOK_APP_ID, TIKTOK_APP_SECRET and TIKTOK_TOKEN_KEY (see docs/PROVIDERS.md)."
+      ? "Create an app in the TikTok API for Business developer portal with <APP_URL>/api/public-routes/tiktok/callback as its redirect address, then run: base44 secrets set TIKTOK_APP_ID, TIKTOK_APP_SECRET and TIKTOK_TOKEN_KEY (step by step in docs/TIKTOK_SETUP.md)."
       : "Open the app's server logs in Base44 and look for \"tiktok upload failed\" or \"tiktok connect failed\".",
     "Uploading ad videos and the name shown on them to TikTok from each project's Ads tab", true));
   return out;

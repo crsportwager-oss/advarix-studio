@@ -114,7 +114,7 @@ The customer then builds the ad in TikTok Ads Manager: a campaign, an ad group, 
 
 Why not one-click paused campaigns as for Meta and Google: on 1 January 2027 TikTok stopped creating its older manual Sales, App and Lead campaigns through the API, in favour of its automated **Smart+** campaigns. The only Smart+ goal that fits Studio's ads is website conversions, which needs a **TikTok Pixel** on the customer's site, and TikTok's published definitions don't say which of its settings go together for that goal. Once a TikTok test account is available, one-click paused Smart+ campaigns can be added and checked with a real send.
 
-Setup:
+Setup (the step-by-step version, with what each message means, is `docs/TIKTOK_SETUP.md`):
 1. A **TikTok for Business** account (TikTok doesn't onboard personal accounts or individual developers), then register as a developer in the TikTok API for Business portal and create an app.
 2. In the app, ask for the permissions to manage ad accounts, upload creative files and manage identities, and set the **Advertiser redirect URL** to `<APP_URL>/api/public-routes/tiktok/callback`. TikTok reviews the app before it can be used.
 3. Store the secrets: `base44 secrets set TIKTOK_APP_ID`, `TIKTOK_APP_SECRET` and `TIKTOK_TOKEN_KEY` (a long random value, for example from `openssl rand -base64 48`; changing it later means reconnecting). `APP_URL` must be set.
