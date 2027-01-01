@@ -1132,6 +1132,18 @@ export class CostGateway {
    * A payment was refunded or disputed (pricing v2.1, Section 26): take back the credits it added that
    * haven't been used. Credits already spent stay spent. Safe to repeat.
    */
+  /** How many of a payment's credits were added and are still unspent. Read-only: used to suggest refunds. */
+  async paymentUsage(p: { provider: string; eventId: string }): Promise<{ found: boolean; initial: number; remaining: number; used: number }> {
+    if (!p.provider?.trim() || !p.eventId?.trim()) throw new AdvarixError('VALIDATION_FAILED', 'provider and eventId are required.');
+    const r = await this.db.query(
+      'SELECT count(*) AS n, COALESCE(sum(initial), 0) AS initial, COALESCE(sum(remaining), 0) AS remaining FROM credit_lots WHERE source_key = $1',
+      [`payment:${p.provider}:${p.eventId}`],
+    );
+    const initial = Number(r.rows[0].initial);
+    const remaining = Number(r.rows[0].remaining);
+    return { found: Number(r.rows[0].n) > 0, initial, remaining, used: initial - remaining };
+  }
+
   async reversePayment(p: { provider: string; eventId: string; reason?: string }): Promise<{ reversed: number; used: number; found: boolean }> {
     if (!p.provider?.trim() || !p.eventId?.trim()) throw new AdvarixError('VALIDATION_FAILED', 'provider and eventId are required.');
     const sourceKey = `payment:${p.provider}:${p.eventId}`;

@@ -36,6 +36,7 @@ export const EXPORT_TABLES = {
   generations: { entity: "Generation", label: "Generations", drop: ["idempotency_key"] },
   credit_purchases: { entity: "CreditPurchase", label: "Credit purchases" },
   subscriptions: { entity: "Subscription", label: "Subscriptions" },
+  refund_requests: { entity: "RefundRequest", label: "Refund requests", drop: ["attachments", "provider_payment_id", "history"] },
   escalation_events: { entity: "EscalationEvent", label: "Escalations" },
   activity: { entity: "ActivityEvent", label: "Activity log" },
 };

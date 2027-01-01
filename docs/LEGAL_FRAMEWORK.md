@@ -16,10 +16,37 @@ The plan and status for the owner's "Master legal, refund, tax and terms of serv
 |---|---|---|
 | 5 | Legal document version control and the Legal Review dashboard | **Built** (this file's first PR) |
 | 3, 4 | Drafts: Terms of Service, Refund, Tax, Cookie and Acceptable Use policies; outlines for the five contract templates; privacy policy review notes | **Built**: starter drafts in `src/content/legal/drafts/`, loaded from the dashboard; notes in `docs/PRIVACY_REVIEW_NOTES.md` |
-| 1 | Refund requests: customers ask, administrators decide, refunds go through the payment processor, completed only when it confirms | Planned |
+| 1 | Refund requests: customers ask, administrators decide, refunds go through the payment processor, completed only when it confirms | Built |
 | 2 | Tax settings, registrations, product classes, transaction tax records and exports | Planned |
 | 6, 7 | Acceptance records at sign-up and purchase, re-acceptance prompts, checkout disclosures and links | Planned |
 | 8 | Testing: the owner's test-mode checks | Planned |
+
+## Phase 1: refund requests
+
+**Customers** (workspace owners, admins and billing members) use **Request a refund** at the bottom of the workspace's **Credits** page. They choose a purchase (a plan or credit pack, with plans under 14 days old marked) or a kind of problem (credits charged for a job, custom development, something else), a reason that fits it, write what happened, and may attach up to three PDFs or images (10 MB each, stored privately). They get a reference (R-XXXXXXXX), a confirmation email, and a list showing each request's status, which they can withdraw until it's decided. A workspace can have at most 10 open requests, and one per purchase.
+
+**Staff** use **Admin > Refunds**. Support staff can read requests; finance staff and administrators decide. Each request shows the customer's details, files (opened through 5-minute private links, logged), and for plans and packs what the ledger says was used, with the owner's 14-day rule worked out (full price if no plan credits were used, otherwise the price minus the value of the credits used at the price paid per credit). The suggestion is only a suggestion: staff enter the amount and a reason, which the customer sees.
+
+What approval does:
+
+| Request | What happens |
+|---|---|
+| A credit pack, or a new plan | Refunded through Base44 Payments (`payments.refund`) with the idempotency key `refund-request-<id>`, so a retry never refunds twice. **Refunded** only when the processor answers `succeeded`; otherwise **waiting for the payment processor**, and the 15-minute background run asks again (same key) until it succeeds. A plan also ends at once and its unused plan credits are removed. A pack's unused credits are removed by the existing refund check once the provider reports the refund |
+| A plan renewal, custom development, something else | Refunded by staff in Stripe's dashboard first (Studio can look up only a plan's first payment), then recorded with Stripe's refund reference and a tick that Stripe shows it succeeded |
+| Credits charged for a job | Credits restored in the ledger (once per request), no money moves |
+
+Rejections need a reason, which is emailed. Every decision is in Admin audit and the workspace's activity. The 5–10 business day target is shown to customers; it isn't a promise Studio can keep for the bank.
+
+**Still open:** the refund policy's pro-rata rule for partly used credit packs (the suggestion is left blank), and whether a refunded pack that was partly used should keep its used part charged. Both are `[decision]` markers in the refund policy draft.
+
+### Owner test (Stripe test mode)
+
+1. In a test workspace, buy the Starter plan with the test card 4242 4242 4242 4242.
+2. On **Credits**, choose **Request a refund**, pick the plan, reason **New plan, within 14 days**, write a sentence, attach a PDF, send. Check you got the reference and the email.
+3. As an administrator, open **Admin > Refunds**, open the request, **Mark as under review**. Check the suggestion says the full price (no credits used). Open the PDF.
+4. Write a reason and choose **Approve and refund**. The status should show **Refunded** (or **waiting for the payment processor**, then **Refunded** within 15 minutes).
+5. Check in Stripe (test mode) that the payment shows the refund, once; on **Plan**, that the plan has ended; on **Credits**, that the plan credits were removed.
+6. Send a second request for a job's credits, approve it with 10 credits, and check the balance rose by 10 once.
 
 ## Phase 5: how the legal review dashboard works
 

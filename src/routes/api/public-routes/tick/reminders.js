@@ -3,6 +3,7 @@
 // LEDGER_SHARED_SECRET. The reply holds counts only, never names or addresses.
 import { runAdConnectionCheck } from "@/lib/ad-connection-check.server";
 import { runRefundCheck } from "@/lib/refund-check.server";
+import { runRefundConfirmations } from "@/lib/refund-confirm.server";
 import { runSubscriptionSettle } from "@/lib/stripe-webhook.server";
 import { adConnectionProbes } from "@/lib/ad-connection-probes.server";
 import { createFileRoute } from "@tanstack/react-router";
@@ -42,6 +43,8 @@ async function run({ context }) {
         // Plan credits due this month, and plans that have ended, even if nobody opens the Plan page.
         ["subscriptions", () => runSubscriptionSettle({ context, entities: deps.entities })],
         ["refunds", () => runRefundCheck({ context, entities: deps.entities })],
+        // Approved refund requests still waiting for the payment processor to confirm.
+        ["refundRequests", () => runRefundConfirmations({ context, entities: deps.entities })],
         ["adConnections", () => runAdConnectionCheck({ ...deps, probes: adConnectionProbes() })],
         ["reminders", () => runReminderSweep(deps)],
         ["escalations", () => runEscalationSweep(deps)],
