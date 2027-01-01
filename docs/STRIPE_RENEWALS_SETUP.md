@@ -28,7 +28,7 @@ The background run now also adds due plan credits every 15 minutes, so credits n
    base44 secrets set STRIPE_WEBHOOK_SECRET
    ```
 5. Subscribe to a plan in test mode with Stripe's test card. Admin > Setup status > **Stripe renewals** should say events arrive and match Studio plans (test mode so far).
-6. Test a renewal without waiting a month: in Stripe, attach a **test clock** to a test customer, subscribe, and advance the clock past the renewal date. The Plan page should show the next month's credits.
+6. Test a renewal without waiting a month with a Stripe **test clock**, attached to the customer Base44's checkout created. `docs/STRIPE_LAUNCH_TESTS.md` step 6 has the commands. The Plan page's "Paid through" should move a month later and "Next credits" should show the renewal date. The credits themselves arrive on the real renewal date, because Studio credits each month when it actually starts.
 7. Repeat steps 1–4 in live mode. Live mode has its own endpoint and its own signing secret, which replaces the test one.
 
 ## If events arrive but don't match
