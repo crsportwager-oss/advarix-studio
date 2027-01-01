@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { AtSign, Bell, CalendarClock, CheckCheck, ClipboardCheck, MessageSquareReply, MessagesSquare, Siren } from "lucide-react";
+import { AtSign, Bell, CalendarClock, CheckCheck, ClipboardCheck, MessageSquareReply, MessagesSquare, PlugZap, Siren } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { friendlyError } from "@/components/studio/parts";
@@ -12,7 +12,7 @@ import { markInbox } from "@/lib/inbox-fns";
 import { inboxSummaryQuery } from "@/lib/studio-queries";
 import { cn } from "@/lib/utils";
 
-export const KIND_ICON = { mention: AtSign, reply: MessageSquareReply, assignment: ClipboardCheck, review_feedback: MessagesSquare, due_reminder: CalendarClock, escalation: Siren };
+export const KIND_ICON = { mention: AtSign, reply: MessageSquareReply, assignment: ClipboardCheck, review_feedback: MessagesSquare, due_reminder: CalendarClock, escalation: Siren, ad_connection: PlugZap };
 
 /** Marks items read or unread and refreshes the bell and the inbox lists. */
 export function useMarkInbox(tenantId) {

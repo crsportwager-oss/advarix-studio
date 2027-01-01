@@ -124,6 +124,8 @@ Setup (the step-by-step version, with what each message means, is `docs/TIKTOK_S
 
 If Meta, Google Ads or TikTok turns down a workspace's stored sign-in (access removed on the platform, the sign-in cancelled there, or the stored sign-in no longer readable), Studio marks the connection. Settings then says "… refused Studio's access" with a **Connect again** button, and the Ads tab asks for that instead of offering to send. Connecting again or disconnecting clears the mark.
 
+Studio also finds a refused sign-in on its own, before anyone tries to send. Once a day the background run (the `adConnections` step) tries each connected account with the cheapest call each platform offers: listing the Meta ad accounts, getting a Google access token, listing the TikTok ad accounts. It tries at most 40 accounts a run, skips a platform that isn't set up, and counts only a refusal: a busy or failing platform is tried again the next day. When a connection is refused, whether by this check or during a send, or a Meta sign-in passes its expiry date, the workspace's owners and admins get one **Ad account connections** notification: in their inbox, by email and by push, following their notification settings. It is never held for a daily summary. They aren't told again until someone connects again or disconnects.
+
 ## Setup status
 
 The platform admin's **Setup status** page (`/admin/setup`) lists video, voice, Meta, Google Ads and TikTok as optional items. While unset they show as "Optional, not set up" and don't count against the total. A key too short to be real shows as needing fixing. For Meta, the page:

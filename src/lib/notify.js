@@ -9,6 +9,7 @@ export const EMAIL_KINDS = {
   reply: { label: "Replies", help: "Someone replies in a thread you started or joined." },
   review_feedback: { label: "Reviewer feedback", help: "An outside reviewer comments on, approves or asks for changes on a review link you made." },
   due_reminder: { label: "Due-date reminders", help: "Around 8:00 your time: the day before a task of yours is due, the day it's due, and the day after if it's still open." },
+  ad_connection: { label: "Ad account connections", help: "Owners and admins only: Meta, Google Ads or TikTok stopped accepting this workspace's connection, or the Meta sign-in expired, so ads can't be sent there until someone connects again. Sent at once." },
   escalation: { label: "Escalations", help: "A task has waited longer than one of this workspace's escalation rules allows, and the rule names you. Sent at once, even if you get a summary." },
 };
 /** Sent whatever the settings say, because the person isn't a member yet. */
@@ -16,7 +17,7 @@ export const TRANSACTIONAL = new Set(["invitation"]);
 
 export const LIMITS = {
   // Don't send the same kind of email about the same thing to the same person more often than this.
-  repeatMinutes: { mention: 0, assignment: 0, reply: 15, review_feedback: 30, invitation: 10, due_reminder: 0, escalation: 0 },
+  repeatMinutes: { mention: 0, assignment: 0, reply: 15, review_feedback: 30, invitation: 10, due_reminder: 0, escalation: 0, ad_connection: 0 },
   perDay: 50,
   excerpt: 500,
   subject: 150,
@@ -172,7 +173,7 @@ export function heldForDigest(membership, kind, policy) {
   if (TRANSACTIONAL.has(kind) || !EMAIL_KINDS[kind]) return false;
   const mode = deliveryOf(membership, policy);
   // Escalations are already one batch per sweep and are meant to be seen soon, so they never wait for a summary.
-  if (kind === "escalation") return false;
+  if (kind === "escalation" || kind === "ad_connection") return false;
   return mode === "daily" || (mode === "weekly" && kind !== "due_reminder");
 }
 
@@ -237,6 +238,12 @@ export function renderPush(kind, d) {
         url: `/w/${encodeURIComponent(d.tenantId)}/work`, tag: `reminders-${d.ref ?? ""}`,
       };
     }
+    case "ad_connection": return {
+      title: `${oneLine(d.platform || "An ad platform", 30)} needs connecting again`,
+      body: `${oneLine(d.workspaceName || "Your workspace", 60)}: ${d.reason === "expired" ? "the sign-in expired" : "access was refused"}. Nothing can be sent there until someone connects again.`,
+      url: `/w/${encodeURIComponent(d.tenantId)}/settings`,
+      tag: `adconn-${d.ref ?? ""}`,
+    };
     case "escalation": {
       const items = d.items ?? [];
       const one = items.length === 1 ? items[0] : null;
@@ -304,6 +311,16 @@ export function renderEmail(kind, d, { appUrl = null, unsubscribeUrl = null, tem
       quote = items.map((i) => `${REMINDER_STAGES[i.stage]}: ${oneLine(i.title, 120)} (${oneLine(i.projectName || "Project", 60)})`).join("\n");
       action = "Open My work";
       link = at(`/w/${encodeURIComponent(d.tenantId)}/work`);
+      break;
+    }
+    case "ad_connection": {
+      const platform = oneLine(d.platform || "An ad platform", 30);
+      subject = `${platform} stopped working in ${ws}`;
+      lead = d.reason === "expired"
+        ? `The ${platform} sign-in for ${ws} has expired, so ads can't be sent to ${platform} until an owner or admin connects again.`
+        : `${platform} refused Studio's access for ${ws}, so ads can't be sent to ${platform} until an owner or admin connects again. This happens when access is removed in ${platform}, or the sign-in is cancelled there.`;
+      action = "Open Settings to connect again";
+      link = at(`/w/${encodeURIComponent(d.tenantId)}/settings`);
       break;
     }
     case "escalation": {

@@ -104,7 +104,7 @@ export const disconnectMeta = createServerFn({ method: "POST" })
     const { entities, workspace } = await requireWorkspaceRole(context, data.tenantId, CAN.manageWorkspace);
     const conn = await metaConnectionOf(entities, workspace.id);
     if (conn) {
-      await entities.AdAccountConnection.update(conn.id, { status: "disconnected", token_encrypted: "", token_expires_at: null, oauth_nonce_hash: "", oauth_nonce_expires_at: null });
+      await entities.AdAccountConnection.update(conn.id, { status: "disconnected", token_encrypted: "", token_expires_at: null, oauth_nonce_hash: "", oauth_nonce_expires_at: null, auth_failed_at: null, auth_notice_at: null });
       await logActivity({ context, entities, tenantId: workspace.id, action: "adaccount.disconnect", target: { type: "ad_account", id: conn.ad_account_id ?? "", name: conn.ad_account_name ?? "Meta" } });
     }
     return { ok: true };

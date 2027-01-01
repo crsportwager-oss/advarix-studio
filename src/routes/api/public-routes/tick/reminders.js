@@ -1,6 +1,8 @@
 // Wake-up call from the ledger, every 15 minutes, to send due-date reminders, escalations, daily or weekly summary emails, quiet-hours catch-up emails, escalation summaries and circuit breaker alerts to platform admins, to erase workspaces whose undo period has ended, and to finish erasing deleted accounts. Public (under
 // /api/public-routes/) because no user is signed in; verifyCaller accepts only calls signed with
 // LEDGER_SHARED_SECRET. The reply holds counts only, never names or addresses.
+import { runAdConnectionCheck } from "@/lib/ad-connection-check.server";
+import { adConnectionProbes } from "@/lib/ad-connection-probes.server";
 import { createFileRoute } from "@tanstack/react-router";
 import { secrets } from "base44:runtime";
 import { verifyCaller } from "@/lib/auth-middleware";
@@ -32,6 +34,7 @@ async function run({ context }) {
         // Videos first: a finished video is saved and charged even when nobody has the page open.
         ["videos", () => runVideoSweep({ context, entities: deps.entities, ledger })],
         ["metaVideos", () => runMetaSweep({ entities: deps.entities })],
+        ["adConnections", () => runAdConnectionCheck({ ...deps, probes: adConnectionProbes() })],
         ["reminders", () => runReminderSweep(deps)],
         ["escalations", () => runEscalationSweep(deps)],
         ["digests", () => runDigestSweep(deps)],

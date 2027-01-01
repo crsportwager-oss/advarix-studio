@@ -24,7 +24,8 @@
         "due_reminder",
         "digest",
         "escalation",
-        "escalation_digest"
+        "escalation_digest",
+        "ad_connection"
       ],
       "description": "Which email"
     },

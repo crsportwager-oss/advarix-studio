@@ -976,14 +976,18 @@
       "assignment": true,
       "reply": true,
       "review_feedback": true,
-      "due_reminder": true
+      "ad_connection": true,
+      "due_reminder": true,
+      "escalation": true
     },
     "pushPrefs": {
       "mention": true,
       "assignment": true,
       "reply": true,
       "review_feedback": true,
-      "due_reminder": true
+      "ad_connection": true,
+      "due_reminder": true,
+      "escalation": true
     },
     "delivery": "instant",
     "email": "lena@example.com",
@@ -998,7 +1002,14 @@
       "ready": true,
       "publicKey": "BAAA",
       "devices": []
-    }
+    },
+    "quiet": {
+      "enabled": false,
+      "start": "20:00",
+      "end": "08:00",
+      "weekends": false
+    },
+    "quietNow": false
   },
   "getEmailTemplates": {
     "templates": {
