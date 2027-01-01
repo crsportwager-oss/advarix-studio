@@ -1,0 +1,26 @@
+// Access: platform admins only. Written and read by server code with the service role.
+// A data deletion request Meta sent after someone removed the app and asked for their data to be
+// deleted. The confirmation code is what Meta shows the person; the status page looks it up. The Meta
+// user id is kept only until the deletion finishes (usually at once; retried by the 15-minute tick).
+{
+  "name": "DataDeletionRequest",
+  "type": "object",
+  "description": "A platform's request to delete the data of someone who removed the app (Meta data deletion callback)",
+  "properties": {
+    "platform": { "type": "string", "enum": ["meta"], "description": "Which platform sent it" },
+    "confirmation_code": { "type": "string", "description": "Random code given to the platform and shown to the person, to check the status" },
+    "status": { "type": "string", "enum": ["received", "completed"], "description": "received: deleting; completed: done" },
+    "meta_user_id": { "type": "string", "description": "The Meta user id (app-scoped) whose data is being deleted; removed when it completes" },
+    "requested_at": { "type": "string", "format": "date-time", "description": "When the platform sent it" },
+    "completed_at": { "type": "string", "format": "date-time", "description": "When the deletion finished" },
+    "connections_cleared": { "type": "number", "description": "How many workspace connections held that person's data" },
+    "attempts": { "type": "number", "description": "Deletion attempts so far" }
+  },
+  "required": ["platform", "confirmation_code", "status"],
+  "rls": {
+    "create": { "user_condition": { "role": "admin" } },
+    "read": { "user_condition": { "role": "admin" } },
+    "update": { "user_condition": { "role": "admin" } },
+    "delete": { "user_condition": { "role": "admin" } }
+  }
+}

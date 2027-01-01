@@ -20,6 +20,7 @@ import { runWorkspaceErasure } from "@/lib/workspace-deletion.server";
 import { runAccountErasures } from "@/lib/account-deletion.server";
 import { runTickSteps } from "@/lib/tick-run.server";
 import { runMetaSweep } from "@/lib/meta-sweep.server";
+import { runMetaDeletions } from "@/lib/meta-deletion.server";
 import { runVideoSweep } from "@/lib/video-jobs.server";
 import { ledger } from "@/lib/ledger.server";
 import { serviceEntities } from "@/lib/workspace.server";
@@ -50,6 +51,8 @@ async function run({ context }) {
         ["profitAlerts", () => runProfitAlerts(deps)],
         ["erasure", () => runWorkspaceErasure({ entities: deps.entities })],
         ["accounts", () => runAccountErasures({ entities: deps.entities })],
+        // Meta data deletion requests that failed when Meta sent them.
+        ["metaDeletions", () => runMetaDeletions({ entities: deps.entities })],
       ],
     });
     return Response.json({ ok: record.ok, failed: record.failed_steps, ...record.steps });
