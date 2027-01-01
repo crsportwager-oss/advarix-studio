@@ -130,6 +130,23 @@ function errorFrom(status, body) {
   return new MetaError("setup", `Meta refused: ${msg}`, status, e.code ?? null);
 }
 
+/**
+ * Cancels Studio's access for the person whose token this is: DELETE /me/permissions, which Meta documents
+ * as revoking the app's login and invalidating their tokens. Parameters go in the address, as for any
+ * DELETE. Never throws: Disconnect erases the token whatever Meta answers. True when Meta confirms it.
+ */
+export async function revokeMetaToken({ token, appSecret, fetchFn = fetch }) {
+  if (!token || !appSecret) return false;
+  try {
+    const p = new URLSearchParams({ access_token: token, appsecret_proof: hex(await hmac(appSecret, token)) });
+    const res = await fetchFn(`${META.graph}/${META.version}/me/permissions?${p}`, { method: "DELETE", signal: AbortSignal.timeout(10_000) });
+    const body = await res.json().catch(() => null);
+    return res.ok && (body === true || body?.success === true);
+  } catch {
+    return false;
+  }
+}
+
 export function metaClient({ token, appSecret, fetchFn = fetch } = {}) {
   if (!token || !appSecret) throw new MetaError("auth", "Meta isn't connected.");
   const proof = hmac(appSecret, token).then(hex);
