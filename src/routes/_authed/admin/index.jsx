@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link, createFileRoute } from "@tanstack/react-router";
-import { AlertTriangle, BadgeCheck, ChevronRight, Coins, Inbox, Info, ListChecks, RefreshCw, Scale, ShieldAlert, Tags, TrendingUp } from "lucide-react";
+import { AlertTriangle, BadgeCheck, ChevronRight, Coins, Inbox, Info, ListChecks, RefreshCw, Scale, ShieldAlert, Tags, TrendingUp, Gavel } from "lucide-react";
 import { StaffSection } from "@/components/studio/StaffSection";
 import { AccountMenu } from "@/components/studio/AccountMenu";
 import { AdvarixLogo } from "@/components/studio/Brand";
@@ -30,6 +30,7 @@ const PAGES = [
   { to: "/admin/pricing", icon: Tags, label: "Model prices", hint: "Credits per image, second or voice-over" },
   { to: "/admin/profit", icon: TrendingUp, label: "Profit report", hint: "Revenue, costs, margins and alerts" },
   { to: "/admin/competitors", icon: Scale, label: "Competitors", hint: "Their public prices, and suggestions to review" },
+  { to: "/admin/legal", icon: Gavel, label: "Legal review", hint: "Policies, lawyer review and publication" },
 ];
 
 function AdminOverview() {

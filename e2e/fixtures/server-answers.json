@@ -4393,5 +4393,265 @@
   },
   "decideRecommendation": {
     "ok": true
+  },
+  "listLegalDocuments": {
+    "documents": [
+      {
+        "key": "privacy",
+        "title": "Privacy Policy",
+        "route": "/privacy",
+        "audience": "public",
+        "latest": {
+          "id": "lv_p1",
+          "version": 1,
+          "status": "internal_review",
+          "origin": "internal",
+          "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "created_date": "2027-01-01T10:00:00Z",
+          "created_by_email": "owner@example.com",
+          "based_on_version": null,
+          "notes": ""
+        },
+        "live": {
+          "kind": "unreviewed",
+          "version": null
+        },
+        "versions": 1,
+        "hasDraft": true
+      },
+      {
+        "key": "terms",
+        "title": "Terms of Service",
+        "route": "/terms-of-service",
+        "audience": "public",
+        "latest": {
+          "id": "lv_t2",
+          "version": 2,
+          "status": "awaiting_counsel",
+          "origin": "internal",
+          "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "created_date": "2027-01-01T11:00:00Z",
+          "created_by_email": "owner@example.com",
+          "based_on_version": 1,
+          "notes": ""
+        },
+        "live": {
+          "kind": "none",
+          "version": null
+        },
+        "versions": 1,
+        "hasDraft": true
+      },
+      {
+        "key": "cookies",
+        "title": "Cookie Policy",
+        "route": "/cookie-policy",
+        "audience": "public",
+        "latest": null,
+        "live": {
+          "kind": "none",
+          "version": null
+        },
+        "versions": 0,
+        "hasDraft": true
+      },
+      {
+        "key": "refunds",
+        "title": "Refund and Cancellation Policy",
+        "route": "/refund-policy",
+        "audience": "public",
+        "latest": null,
+        "live": {
+          "kind": "none",
+          "version": null
+        },
+        "versions": 0,
+        "hasDraft": true
+      },
+      {
+        "key": "tax",
+        "title": "Tax Policy",
+        "route": "/tax-policy",
+        "audience": "public",
+        "latest": null,
+        "live": {
+          "kind": "none",
+          "version": null
+        },
+        "versions": 0,
+        "hasDraft": true
+      },
+      {
+        "key": "aup",
+        "title": "AI Services and Acceptable Use Policy",
+        "route": "/acceptable-use",
+        "audience": "public",
+        "latest": null,
+        "live": {
+          "kind": "none",
+          "version": null
+        },
+        "versions": 0,
+        "hasDraft": true
+      },
+      {
+        "key": "saas_agreement",
+        "title": "SaaS Subscription Agreement",
+        "route": null,
+        "audience": "contract",
+        "latest": null,
+        "live": {
+          "kind": "none",
+          "version": null
+        },
+        "versions": 0,
+        "hasDraft": false
+      },
+      {
+        "key": "dev_agreement",
+        "title": "Software Development Agreement",
+        "route": null,
+        "audience": "contract",
+        "latest": null,
+        "live": {
+          "kind": "none",
+          "version": null
+        },
+        "versions": 0,
+        "hasDraft": false
+      },
+      {
+        "key": "msa",
+        "title": "Master Services Agreement",
+        "route": null,
+        "audience": "contract",
+        "latest": null,
+        "live": {
+          "kind": "none",
+          "version": null
+        },
+        "versions": 0,
+        "hasDraft": false
+      },
+      {
+        "key": "nda",
+        "title": "Non-Disclosure Agreement",
+        "route": null,
+        "audience": "contract",
+        "latest": null,
+        "live": {
+          "kind": "none",
+          "version": null
+        },
+        "versions": 0,
+        "hasDraft": false
+      },
+      {
+        "key": "dpa",
+        "title": "Data Processing Agreement",
+        "route": null,
+        "audience": "contract",
+        "latest": null,
+        "live": {
+          "kind": "none",
+          "version": null
+        },
+        "versions": 0,
+        "hasDraft": false
+      }
+    ]
+  },
+  "getLegalDocument": {
+    "document": {
+      "key": "terms",
+      "title": "Terms of Service",
+      "route": "/terms-of-service",
+      "audience": "public"
+    },
+    "live": {
+      "kind": "none",
+      "version": null
+    },
+    "publication": null,
+    "versions": [
+      {
+        "id": "lv_t2",
+        "version": 2,
+        "status": "awaiting_counsel",
+        "origin": "internal",
+        "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "created_date": "2027-01-01T11:00:00Z",
+        "created_by_email": "owner@example.com",
+        "based_on_version": 1,
+        "notes": "",
+        "title": "Terms of Service",
+        "body": "# Terms of Service\n\n## 1. Introduction and acceptance\n\nThese terms are a draft. [decision] Governing law.\n",
+        "history": [
+          {
+            "status": "draft",
+            "at": "2027-01-01T11:00:00Z",
+            "by": "owner@example.com",
+            "note": "Copied from version 1"
+          },
+          {
+            "status": "awaiting_counsel",
+            "at": "2027-01-01T12:00:00Z",
+            "by": "owner@example.com"
+          }
+        ]
+      },
+      {
+        "id": "lv_t1",
+        "version": 1,
+        "status": "changes_requested",
+        "origin": "ai_draft",
+        "sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+        "created_date": "2027-01-01T09:00:00Z",
+        "created_by_email": "owner@example.com",
+        "based_on_version": null,
+        "notes": "",
+        "title": "Terms of Service",
+        "body": "# Terms of Service\n\n## 1. Introduction and acceptance\n\nThese terms are a draft. [decision] Governing law.\n",
+        "history": []
+      }
+    ],
+    "reviews": [
+      {
+        "id": "lr_1",
+        "document_key": "terms",
+        "version_id": "lv_t2",
+        "version": 2,
+        "reviewed_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "outcome": "pending",
+        "reviewer_name": "A. Counsel",
+        "law_firm": "Example LLP",
+        "jurisdictions": [
+          "Delaware",
+          "Ontario"
+        ],
+        "submitted_at": "2027-01-01T12:00:00Z",
+        "recorded_by_email": "owner@example.com",
+        "has_evidence_file": false
+      }
+    ],
+    "starterDraft": true
+  },
+  "listPublishedLegal": {
+    "pages": [
+      {
+        "key": "privacy",
+        "title": "Privacy Policy",
+        "route": "/privacy"
+      }
+    ]
+  },
+  "getPublishedLegal": {
+    "key": "terms",
+    "title": "Terms of Service",
+    "body": null,
+    "version": null,
+    "effective_date": null,
+    "counsel_approved": false,
+    "source": "none"
   }
 }

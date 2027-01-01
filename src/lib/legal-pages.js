@@ -69,10 +69,10 @@ export function renderLegalText(raw) {
 const others = (page) => Object.entries(LEGAL_PAGES).filter(([k]) => k !== page).map(([k, v]) => `<a href="${LEGAL_PATH}/${k}">${escapeHtml(v.title)}</a>`).join(" · ");
 
 /** The whole HTML page, the same for every visitor. */
-export function legalPageHtml(page) {
+export function legalPageHtml(page, raw = LEGAL_PAGES[page].raw) {
   const p = LEGAL_PAGES[page];
-  const body = isPublished(p.raw)
-    ? renderLegalText(p.raw)
+  const body = isPublished(raw)
+    ? renderLegalText(raw)
     : `<h1>${escapeHtml(p.title)}</h1>\n<p>The ${escapeHtml(p.title.toLowerCase())} hasn't been published yet.</p>`;
   const h1 = /^<h1>/.test(body) ? "" : `<h1>${escapeHtml(p.title)}</h1>\n`;
   return `<!DOCTYPE html>
@@ -109,8 +109,11 @@ const HEADERS = {
 };
 
 /** The answer for a request to /api/public-routes/legal/<page>: one of the three pages, or 404. */
-export function legalResponse(requestUrl) {
-  const page = new URL(requestUrl).pathname.split("/").filter(Boolean).pop() ?? "";
+export function legalResponse(requestUrl, published = null) {
+  const page = legalPageName(requestUrl);
   if (!Object.hasOwn(LEGAL_PAGES, page)) return new Response("Not found", { status: 404, headers: { "Content-Type": "text/plain; charset=utf-8" } });
-  return new Response(legalPageHtml(page), { status: 200, headers: HEADERS });
+  return new Response(legalPageHtml(page, published ?? LEGAL_PAGES[page].raw), { status: 200, headers: HEADERS });
 }
+export const legalPageName = (requestUrl) => new URL(requestUrl).pathname.split("/").filter(Boolean).pop() ?? "";
+/** The legal review dashboard's document for each of these pages (data-deletion has none: it's instructions). */
+export const PAGE_DOCUMENT = { privacy: "privacy", terms: "terms" };

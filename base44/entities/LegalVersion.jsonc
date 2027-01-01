@@ -1,0 +1,112 @@
+// Access: platform admins only. Written by the legal review dashboard's server functions.
+{
+  "name": "LegalVersion",
+  "type": "object",
+  "description": "One version of a legal document's text, with its review status (legal framework, Phase 5). Text is fixed once it leaves Draft.",
+  "properties": {
+    "document_key": {
+      "type": "string",
+      "enum": [
+        "privacy",
+        "terms",
+        "cookies",
+        "refunds",
+        "tax",
+        "aup",
+        "saas_agreement",
+        "dev_agreement",
+        "msa",
+        "nda",
+        "dpa"
+      ],
+      "description": "Which document"
+    },
+    "version": {
+      "type": "number",
+      "description": "Version number, from 1"
+    },
+    "title": {
+      "type": "string",
+      "description": "Document title"
+    },
+    "body": {
+      "type": "string",
+      "description": "The text (headings, lists, tables, links), normalised"
+    },
+    "sha256": {
+      "type": "string",
+      "description": "SHA-256 of body: identifies the exact text reviewed and approved"
+    },
+    "origin": {
+      "type": "string",
+      "enum": [
+        "ai_draft",
+        "internal",
+        "counsel"
+      ],
+      "description": "Who wrote the text: AI draft, internal, or counsel"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "draft",
+        "internal_review",
+        "awaiting_counsel",
+        "changes_requested",
+        "approved",
+        "published",
+        "superseded"
+      ],
+      "description": "Review status"
+    },
+    "notes": {
+      "type": "string",
+      "description": "Internal notes on this version"
+    },
+    "based_on_version": {
+      "type": "number",
+      "description": "The version this one was copied from, if any"
+    },
+    "created_by_email": {
+      "type": "string",
+      "description": "Who created it"
+    },
+    "history": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      },
+      "description": "Status changes: status, at, by, note"
+    }
+  },
+  "required": [
+    "document_key",
+    "version",
+    "body",
+    "sha256",
+    "origin",
+    "status"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}
