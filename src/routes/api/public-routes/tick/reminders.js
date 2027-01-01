@@ -3,6 +3,7 @@
 // LEDGER_SHARED_SECRET. The reply holds counts only, never names or addresses.
 import { runAdConnectionCheck } from "@/lib/ad-connection-check.server";
 import { runRefundCheck } from "@/lib/refund-check.server";
+import { runSubscriptionSettle } from "@/lib/stripe-webhook.server";
 import { adConnectionProbes } from "@/lib/ad-connection-probes.server";
 import { createFileRoute } from "@tanstack/react-router";
 import { secrets } from "base44:runtime";
@@ -35,6 +36,8 @@ async function run({ context }) {
         // Videos first: a finished video is saved and charged even when nobody has the page open.
         ["videos", () => runVideoSweep({ context, entities: deps.entities, ledger })],
         ["metaVideos", () => runMetaSweep({ entities: deps.entities })],
+        // Plan credits due this month, and plans that have ended, even if nobody opens the Plan page.
+        ["subscriptions", () => runSubscriptionSettle({ context, entities: deps.entities })],
         ["refunds", () => runRefundCheck({ context, entities: deps.entities })],
         ["adConnections", () => runAdConnectionCheck({ ...deps, probes: adConnectionProbes() })],
         ["reminders", () => runReminderSweep(deps)],

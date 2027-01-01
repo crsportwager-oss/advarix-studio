@@ -88,7 +88,12 @@
     },
     "canceled_by": {
       "type": "string",
-      "description": "Member who cancelled"
+      "description": "Member who cancelled, or \"stripe\" when cancelled in Stripe"
+    },
+    "provider_event_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Time of the last Stripe subscription event applied, so older events delivered late are ignored"
     },
     "provider_status": {
       "type": "string",

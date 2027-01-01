@@ -49,7 +49,9 @@ export async function giveFreeCredits({ entities, ledgerApi, email, tenantId, no
     }
     const expiresAt = settings.expires_days ? new Date(now + settings.expires_days * 864e5).toISOString() : null;
     // The ledger key is per person, so two workspaces created at once still get one grant between them.
-    await ledgerApi.grant({ tenantId, credits: settings.credits, reason: "free_introductory_credits", key: `promo:signup:${hash}`, actorId: "system:promo", kind: "promotional", expiresAt });
+    const result = await ledgerApi.grant({ tenantId, credits: settings.credits, reason: "free_introductory_credits", key: `promo:signup:${hash}`, actorId: "system:promo", kind: "promotional", expiresAt });
+    // Another request for the same person got there first: it keeps the record, so the budget counts once.
+    if (result?.duplicate) return "already_given";
     await entities.PromoGrant.create({ person_hash: hash, credits: settings.credits, month, status: "granted" });
     return "granted";
   } catch (error) {

@@ -48,8 +48,8 @@ describe('setup status', () => {
     expect(required.every((i: any) => i.status === 'ok')).toBe(true);
     expect(required.every((i: any) => i.fix === null)).toBe(true);
     // Optional formats and Meta are "off", not gaps.
-    expect(items.filter((i: any) => i.optional).map((i: any) => [i.id, i.status])).toEqual([['video_key', 'off'], ['voice_key', 'off'], ['meta_app', 'off'], ['google_ads', 'off'], ['tiktok', 'off']]);
-    expect(setupSummary(items)).toEqual({ done: 11, total: 11, problems: 0, off: 5 });
+    expect(items.filter((i: any) => i.optional).map((i: any) => [i.id, i.status])).toEqual([['stripe_renewals', 'off'], ['video_key', 'off'], ['voice_key', 'off'], ['meta_app', 'off'], ['google_ads', 'off'], ['tiktok', 'off']]);
+    expect(setupSummary(items)).toEqual({ done: 11, total: 11, problems: 0, off: 6 });
     expect(f.calls).toEqual(['https://ledger.example.com/health']);
   });
 

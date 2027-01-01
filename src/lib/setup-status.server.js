@@ -90,6 +90,21 @@ export async function tiktokFacts({ read, entities, now = Date.now() }) {
 
 const isHttps = (v) => { try { return new URL(v).protocol === "https:"; } catch { return false; } };
 
+/** Whether Stripe renewal events are set up and arriving; counts only. */
+export async function stripeFacts({ read, entities }) {
+  const secret = String(read("STRIPE_WEBHOOK_SECRET") ?? "").trim();
+  const facts = { secret: !secret ? "missing" : secret.startsWith("whsec_") && secret.length >= 20 ? "ok" : "invalid", lastEventAt: null, lastMatchedAt: null, unmatched: 0, livemode: false };
+  if (facts.secret !== "ok") return facts;
+  try {
+    const [row] = await entities().PlatformSetting.filter({ key: "stripe_webhook" }, "-updated_date", 1);
+    const v = row?.value ?? {};
+    Object.assign(facts, { lastEventAt: v.last_event_at ?? null, lastMatchedAt: v.last_matched_at ?? null, unmatched: v.unmatched ?? 0, livemode: v.livemode === true });
+  } catch {
+    // counts stay empty
+  }
+  return facts;
+}
+
 export async function setupFacts({ context, read = (k) => secrets.get(k), fetchImpl = fetch, ledgerApi = ledger, vapid = readVapid, appUrl = readAppUrl, tickRuns = () => recentTickRuns(context.getBase44().asServiceRole.entities), metaEntities = null, legalPages = LEGAL_PAGES }) {
   const url = read("LEDGER_URL") ?? "";
   const secret = read("LEDGER_SHARED_SECRET") ?? "";
@@ -132,6 +147,7 @@ export async function setupFacts({ context, read = (k) => secrets.get(k), fetchI
   facts.tiktok = await tiktokFacts({ read, entities: metaEntities ?? (() => context.getBase44().asServiceRole.entities) });
   facts.google = await googleFacts({ read, entities: metaEntities ?? (() => context.getBase44().asServiceRole.entities) });
   facts.meta = await metaFacts({ read, fetchImpl, entities: metaEntities ?? (() => context.getBase44().asServiceRole.entities) });
+  facts.stripe = await stripeFacts({ read, entities: metaEntities ?? (() => context.getBase44().asServiceRole.entities) });
   if (read("VAPID_PUBLIC_KEY") || read("VAPID_PRIVATE_KEY")) facts.push = (await vapid().catch(() => null)) ? "ok" : "invalid";
   facts.tickRuns = await Promise.resolve().then(tickRuns).then((runs) => runs.map((r) => ({ started_at: r.started_at, ok: r.ok, failed_steps: r.failed_steps ?? [] }))).catch(() => []);
   try {

@@ -36,7 +36,7 @@ export async function settleSubscription(context, entities, workspace, record, n
     }
     rec = await entities.Subscription.update(rec.id, {
       status: "active", subscription_id: found.subscription_id, started_at: new Date(now).toISOString(),
-      paid_until: found.paid_until ?? null, provider_status: found.status, credited_months: 0,
+      paid_until: found.paid_until ?? rec.paid_until ?? null, provider_status: found.status, credited_months: 0,
     });
     await entities.Workspace.update(workspace.id, { plan_id: rec.plan_id });
     await logActivity({ entities, tenantId: rec.tenant_id, action: "plan.active", actor: { type: "member", email: rec.buyer_email }, target: { type: "subscription", id: rec.id, name: rec.plan_name }, detail: { interval: rec.interval, amount_minor: rec.amount_minor } });

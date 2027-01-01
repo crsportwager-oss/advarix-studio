@@ -8,6 +8,19 @@ import { tickHealth } from "@/lib/tick-run";
 
 const item = (id, label, status, detail, fix, unlocks, optional = false) => ({ id, label, status, detail, fix: status === "ok" || status === "waiting" ? null : fix, unlocks, optional });
 
+/** Stripe renewal events: only needed when Base44 payments uses Stripe (Blockers #18). */
+export function stripeItem(s) {
+  const fix = "Follow docs/STRIPE_RENEWALS_SETUP.md: add the endpoint <APP_URL>/api/public-routes/stripe/webhook in Stripe, then run: base44 secrets set STRIPE_WEBHOOK_SECRET";
+  const unlocks = "Plan credits for each month after the first, with Stripe";
+  if (s.secret === "missing") return item("stripe_renewals", "Stripe renewals", "off", "Off. Only needed if Base44 payments uses Stripe: without it, plan months after the first aren't credited.", fix, unlocks, true);
+  if (s.secret === "invalid") return item("stripe_renewals", "Stripe renewals", "problem", "STRIPE_WEBHOOK_SECRET should be the endpoint's signing secret, starting with whsec_.", fix, unlocks, true);
+  if (!s.lastEventAt) return item("stripe_renewals", "Stripe renewals", "waiting", "The secret is set; no event has arrived from Stripe yet. One arrives with the next plan payment or cancellation.", fix, unlocks, true);
+  if (s.unmatched > 0 && !s.lastMatchedAt) return item("stripe_renewals", "Stripe renewals", "problem",
+    `${s.unmatched} Stripe ${s.unmatched === 1 ? "event has" : "events have"} arrived, but none matched a Studio plan. Base44 may not pass Studio's subscription details to Stripe.`,
+    "Check one event in Stripe's webhook log: it should name a subscription whose metadata has subscription_record_id. If not, ask Base44 support, or switch to Base44 Payments.", unlocks, true);
+  return item("stripe_renewals", "Stripe renewals", "ok", `Stripe events arrive and match Studio plans${s.livemode ? "" : " (test mode so far)"}.`, fix, unlocks, true);
+}
+
 /** A provider key: "off" while unset (optional), "problem" when it's too short to be real, else "ok". */
 const keyItem = (id, label, length, name, fix, unlocks) => item(id, label, length === 0 ? "off" : length >= 20 ? "ok" : "problem",
   length === 0 ? `${name} isn't set. Optional: this format stays off until it is.` : length >= 20 ? `${name} is set, so this format is offered once its price is set.` : `${name} is shorter than a real key.`,
@@ -22,7 +35,8 @@ const keyItem = (id, label, length, name, fix, unlocks) => item(id, label, lengt
  *     connected, expired, expiringSoon, failedSends7d },
  *   legal: { policy, terms } (whether each text in src/content/legal/ is published),
  *   tiktok: { appIdSet, appIdValid, appSecretLength, tokenKeyLength, connected, failedUploads7d },
- *   google: { developerTokenLength, clientIdSet, clientIdValid, clientSecretLength, tokenKeyLength, connected, failedSends7d } }
+ *   google: { developerTokenLength, clientIdSet, clientIdValid, clientSecretLength, tokenKeyLength, connected, failedSends7d },
+ *   stripe: { secret: "missing" | "invalid" | "ok", lastEventAt, lastMatchedAt, unmatched, livemode } }
  */
 export function setupChecklist(f, now = Date.now()) {
   const out = [];
@@ -69,6 +83,7 @@ export function setupChecklist(f, now = Date.now()) {
   out.push(item("payments", "Payments", f.payments === "ok" ? "ok" : "missing",
     f.payments === "ok" ? "Base44 payments answers." : "Base44 payments isn't connected, or didn't answer.",
     "Connect Stripe or Base44 Payments in the Base44 dashboard, in test mode first (Blockers 16–18).", "Buying credits and plans"));
+  out.push(stripeItem(f.stripe ?? { secret: "missing" }));
   const legal = f.legal ?? { policy: false, terms: false };
   const unpublished = [!legal.policy && "privacy policy", !legal.terms && "terms of service"].filter(Boolean);
   out.push(item("legal_pages", "Privacy policy and terms", unpublished.length ? "missing" : "ok",
