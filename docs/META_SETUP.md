@@ -186,7 +186,13 @@ Until this is done, your customers can't connect: only people with a role on you
    - **How the app uses it.** You can adapt the "Why Studio needs it" column from Part 3, for example: "Advarix Studio lets a business create ads from its own images and videos and sends them to its own Meta ad account as paused campaigns, which the business reviews and turns on in Ads Manager."
    - **A screen recording** of the flow. Record Part 6.1 to 6.3: connecting, choosing the ad account and Page, sending a paused ad, and showing it in Ads Manager. Show where each permission is used.
    - **Test instructions and a way for Meta to sign in to Studio.** Create a test user in Studio with a workspace that has a ready ad, and give Meta those sign-in details in the review form (not in chat or email).
-3. Fill in the app's **Privacy Policy URL**, **Terms of Service URL**, **app icon** and **category** under App settings → Basic. Meta won't accept a submission without them. Use Studio's own pages if they're live.
+3. Fill in these under **App settings → Basic**. Meta won't accept a submission without them.
+   - **Privacy Policy URL:** `<APP_URL>/api/public-routes/legal/privacy`
+   - **Terms of Service URL:** `<APP_URL>/api/public-routes/legal/terms`
+   - **User data deletion:** choose **Data deletion instructions URL** and enter `<APP_URL>/api/public-routes/legal/data-deletion`
+   - an **app icon** and a **category**
+
+   The privacy policy and terms need your text first (see "Privacy policy and terms" on the Setup status page). The data deletion page is already written.
 4. Submit. Meta may come back with questions; answer in the App Review area.
 5. When approved, switch the app from **Development** to **Live** mode (the switch is at the top of the dashboard).
 6. **Marketing API access level:** Meta limits how many API calls a new app may make. If Meta offers a higher Marketing API access tier in App Review, request it once you have real customers sending ads.

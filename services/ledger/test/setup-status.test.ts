@@ -16,7 +16,7 @@ const allSet: Record<string, string> = {
   VAPID_PUBLIC_KEY: 'pub', VAPID_PRIVATE_KEY: 'priv', ADMIN_ALERT_EMAILS: 'ops@example.com, owner@example.com',
 };
 const minutesAgo = (m: number) => new Date(Date.now() - m * 60000).toISOString();
-function facts(over: { secrets?: Record<string, string | undefined>; health?: () => Promise<Response>; prices?: () => Promise<unknown>; vapid?: () => Promise<unknown>; payments?: boolean; tickRuns?: () => Promise<unknown[]> } = {}) {
+function facts(over: { secrets?: Record<string, string | undefined>; health?: () => Promise<Response>; prices?: () => Promise<unknown>; vapid?: () => Promise<unknown>; payments?: boolean; tickRuns?: () => Promise<unknown[]>; legalPages?: Record<string, { raw: string }> } = {}) {
   const env: Record<string, string | undefined> = { ...allSet, ...over.secrets };
   const calls: string[] = [];
   return {
@@ -29,6 +29,7 @@ function facts(over: { secrets?: Record<string, string | undefined>; health?: ()
       vapid: over.vapid ?? (async () => ({ publicKey: 'pub' })),
       appUrl: () => (env.APP_URL?.startsWith('https://') ? env.APP_URL : null),
       tickRuns: over.tickRuns ?? (async () => [{ started_at: minutesAgo(4), ok: true, failed_steps: [] }]),
+      legalPages: over.legalPages ?? { privacy: { raw: 'Our policy.' }, terms: { raw: 'Our terms.' } },
     }),
   };
 }
@@ -48,7 +49,7 @@ describe('setup status', () => {
     expect(required.every((i: any) => i.fix === null)).toBe(true);
     // Optional formats and Meta are "off", not gaps.
     expect(items.filter((i: any) => i.optional).map((i: any) => [i.id, i.status])).toEqual([['video_key', 'off'], ['voice_key', 'off'], ['meta_app', 'off'], ['google_ads', 'off'], ['tiktok', 'off']]);
-    expect(setupSummary(items)).toEqual({ done: 10, total: 10, problems: 0, off: 5 });
+    expect(setupSummary(items)).toEqual({ done: 11, total: 11, problems: 0, off: 5 });
     expect(f.calls).toEqual(['https://ledger.example.com/health']);
   });
 
@@ -247,5 +248,14 @@ describe('TikTok in setup status', () => {
     expect(f).toEqual({ appIdSet: true, appIdValid: true, appSecretLength: 40, tokenKeyLength: 48, connected: 1, failedUploads7d: 1 });
     expect(JSON.stringify(f)).not.toMatch(/sss|kkk/);
     expect(await tiktokFacts({ read: () => undefined, entities: () => { throw new Error('not used'); }, now: NOW })).toMatchObject({ appIdSet: false, connected: 0 });
+  });
+});
+
+describe('legal pages in setup status', () => {
+  it('asks for the privacy policy and terms until both are published, naming the addresses', async () => {
+    const none = setupChecklist(await facts({ legalPages: { privacy: { raw: '<!-- placeholder -->' }, terms: { raw: '' } } }).run());
+    expect(byId(none).legal_pages).toMatchObject({ status: 'missing', optional: false, detail: "The privacy policy and terms of service aren't published yet.", fix: expect.stringMatching(/legal\/privacy, \/terms and \/data-deletion/) });
+    const one = setupChecklist(await facts({ legalPages: { privacy: { raw: 'Policy' }, terms: { raw: '<!-- x -->' } } }).run());
+    expect(byId(one).legal_pages.detail).toBe("The terms of service isn't published yet.");
   });
 });
