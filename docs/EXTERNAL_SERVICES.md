@@ -6,6 +6,7 @@
 | PostgreSQL | `services/ledger/migrations` | Not chosen (managed PostgreSQL 16, US region, backups on) | Schema done; **not provisioned** |
 | Base44 image generation (Core.GenerateImage) | `src/lib/providers/base44-image.server.js` | Base44 | Built; **cost and commercial-use terms unconfirmed, no price set** |
 | Payments (Base44 payments module) | `src/lib/billing-fns.js` | Base44 + the provider connected there | Built for credit packs and subscriptions; **no provider connected** |
+| OpenAI moderation (image and text safety check) | `src/lib/providers/openai-moderation.js`, `src/lib/moderation.js` | OpenAI (`api.openai.com`) | Built and tested with a stand-in; **no key yet**. Receives each image before it's stored, and request text. Required before launch |
 | Queue + workers | — | — | Wave 3 (images run inside the approve request for now) |
 | Object storage + CDN | — | — | Blocked (Appendix E #4) |
 

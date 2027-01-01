@@ -41,7 +41,7 @@ Where each Section 30 check stands, as of 2027-01-01. **Automated** means a test
 | Item | Status |
 |---|---|
 | Terms of service, privacy policy, refund policy and acceptable use policy, reviewed by a lawyer | **Owner + lawyer** (Blockers #8, #17) |
-| Content safety: block sexual content involving minors, non-consensual intimate imagery and deceptive impersonation | **Built in this review; automated** (`contentSafety.test.ts`). See below |
+| Content safety: block sexual content involving minors, non-consensual intimate imagery and deceptive impersonation | **Built; automated** (`contentSafety.test.ts`, `moderation.test.ts`). The image check needs `OPENAI_MODERATION_KEY` (owner). See below |
 | Customer data export and account deletion | Built; automated (`workspace-export.test.ts`, `account-deletion.test.ts`, `workspace-deletion.test.ts`, `erasure.test.ts`) |
 | Backup and restore test for the credit ledger | Built (`restoreDrill.test.ts`); **run the drill on the real ledger** once it's deployed (`docs/DEPLOY.md`) |
 | Spelling of the product name | Checked: "Advarix" everywhere, no misspellings in the code or docs. A trademark search is for you or your lawyer |
@@ -55,7 +55,12 @@ Every generation request is checked when it's priced, and again just before it's
 
 It lets ordinary advertising through: children's products, lingerie product shots, "young woman", "18 year old whisky" and the like.
 
-This is a word-matching first layer; the providers' own safety filters still apply after it. Before launch, it's recommended to add a moderation service that reads the images themselves, and to ask your lawyer about reporting duties if abusive material is ever attempted.
+On top of the word check, **OpenAI's moderation service checks every image before it's stored** (uploads, reference images and each generated image) **and the request text before it's priced**:
+- Images flagged as sexual are refused. A flagged generated image is discarded without charging the customer.
+- If the service doesn't answer, nothing is stored unchecked.
+- OpenAI's separate CSAM image check can be switched on once OpenAI approves your organization.
+
+This needs `OPENAI_MODERATION_KEY`; until then Setup status shows it as missing. Videos aren't checked frame by frame (their start image and prompt are), and the providers' own filters still apply. Details and limits are in `docs/PROVIDERS.md`. Ask your lawyer about reporting duties if abusive material is ever attempted, and about naming OpenAI in the privacy policy.
 
 ## Still open before launch
 
@@ -71,5 +76,5 @@ This is a word-matching first layer; the providers' own safety filters still app
   - Base44 storage and bandwidth
   - whether providers charge for failed jobs
   - real running costs (hosting, support, the ledger database)
-- **Failed tests:** none. 622 unit tests and 145 browser tests pass.
+- **Failed tests:** none. 634 unit tests and 145 browser tests pass.
 - **Subscription prices, credit charges and limits** are starting assumptions. They can be changed in the admin pages, and must not be described as proven profitable until real running costs have been measured.

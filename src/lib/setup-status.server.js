@@ -143,6 +143,8 @@ export async function setupFacts({ context, read = (k) => secrets.get(k), fetchI
   }
   facts.legal = { policy: isPublished(legalPages.privacy?.raw), terms: isPublished(legalPages.terms?.raw) };
   facts.runwayKeyLength = String(read("RUNWAY_API_KEY") ?? "").trim().length;
+  facts.moderationKeyLength = String(read("OPENAI_MODERATION_KEY") ?? "").trim().length;
+  facts.csamModeration = String(read("OPENAI_CSAM_MODERATION") ?? "").trim().toLowerCase() === "on";
   facts.elevenLabsKeyLength = String(read("ELEVENLABS_API_KEY") ?? "").trim().length;
   facts.tiktok = await tiktokFacts({ read, entities: metaEntities ?? (() => context.getBase44().asServiceRole.entities) });
   facts.google = await googleFacts({ read, entities: metaEntities ?? (() => context.getBase44().asServiceRole.entities) });

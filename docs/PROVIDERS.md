@@ -37,6 +37,32 @@ Voice is built and tested against a stand-in for ElevenLabs, with no paid calls.
 
 How it works: the script is the words spoken, up to 2,000 characters, priced per 100 characters (worked out on the server). The brand kit's banned words are checked in the script. A voice-over comes back in seconds, so it runs like an image: approve, record, save the MP3 to the project's assets, and charge. A refusal or failure charges nothing. **Only stock voices are offered.** Cloned voices (a real person's voice) are hidden until a consent check against that person's Rights record is built, because cloning needs their consent for voice use.
 
+## Image safety check (OpenAI moderation)
+
+Built and tested against a stand-in for OpenAI's moderation endpoint, with no real calls. It's required before launch (Section 30), and Setup status lists it as missing until the key is set. To switch it on:
+
+1. Make an API key in an OpenAI account (platform.openai.com). OpenAI doesn't charge for moderation calls, but it needs an account with an API key.
+2. Store it: `base44 secrets set OPENAI_MODERATION_KEY`.
+3. Optional, once OpenAI approves your organization for its CSAM image model (`omni-moderation-csam-latest`): `base44 secrets set OPENAI_CSAM_MODERATION` with the value `on`.
+4. Test it once: upload an ordinary photo (it should save), then make one image. If uploads fail with "The safety check didn't answer", check the settings block at the top of `src/lib/providers/openai-moderation.js` against OpenAI's current API reference.
+
+What it checks:
+- **Every image before it's stored:** uploads, reference images, consent photos and each generated image.
+  - Images flagged as sexual are refused, because an image check can't tell an adult from a minor and Studio can't confirm a real person agreed.
+  - A flagged generated image is discarded and the job settles as a policy block. The customer isn't charged, and the provider's cost counts as Studio's on the Profit report.
+- **The request text (prompt and brand style) before it's priced.** Text about sexual content involving minors is refused. This is on top of Studio's own word check.
+- **When the key is set but OpenAI doesn't answer** (after two retries), nothing is stored unchecked. An upload asks the person to try again, and a generated image is discarded as a technical failure, not charged.
+- **Logs** record the categories and workspace only, never the image or the text.
+
+Not covered:
+- **Videos**, uploaded or generated. Studio can't pull frames out of a video on Base44's servers. A video's start image is checked (it's an image asset), and Runway applies its own moderation.
+- **Images stored before the key was set.** They aren't checked again.
+- **Images over 20 MB** are refused while the check is on.
+
+Check with your lawyer:
+- **Privacy:** images and prompts are sent to OpenAI for checking, so the privacy policy must name OpenAI. OpenAI's data-use terms for moderation couldn't be read from the build environment; check them on OpenAI's site.
+- **Likely CSAM:** when the CSAM check flags an upload, Studio blocks it and logs the workspace, but does nothing else. Reporting duties and what to do with the account are decisions for you and your lawyer.
+
 ## Ad builder (available) and publishing (Meta and Google Ads built, TikTok upload built)
 
 Each project has an **Ads** tab. An ad has a name, platforms, copy, a call to action, an https destination and up to 10 of the project's images and videos. Studio checks it live against each platform's rules (`src/lib/ad-specs.js`), and checks again on the server before a sheet is downloaded:
@@ -148,6 +174,7 @@ For Google Ads it checks the four secrets and APP_URL, and counts connected work
 - Video: [Sora, Veo and Runway compared](https://www.forasoft.com/blog/article/text-to-video-api-comparison), [Sora discontinued and Veo pricing](https://dev.to/skilaai/google-just-made-ai-video-50-cheaper-openai-killed-sora-heres-the-new-pricing-math-1ag4), [video API pricing 2026](https://apiframe.ai/blog/ai-video-api-pricing-2026), [official per-second rates](https://invideo.io/blog/ai-video-model-pricing)
 - Voice: [text-to-speech APIs 2026](https://deepgram.com/learn/best-text-to-speech-apis-2026), [ElevenLabs vs Google](https://elevenlabs.io/blog/elevenlabs-vs-google-tts), [OpenAI TTS alternatives](https://elevenlabs.io/blog/openai-tts-alternatives)
 - Google Ads: [API definitions, v26](https://github.com/googleapis/googleapis/tree/master/google/ads/googleads/v26), [official Python examples](https://github.com/googleads/google-ads-python/tree/main/examples)
+- Moderation: request and response shapes from OpenAI's official JavaScript library, `openai` 7.83.0 on npm (`resources/moderations.d.ts`); [moderation guide](https://developers.openai.com/api/docs/guides/moderation) and [API reference](https://developers.openai.com/api/reference/resources/moderations/methods/create), found by search but not readable from the build environment
 - Ads: [Meta Marketing API](https://developers.facebook.com/docs/marketing-api), [TikTok API for Business](https://ads.tiktok.com/help/article/marketing-api?lang=en), [advertising APIs 2026](https://unified.to/blog/13_advertising_apis_to_integrate_with_in_2026_google_ads_meta_ads_tiktok_ads_and_unified_advertising_apis)
 
 Most of these sources are vendor blogs or aggregators, and their prices disagree, so check each vendor's own pricing page before signing up.

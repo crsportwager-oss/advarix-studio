@@ -80,6 +80,13 @@ export function setupChecklist(f, now = Date.now()) {
   out.push(item("alerts", "Safety alert emails", f.alertEmails > 0 ? "ok" : "missing",
     f.alertEmails > 0 ? `${f.alertEmails} ${f.alertEmails === 1 ? "address gets" : "addresses get"} safety alerts.` : "ADMIN_ALERT_EMAILS isn't set.",
     "Run: base44 secrets set ADMIN_ALERT_EMAILS (addresses of registered users, comma separated).", "Emails when an AI model or workspace is paused automatically"));
+  const mk = f.moderationKeyLength ?? 0;
+  out.push(item("moderation", "Image safety check", mk === 0 ? "missing" : mk >= 20 ? "ok" : "problem",
+    mk === 0 ? "OPENAI_MODERATION_KEY isn't set, so uploaded and generated images aren't checked."
+      : mk < 20 ? "OPENAI_MODERATION_KEY is shorter than a real key."
+      : f.csamModeration ? "Images and requests are checked, including OpenAI's CSAM image check." : "Images and requests are checked. OpenAI's CSAM image check is off until OpenAI approves it (then set OPENAI_CSAM_MODERATION to on).",
+    "Make an API key in your OpenAI account, then run: base44 secrets set OPENAI_MODERATION_KEY (see docs/PROVIDERS.md). Needed before launch.",
+    "Checking every uploaded and generated image, and each request, for sexual content (Section 30)"));
   out.push(item("payments", "Payments", f.payments === "ok" ? "ok" : "missing",
     f.payments === "ok" ? "Base44 payments answers." : "Base44 payments isn't connected, or didn't answer.",
     "Connect Stripe or Base44 Payments in the Base44 dashboard, in test mode first (Blockers 16–18).", "Buying credits and plans"));

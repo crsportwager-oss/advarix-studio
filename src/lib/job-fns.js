@@ -15,6 +15,8 @@ import { ProviderError, generateImage } from "@/lib/providers/base44-image.serve
 import { consentStatus, licenceStatus } from "@/lib/rights";
 import { isEvidence, signedUrl, storeUpload } from "@/lib/uploads.server";
 import { AccessError, CAN, getOwned, normalizeEmail, requireWorkspaceRole } from "@/lib/workspace.server";
+import { ScreenError, screenText } from "@/lib/moderation";
+import { moderation } from "@/lib/moderation.server";
 
 const id = z.string().min(1).max(100);
 const VIEW_ROLES = ["owner", "admin", "editor", "reviewer", "viewer"];
@@ -141,6 +143,10 @@ export const estimateGeneration = createServerFn({ method: "POST" })
     }
     const problems = checkGenerationRequest({ model, prompt: data.prompt, count, brandStyle, ratio, voiceId: voice?.id ?? null, ...ctx });
     if (problems.length) throw requestBlocked(problems);
+    // The moderation service reads the request too, before anything is priced (Section 30).
+    const screened = await screenText({ client: moderation(), texts: [data.prompt, brandStyle] });
+    if (screened.problems[0]?.code === "MODERATION_UNAVAILABLE") throw new AccessError(screened.problems[0].message, 503);
+    if (screened.problems.length) throw requestBlocked(screened.problems);
 
     const email = normalizeEmail(context.user.email);
     const job = await ledger.estimate({
@@ -243,7 +249,7 @@ export const approveGeneration = createServerFn({ method: "POST" })
       return asset.id;
     };
     const run = await runAndSettle({ job, count: gen.count, produce, ledger, eventId: `generation:${gen.id}` });
-    for (const f of run.failures) if (!(f instanceof ProviderError)) console.error("generation output failed", f?.message);
+    for (const f of run.failures) if (!(f instanceof ProviderError || f instanceof ScreenError)) console.error("generation output failed", f?.message);
     job = run.job;
     const { outputs, code, message } = run;
 
