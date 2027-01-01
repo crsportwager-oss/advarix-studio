@@ -1,0 +1,77 @@
+// ElevenLabs API client (voice). No server-only imports, so it's tested with a fake fetch; the key is passed
+// in by elevenlabs-voice.server.js from Base44 Secrets. Only provider code calls a model (Section 11), and
+// only for a job the ledger has reserved.
+//
+// From ElevenLabs' docs (January 2027): POST /v1/text-to-speech/{voice_id} with the xi-api-key header
+// returns audio; output_format is a query parameter; eleven_multilingual_v2 is the documented default model;
+// GET /v1/voices lists voices. VERIFY WITH A REAL KEY: the voices list's field names weren't confirmed.
+import { detectFileType } from "@/lib/file-types";
+import { isSafeToRepeat, isTransient, withRetry } from "@/lib/retry";
+
+export const ELEVEN = {
+  base: "https://api.elevenlabs.io",
+  model: "eleven_multilingual_v2",
+  outputFormat: "mp3_44100_128",
+  maxAudioBytes: 20 * 1024 * 1024,
+  // Only stock voices: a cloned voice needs a consent check against the Rights records first.
+  categories: new Set(["premade"]),
+};
+
+export class VoiceError extends Error {
+  /** kind: "policy" when ElevenLabs refused the text, "technical" otherwise. */
+  constructor(kind, message, status = 0) {
+    super(message);
+    this.name = "VoiceError";
+    this.kind = kind;
+    this.status = status;
+  }
+}
+
+const REFUSED = /policy|moderation|violat|not allowed|prohibited|safety/i;
+
+export function elevenLabsClient({ apiKey, fetchFn = fetch, sleep, now } = {}) {
+  if (!apiKey) throw new VoiceError("technical", "Voice isn't set up yet.");
+  const retryOpts = (retryable) => ({ retryable, ...(sleep ? { sleep } : {}), ...(now ? { now } : {}) });
+  const fail = async (res) => {
+    const data = await res.json().catch(() => ({}));
+    const text = String(data?.detail?.message ?? data?.detail ?? data?.message ?? "");
+    return new VoiceError(res.status === 400 && REFUSED.test(text) ? "policy" : "technical", text.slice(0, 200) || `ElevenLabs answered ${res.status}`, res.status);
+  };
+
+  return {
+    /** The account's stock voices: [{ id, name, description, preview_url }]. */
+    async listVoices() {
+      const data = await withRetry(async () => {
+        const res = await fetchFn(`${ELEVEN.base}/v1/voices`, { headers: { "xi-api-key": apiKey }, signal: AbortSignal.timeout(10_000) });
+        if (!res.ok) throw await fail(res);
+        return res.json();
+      }, retryOpts(isTransient));
+      const labels = (v) => Object.values(v?.labels ?? {}).filter((x) => typeof x === "string").slice(0, 4).join(", ");
+      return (Array.isArray(data?.voices) ? data.voices : [])
+        .filter((v) => v?.voice_id && ELEVEN.categories.has(v.category))
+        .map((v) => ({ id: String(v.voice_id), name: String(v.name ?? "Voice").slice(0, 60), description: labels(v), preview_url: /^https:\/\//.test(v.preview_url ?? "") ? v.preview_url : null }))
+        .sort((a, b) => a.name.localeCompare(b.name));
+    },
+
+    /** Reads the text aloud; returns MP3 bytes. Repeated only when the request clearly wasn't carried out. */
+    async speak({ voiceId, text }) {
+      const url = `${ELEVEN.base}/v1/text-to-speech/${encodeURIComponent(voiceId)}?output_format=${ELEVEN.outputFormat}`;
+      const res = await withRetry(async () => {
+        const r = await fetchFn(url, {
+          method: "POST",
+          headers: { "xi-api-key": apiKey, "Content-Type": "application/json", Accept: "audio/mpeg" },
+          body: JSON.stringify({ text, model_id: ELEVEN.model }),
+          signal: AbortSignal.timeout(120_000),
+        });
+        if (!r.ok) throw await fail(r);
+        return r;
+      }, retryOpts((e) => e?.kind !== "policy" && isSafeToRepeat(e)));
+      if (Number(res.headers.get("content-length") ?? 0) > ELEVEN.maxAudioBytes) throw new VoiceError("technical", "The audio is too large to save.");
+      const bytes = await res.arrayBuffer();
+      if (bytes.byteLength > ELEVEN.maxAudioBytes) throw new VoiceError("technical", "The audio is too large to save.");
+      const kind = detectFileType(new Uint8Array(bytes, 0, Math.min(64, bytes.byteLength)));
+      if (!kind || kind.type !== "audio") throw new VoiceError("technical", "The voice service returned a file that isn't audio.");
+      return { bytes, mime: kind.mime, ext: kind.ext };
+    },
+  };
+}

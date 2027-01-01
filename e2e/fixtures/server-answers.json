@@ -857,6 +857,17 @@
     },
     "async": true,
     "credits_per_unit": 20
+   },
+   {
+    "id": "elevenlabs.voice",
+    "kind": "voice",
+    "label": "Voice",
+    "description": "Reads your script aloud as an MP3 voice-over, in a voice you choose.",
+    "unit": "100_characters",
+    "unitLabel": "100 characters",
+    "maxCount": 20,
+    "maxReferences": 0,
+    "credits_per_unit": 3
    }
   ],
   "balance": {
@@ -902,7 +913,21 @@
   "brand": {
    "name": "Golden Touch",
    "style": "Brand style: Soft natural light, warm neutral backgrounds. Use the brand colour palette #D4AF37, #1A1A1A."
-  }
+  },
+  "voices": [
+   {
+    "id": "v_adam",
+    "name": "Adam",
+    "description": "american, male",
+    "preview_url": null
+   },
+   {
+    "id": "v_rachel",
+    "name": "Rachel",
+    "description": "american, female, calm",
+    "preview_url": null
+   }
+  ]
  },
  "getCredits": {
   "connected": true,
@@ -2668,6 +2693,21 @@
     "created_date": "2026-12-31T21:10:00.000Z"
    },
    {
+    "id": "gvo1",
+    "kind": "voice",
+    "voice_name": "Rachel",
+    "prompt": "Meet the Golden Touch serum: light, fast-absorbing, and made for every skin tone.",
+    "count": 1,
+    "state": "succeeded",
+    "output_asset_ids": [
+     "o_audio"
+    ],
+    "estimated_credits": 3,
+    "charged_credits": 3,
+    "requested_by": "owner@example.com",
+    "created_date": "2026-12-31T20:40:00.000Z"
+   },
+   {
     "id": "g2",
     "prompt": "Gold serum bottle on white marble, soft morning light, premium skincare ad",
     "count": 2,
@@ -2726,6 +2766,12 @@
     "id": "o3",
     "name": "lipstick 1.png",
     "preview_url": "https://files.example/lipstick.jpg"
+   },
+   {
+    "id": "o_audio",
+    "name": "Meet the Golden Touch serum.mp3",
+    "type": "audio",
+    "preview_url": "https://files.example/voice.mp3"
    }
   ]
  },

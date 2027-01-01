@@ -32,3 +32,25 @@ export async function runAndSettle({ job, count, produce, ledger, eventId }) {
     : await ledger.failTechnical(job.id, { errorCode: code, detail: reason, actorId: "system:worker" });
   return { job: settled, outputs, failures, code, message: `${reason} You were not charged.` };
 }
+
+/**
+ * One output priced by size rather than by count (a voice-over: its units are its script length).
+ * Delivered → charge all `units`; not delivered → fail with no charge (refusals as policy failures).
+ */
+export async function runSingleAndSettle({ job, units, produce, ledger, eventId }) {
+  let output;
+  try {
+    output = await produce();
+  } catch (error) {
+    const policy = error?.kind === "policy";
+    const code = policy ? "POLICY_BLOCKED" : "PROVIDER_UNAVAILABLE";
+    const reason = error?.kind ? error.message : "Generation failed.";
+    const settled = policy
+      ? await ledger.failPolicy(job.id, { errorCode: code, detail: reason, actorId: "system:moderation" })
+      : await ledger.failTechnical(job.id, { errorCode: code, detail: reason, actorId: "system:worker" });
+    return { job: settled, outputs: [], failures: [error], code, message: `${reason} You were not charged.` };
+  }
+  // Only a failure to produce is a provider failure; an error saving the charge is raised as it is.
+  const settled = await ledger.complete(job.id, { providerEventId: eventId, unitsUsed: units, actorId: "system:worker" });
+  return { job: settled, outputs: [output], failures: [], code: null, message: null };
+}

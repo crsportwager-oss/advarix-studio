@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { AlertTriangle, CheckCircle2, Clapperboard, Coins, Image as ImageIcon, Loader2, Sparkles, UserRound } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Clapperboard, Coins, Image as ImageIcon, Loader2, Mic, Sparkles, UserRound } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { EmptyState, ErrorState, Loading, formatDate, friendlyError } from "@/components/studio/parts";
@@ -12,7 +12,7 @@ import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { approveGeneration, cancelGeneration, estimateGeneration } from "@/lib/job-fns";
 import { PROMPT_MAX, PROMPT_MIN } from "@/lib/job-rules";
-import { JOB_STATES } from "@/lib/models";
+import { JOB_STATES, voiceUnits } from "@/lib/models";
 import { createOptionsQuery, generationsQuery } from "@/lib/studio-queries";
 import { cn } from "@/lib/utils";
 
@@ -33,7 +33,7 @@ export function GeneratePanel({ tenantId, projectId }) {
     refetchInterval: (q) => (q.state.data?.generations ?? []).some((g) => g.kind === "video" && g.state === "running") ? 10_000 : false,
   });
   const queryClient = useQueryClient();
-  const [form, setForm] = useState({ modelId: null, prompt: "", count: 1, ratio: "landscape", references: [], person: false, consentId: "", brandStyle: true });
+  const [form, setForm] = useState({ modelId: null, prompt: "", count: 1, ratio: "landscape", voiceId: "", references: [], person: false, consentId: "", brandStyle: true });
   const [pending, setPending] = useState(null); // the estimate waiting for approval
   const [result, setResult] = useState(null);
   const set = (k) => (v) => setForm((f) => ({ ...f, [k]: v }));
@@ -43,9 +43,9 @@ export function GeneratePanel({ tenantId, projectId }) {
   const estimate = useMutation({
     mutationFn: () => estimateGeneration({
       data: {
-        tenantId, projectId, modelId: model.id, prompt: form.prompt, count: form.count, ratio: isVideo ? form.ratio : null,
-        referenceAssetIds: form.references, consentId: form.person ? form.consentId || null : null,
-        useBrandStyle: Boolean(brand?.style) && form.brandStyle,
+        tenantId, projectId, modelId: model.id, prompt: form.prompt, count: isVoice ? voiceUnits(form.prompt) : form.count, ratio: isVideo ? form.ratio : null, voiceId: isVoice ? form.voiceId : null,
+        referenceAssetIds: isVoice ? [] : form.references, consentId: form.person && !isVoice ? form.consentId || null : null,
+        useBrandStyle: Boolean(brand?.style) && form.brandStyle && !isVoice,
         idempotencyKey: crypto.randomUUID(),
       },
     }),
@@ -73,15 +73,19 @@ export function GeneratePanel({ tenantId, projectId }) {
 
   if (options.isPending) return <Loading />;
   if (options.error) return <ErrorState error={options.error} onRetry={options.refetch} />;
-  const { models, balance, billing, references, consents, canRun, brand } = options.data;
+  const { models, balance, billing, references, consents, canRun, brand, voices } = options.data;
   const model = models.find((m) => m.id === form.modelId) ?? models[0];
   const isVideo = model.kind === "video";
+  const isVoice = model.kind === "voice";
+  const units = isVoice ? voiceUnits(form.prompt) : form.count;
+  const chosenVoice = isVoice ? (voices ?? []).find((v) => v.id === form.voiceId) : null;
   const chooseModel = (m) => setForm((f) => ({ ...f, modelId: m.id, count: m.durations ? m.durations[0] : 1, references: [] }));
   const priced = model.credits_per_unit != null;
-  const worstCase = priced ? model.credits_per_unit * form.count : null;
+  const worstCase = priced ? model.credits_per_unit * units : null;
   const promptOk = form.prompt.trim().length >= PROMPT_MIN;
-  const personOk = !form.person || form.consentId;
-  const canEstimate = canRun && billing === "connected" && priced && promptOk && personOk && !pending && !approve.isPending;
+  const personOk = isVoice || !form.person || form.consentId;
+  const voiceOk = !isVoice || Boolean(chosenVoice);
+  const canEstimate = canRun && billing === "connected" && priced && promptOk && personOk && voiceOk && !pending && !approve.isPending;
   const toggleRef = (rid) => set("references")(form.references.includes(rid) ? form.references.filter((x) => x !== rid) : form.references.length >= model.maxReferences ? form.references : [...form.references, rid]);
   const outputsById = new Map((history.data?.outputs ?? []).map((o) => [o.id, o]));
 
@@ -95,16 +99,16 @@ export function GeneratePanel({ tenantId, projectId }) {
         <div className="rounded-2xl border border-border bg-card p-5">
           <div className="mb-4 flex items-start justify-between gap-3">
             <div>
-              <h2 className="font-medium">{isVideo ? "Make a video" : "Make images"}</h2>
+              <h2 className="font-medium">{isVoice ? "Make a voice-over" : isVideo ? "Make a video" : "Make images"}</h2>
               <p className="text-xs text-muted-foreground">{model.description}</p>
             </div>
-            {priced && <Badge variant="secondary" className="shrink-0">{credits(model.credits_per_unit)} per {model.unit}</Badge>}
+            {priced && <Badge variant="secondary" className="shrink-0">{credits(model.credits_per_unit)} per {model.unitLabel ?? model.unit}</Badge>}
           </div>
 
           {models.length > 1 && (
             <div className="mb-5 flex gap-2" role="radiogroup" aria-label="What to make">
               {models.map((m) => {
-                const Icon = m.kind === "video" ? Clapperboard : ImageIcon;
+                const Icon = m.kind === "video" ? Clapperboard : m.kind === "voice" ? Mic : ImageIcon;
                 return (
                   <Button key={m.id} type="button" role="radio" aria-checked={model.id === m.id} variant={model.id === m.id ? "default" : "outline"} size="sm"
                     disabled={Boolean(pending) || approve.isPending} onClick={() => chooseModel(m)}>
@@ -117,12 +121,14 @@ export function GeneratePanel({ tenantId, projectId }) {
 
           <fieldset disabled={!canRun || Boolean(pending) || approve.isPending} className="space-y-5">
             <div className="space-y-2">
-              <Label htmlFor="g-prompt">Describe what you want</Label>
-              <Textarea id="g-prompt" rows={4} maxLength={PROMPT_MAX} placeholder="e.g. A gold serum bottle on white marble, soft morning light, minimal, premium skincare ad" value={form.prompt} onChange={(e) => set("prompt")(e.target.value)} />
-              <p className="text-right text-xs text-muted-foreground">{form.prompt.length}/{PROMPT_MAX}</p>
+              <Label htmlFor="g-prompt">{isVoice ? "Script (the words to be spoken)" : "Describe what you want"}</Label>
+              <Textarea id="g-prompt" rows={isVoice ? 6 : 4} maxLength={PROMPT_MAX}
+                placeholder={isVoice ? "e.g. Meet the Golden Touch serum: light, fast-absorbing, and made for every skin tone." : "e.g. A gold serum bottle on white marble, soft morning light, minimal, premium skincare ad"}
+                value={form.prompt} onChange={(e) => set("prompt")(e.target.value)} />
+              <p className="text-right text-xs text-muted-foreground">{isVoice && priced ? `${units} × 100 characters · ` : ""}{form.prompt.length}/{PROMPT_MAX}</p>
             </div>
 
-            {brand?.style && (
+            {brand?.style && !isVoice && (
               <div className="rounded-xl border border-border bg-secondary/30 p-4">
                 <div className="flex items-center justify-between gap-3">
                   <Label htmlFor="g-brand-style">Use the {brand.name} brand style</Label>
@@ -134,7 +140,24 @@ export function GeneratePanel({ tenantId, projectId }) {
               </div>
             )}
 
-            {isVideo ? (
+            {isVoice ? (
+              <div className="space-y-2">
+                <Label htmlFor="g-voice">Voice</Label>
+                {voices == null ? (
+                  <p className="text-xs text-amber-400">The voice service didn't answer, so voices can't be listed. Try again in a moment.</p>
+                ) : voices.length === 0 ? (
+                  <p className="text-xs text-amber-400">No stock voices are available on the voice account.</p>
+                ) : (
+                  <>
+                    <Select value={form.voiceId} onValueChange={set("voiceId")}>
+                      <SelectTrigger id="g-voice"><SelectValue placeholder="Choose a voice" /></SelectTrigger>
+                      <SelectContent>{voices.map((v) => <SelectItem key={v.id} value={v.id}>{v.name}{v.description ? ` · ${v.description}` : ""}</SelectItem>)}</SelectContent>
+                    </Select>
+                    {chosenVoice?.preview_url && <audio key={chosenVoice.id} src={chosenVoice.preview_url} controls preload="none" className="h-9 w-full" aria-label={`Sample of ${chosenVoice.name}`} />}
+                  </>
+                )}
+              </div>
+            ) : isVideo ? (
               <div className="grid gap-4 sm:grid-cols-2">
                 <div className="space-y-2">
                   <Label>Length</Label>
@@ -163,6 +186,7 @@ export function GeneratePanel({ tenantId, projectId }) {
             </div>
             )}
 
+            {!isVoice && (<>
             <div className="space-y-2">
               <Label>{isVideo ? <>Start from an image <span className="font-normal text-muted-foreground">(optional)</span></> : <>Reference images <span className="font-normal text-muted-foreground">(optional, up to {model.maxReferences})</span></>}</Label>
               {references.length === 0 ? (
@@ -199,6 +223,7 @@ export function GeneratePanel({ tenantId, projectId }) {
                 <p className="text-xs text-amber-400">No one has active consent for AI-generated images of them. <Link to="/w/$tenantId/rights" params={{ tenantId }} className="text-primary underline underline-offset-2 hover:decoration-2">Record consent</Link> first.</p>
               ))}
             </div>
+            </>)}
           </fieldset>
 
           {!pending && !approve.isPending && (
@@ -218,9 +243,9 @@ export function GeneratePanel({ tenantId, projectId }) {
               {balance && <div><dt className="text-xs text-muted-foreground">After, at most</dt><dd className="text-lg font-semibold">{credits(Math.max(0, balance.available - pending.estimated_credits))}</dd></div>}
             </dl>
             {pending.brand_style && <p className="mt-3 text-xs text-muted-foreground">Includes the brand style: {pending.brand_style}</p>}
-            <p className="mt-3 text-xs text-muted-foreground">{isVideo ? "You're charged only if the video is delivered. Videos take a few minutes; you can leave this page while it's made." : "You're charged only for images that are delivered."} If the service fails or refuses the request, you aren't charged.</p>
+            <p className="mt-3 text-xs text-muted-foreground">{isVoice ? `You're charged only if the voice-over is delivered. It's priced by script length: ${units} × 100 characters.` : isVideo ? "You're charged only if the video is delivered. Videos take a few minutes; you can leave this page while it's made." : "You're charged only for images that are delivered."} If the service fails or refuses the request, you aren't charged.</p>
             {balance && balance.available < pending.estimated_credits && (
-              <p className="mt-2 text-sm text-amber-400">Your balance is too low for this job. <Link to="/w/$tenantId/credits" params={{ tenantId }} className="text-primary underline underline-offset-2 hover:decoration-2">Add credits</Link> or {isVideo ? "make a shorter video" : "make fewer images"}.</p>
+              <p className="mt-2 text-sm text-amber-400">Your balance is too low for this job. <Link to="/w/$tenantId/credits" params={{ tenantId }} className="text-primary underline underline-offset-2 hover:decoration-2">Add credits</Link> or {isVoice ? "shorten the script" : isVideo ? "make a shorter video" : "make fewer images"}.</p>
             )}
             <div className="mt-4 flex flex-wrap gap-2">
               <Button disabled={approve.isPending || (balance && balance.available < pending.estimated_credits)} onClick={() => approve.mutate()}><Sparkles className="mr-1 h-4 w-4" /> Approve and generate</Button>
@@ -232,7 +257,7 @@ export function GeneratePanel({ tenantId, projectId }) {
         {approve.isPending && (
           <div className="flex items-center gap-3 rounded-2xl border border-border bg-card p-5 text-sm" role="status">
             <Loader2 className="h-5 w-5 animate-spin text-primary" />
-            <div><p className="font-medium">{isVideo ? "Sending your video job…" : "Generating…"}</p><p className="text-muted-foreground">{isVideo ? "This takes a few seconds." : "This usually takes under a minute. Keep this page open."} If it doesn't finish, the held credits are released and you aren't charged.</p></div>
+            <div><p className="font-medium">{isVoice ? "Recording your voice-over…" : isVideo ? "Sending your video job…" : "Generating…"}</p><p className="text-muted-foreground">{isVideo ? "This takes a few seconds." : isVoice ? "This usually takes a few seconds. Keep this page open." : "This usually takes under a minute. Keep this page open."} If it doesn't finish, the held credits are released and you aren't charged.</p></div>
           </div>
         )}
 
@@ -252,7 +277,7 @@ export function GeneratePanel({ tenantId, projectId }) {
                   <Badge className={cn("shrink-0", STATE_STYLE[g.state] ?? "bg-secondary text-muted-foreground hover:bg-secondary")}>{JOB_STATES[g.state] ?? g.state}</Badge>
                 </div>
                 <p className="mt-1 text-xs text-muted-foreground">
-                  {formatDate(g.created_date)} · {g.charged_credits != null ? `${credits(g.charged_credits)} charged` : `quoted ${credits(g.estimated_credits)}`} · {g.requested_by}
+                  {formatDate(g.created_date)} · {g.charged_credits != null ? `${credits(g.charged_credits)} charged` : `quoted ${credits(g.estimated_credits)}`} · {g.requested_by}{g.voice_name ? ` · voice: ${g.voice_name}` : ""}
                 </p>
                 {g.output_asset_ids.length > 0 && (
                   <div className="mt-2 flex gap-1.5">
@@ -271,6 +296,7 @@ export function GeneratePanel({ tenantId, projectId }) {
 }
 
 function Thumb({ output, className }) {
+  if (output.type === "audio") return <span className={cn(className, "flex items-center justify-center bg-secondary")} title={output.name}><Mic className="h-5 w-5 text-primary" aria-label={output.name} /></span>;
   return output.type === "video"
     ? <video src={output.preview_url} className={className} muted playsInline preload="metadata" aria-label={output.name} />
     : <img src={output.preview_url} alt={output.name} className={className} />;
@@ -295,7 +321,9 @@ function ResultCard({ generation: g, outputsById }) {
       {g.error_message && <p className="mt-1 text-sm text-amber-400">{g.error_message}</p>}
       {imgs.length > 0 && (
         <div className="mt-4 grid grid-cols-2 gap-3">
-          {imgs.map((o) => o.preview_url && (o.type === "video"
+          {imgs.map((o) => o.preview_url && (o.type === "audio"
+            ? <audio key={o.id} src={o.preview_url} controls className="col-span-2 w-full" aria-label={o.name} />
+            : o.type === "video"
             ? <video key={o.id} src={o.preview_url} controls playsInline className="col-span-2 w-full rounded-lg" aria-label={o.name} />
             : <img key={o.id} src={o.preview_url} alt={o.name} className="aspect-square w-full rounded-lg object-cover" />))}
         </div>

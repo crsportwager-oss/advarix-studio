@@ -42,6 +42,14 @@
       "enum": ["landscape", "portrait"],
       "description": "Video shape"
     },
+    "voice_id": {
+      "type": "string",
+      "description": "The voice chosen for a voice-over"
+    },
+    "voice_name": {
+      "type": "string",
+      "description": "That voice's name when the job was made"
+    },
     "provider_task_id": {
       "type": "string",
       "description": "The provider's task id for a job that finishes later (video)"
