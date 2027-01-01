@@ -91,7 +91,10 @@ export const deleteAd = createServerFn({ method: "POST" })
     const { entities, workspace } = await requireWorkspaceRole(context, data.tenantId, CAN.edit);
     const ad = await getOwned(entities, "Ad", data.adId, workspace.id);
     const sending = await entities.AdPublish.filter({ tenant_id: workspace.id, ad_id: ad.id, status: "sending" }, "-created_date", 5);
-    if (sending.length) throw new AccessError("This ad is still being sent to Meta. Delete it once sending has finished.", 409);
+    if (sending.length) {
+      const where = { meta: "Meta", google: "Google Ads", tiktok: "TikTok" }[sending[0].platform ?? "meta"] ?? "an ad platform";
+      throw new AccessError(`This ad is still being sent to ${where}. Delete it once sending has finished.`, 409);
+    }
     await entities.Ad.delete(ad.id);
     await logActivity({ context, entities, tenantId: workspace.id, action: "ad.delete", target: { type: "ad", id: ad.id, name: ad.name }, detail: { project_id: ad.project_id } });
     return { ok: true };

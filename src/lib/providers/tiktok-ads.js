@@ -17,6 +17,8 @@
 // - POST /file/image/ad/upload/ with UPLOAD_BY_URL and image_url returns data: { image_id }.
 // - POST /identity/create/ (advertiser_id, display_name up to 100, image_uri: a 1:1 image's id) returns
 //   data: { identity_id }; a CUSTOMIZED_USER identity. Without image_uri TikTok uses a default picture.
+// - GET /identity/get/ (advertiser_id, identity_type, filtering {keyword: display name}, page_size up to
+//   100) lists identities as identity_list: [{ identity_id, display_name }].
 // - POST /oauth2/revoke_token/ (app_id, secret, access_token) ends the sign-in.
 // TikTok stopped creating Legacy Manual Sales, App and Lead campaigns through the API on 1 January 2027;
 // a one-click campaign, when built, uses the Smart+ endpoints.
@@ -110,6 +112,11 @@ export function tiktokClient({ token, appId, secret, fetchFn = fetch }) {
       const data = await tiktokCall(fetchFn, "POST", "/file/image/ad/upload/", { token, body: { advertiser_id: advertiserId, upload_type: "UPLOAD_BY_URL", image_url: url, file_name: trim(fileName, 100) } });
       if (!data?.image_id) throw new TikTokError("technical", "TikTok didn't return the uploaded image.");
       return String(data.image_id);
+    },
+    /** Whether a custom identity still exists in the ad account (the customer may have deleted it). */
+    identityExists: async (advertiserId, identityId, displayName) => {
+      const data = await tiktokCall(fetchFn, "GET", "/identity/get/", { token, query: { advertiser_id: advertiserId, identity_type: "CUSTOMIZED_USER", filtering: JSON.stringify({ keyword: displayName }), page_size: "100" } });
+      return (data.identity_list ?? []).some((i) => String(i.identity_id) === String(identityId));
     },
     createIdentity: async (advertiserId, displayName, imageId) => {
       const data = await tiktokCall(fetchFn, "POST", "/identity/create/", { token, body: { advertiser_id: advertiserId, display_name: trim(displayName, TIKTOK.maxDisplayName), ...(imageId ? { image_uri: imageId } : {}) } });

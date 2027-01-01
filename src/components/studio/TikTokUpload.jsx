@@ -12,8 +12,8 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { shapeOf } from "@/lib/ad-specs";
 import { uploadAdToTikTokFn } from "@/lib/tiktok-fns";
+import { bigTikTokVideos, isTikTokAvatar } from "@/lib/tiktok-publishing";
 
 const NONE = "none";
 
@@ -21,7 +21,8 @@ export function TikTokUpload({ tenantId, ad, ready, dirty, hasFile, creatives = 
   const qc = useQueryClient();
   const q = useQuery(tiktokQuery(tenantId, ad?.id ?? null));
   const [open, setOpen] = useState(false);
-  const squares = creatives.filter((c) => c.type === "image" && shapeOf(c, 0.01) === "square" && c.rights?.ok !== false);
+  const squares = creatives.filter(isTikTokAvatar);
+  const big = ad ? bigTikTokVideos(creatives.filter((c) => c.type === "video" && (ad.asset_ids ?? []).includes(c.id))) : [];
   const [form, setForm] = useState(null);
   const conn = q.data?.connection;
   const start = () => { setForm({ name: conn?.identityName || businessName || "", avatar: NONE }); setOpen(true); };
@@ -91,9 +92,10 @@ export function TikTokUpload({ tenantId, ad, ready, dirty, hasFile, creatives = 
                     {squares.map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
                   </SelectContent>
                 </Select>
-                <p id="tiktok-avatar-hint" className="text-xs text-muted-foreground">{squares.length ? "Square images from this project are listed." : "Add a square image to this project to use it as the picture."}</p>
+                <p id="tiktok-avatar-hint" className="text-xs text-muted-foreground">{squares.length ? "Exactly square images from this project are listed." : "Add an exactly square image to this project to use it as the picture."}</p>
               </div>
-              <p className="text-xs text-muted-foreground">Then in TikTok Ads Manager, create a campaign and ad group, and in the ad choose these videos from the library, the identity "{form.name.trim() || "…"}", and copy the ad text, call to action and web address from the ad sheet. TikTok advises keeping each video under about 10 MB.</p>
+              {big.length > 0 && <p className="text-xs text-amber-400">Over 10 MB: {big.join(", ")}. TikTok advises keeping videos uploaded by link under about 10 MB, so it may refuse {big.length === 1 ? "it" : "them"}. If it does, use a shorter or smaller version.</p>}
+              <p className="text-xs text-muted-foreground">Then in TikTok Ads Manager, create a campaign and ad group, and in the ad choose these videos from the library, the identity "{form.name.trim() || "…"}", and copy the ad text, call to action and web address from the ad sheet.</p>
             </div>
           )}
           <DialogFooter>

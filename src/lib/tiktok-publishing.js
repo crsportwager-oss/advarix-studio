@@ -1,7 +1,7 @@
 // The steps behind connecting TikTok and uploading an ad's videos and identity to it, with every outside
 // dependency passed in (entities, fetch), so they're tested end to end against a fake TikTok. No campaign
 // is created: the customer finishes the ad in TikTok Ads Manager with what Studio uploaded.
-import { checkAdFor, shapeOf } from "@/lib/ad-specs";
+import { checkAdFor } from "@/lib/ad-specs";
 import { decryptToken, encryptToken, sha256Hex, verifyState } from "@/lib/providers/meta-ads";
 import { TIKTOK, TIKTOK_ADS_MANAGER, TikTokError, exchangeTikTokCode, libraryName, tiktokClient } from "@/lib/providers/tiktok-ads";
 
@@ -18,6 +18,12 @@ export const TIKTOK_CONNECT_ERRORS = {
   no_accounts: "That TikTok sign-in didn't give Studio access to any ad account. Connect again and choose at least one.",
   failed: "Connecting to TikTok failed. Try again.",
 };
+
+/** TikTok wants the profile picture exactly 1:1, from an image with rights recorded. */
+export const isTikTokAvatar = (a) => Boolean(a) && a.type === "image" && Number(a.width) > 0 && Number(a.width) === Number(a.height) && a.rights?.ok !== false;
+
+/** The video names over TikTok's advice for uploads by link (about 10 MB). */
+export const bigTikTokVideos = (videos) => videos.filter((v) => Number(v.size_bytes) > TIKTOK.adviseVideoBytes).map((v) => v.name);
 
 export const tiktokConnectionOf = async (entities, workspaceId) =>
   (await entities.AdAccountConnection.filter({ tenant_id: workspaceId, platform: "tiktok" }, "-created_date", 5)).find((c) => c.tenant_id === workspaceId) ?? null;
@@ -111,7 +117,7 @@ export async function uploadAdToTikTok({ entities, workspaceId, ad, chosen, avat
   if (!videos.length) throw new TikTokError("setup", "Choose a 9:16 video that fits TikTok.");
   const name = [...String(displayName ?? "").trim()].slice(0, TIKTOK.maxDisplayName).join("");
   if (!name) throw new TikTokError("setup", "Enter the name shown on the ad.");
-  if (avatar && (avatar.type !== "image" || shapeOf(avatar, 0.01) !== "square" || avatar.rights?.ok === false)) throw new TikTokError("setup", "The profile picture must be a square image you have the rights to use.");
+  if (avatar && !isTikTokAvatar(avatar)) throw new TikTokError("setup", "The profile picture must be an exactly square image you have the rights to use.");
   if (!settings) throw new TikTokError("setup", "TikTok isn't set up for this app yet.");
   if (!conn?.ad_account_id) throw new TikTokError("setup", "Choose the TikTok ad account in Settings first.");
 
@@ -127,15 +133,19 @@ export async function uploadAdToTikTok({ entities, workspaceId, ad, chosen, avat
   const stamp = stampOf(now);
   const uploaded = [];
   try {
-    // Reuse the identity made last time if the name and picture are the same.
+    // Reuse the identity made last time if the name and picture are the same and it still exists in the
+    // ad account. If TikTok can't say, a new one is made: a spare identity is harmless, a missing one isn't.
     let identityId = conn.identity_id && conn.identity_name === name && (conn.identity_avatar_asset_id || "") === (avatar?.id ?? "") ? conn.identity_id : "";
+    if (identityId && !(await client.identityExists(conn.ad_account_id, identityId, name).catch(() => false))) identityId = "";
     if (!identityId) {
       const imageId = avatar ? await client.uploadImageByUrl(conn.ad_account_id, avatar.preview_url, libraryName(avatar.name, stamp)) : null;
       identityId = await client.createIdentity(conn.ad_account_id, name, imageId);
       await entities.AdAccountConnection.update(conn.id, { identity_id: identityId, identity_name: name, identity_avatar_asset_id: avatar?.id ?? "" });
     }
-    for (const v of videos) {
-      uploaded.push(await client.uploadVideoByUrl(conn.ad_account_id, v.preview_url, libraryName(v.name, stamp)));
+    // TikTok's library refuses a repeated file name, so videos sharing a name are numbered.
+    for (const [i, v] of videos.entries()) {
+      const repeated = videos.some((o, j) => j !== i && o.name === v.name);
+      uploaded.push(await client.uploadVideoByUrl(conn.ad_account_id, v.preview_url, libraryName(v.name, repeated ? `${stamp} ${i + 1}` : stamp)));
       await save({ uploaded_video_ids: uploaded });
     }
     const done = await save({ status: "uploaded", uploaded_video_ids: uploaded, identity_id: identityId, identity_name: name, finished_at: new Date(now).toISOString() });
