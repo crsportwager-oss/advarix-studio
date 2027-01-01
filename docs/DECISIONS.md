@@ -54,3 +54,6 @@
 | 2027-01-01 | **Live price changes need a review and a second confirmation, enforced by the server** | Section 23, v2.1: model prices, plans and packs on sale, or putting one on sale |
 | 2027-01-01 | **Model prices can be scheduled and rolled back; a scheduled change is cancelled by scheduling the current price at the same time** | Section 23. Keeps the price table append-only |
 | 2027-01-01 | **The Credits page shows credits by type and expiry, the plan and next payment, a "what can I make" calculator, storage and spend by project** | Section 24 |
+| 2027-01-01 | **Each job keeps the provider's cost from its estimate, and failures record why and whether the provider charged; customers are never charged for a failure** | Sections 27, 28. What the provider charged for a failed job is Studio's unrecoverable cost |
+| 2027-01-01 | **Profit report: revenue from Studio's payment records, costs from the ledger; model margins valued at the lowest price per credit (the worst case)** | Section 28. Other currencies are left out, not converted |
+| 2027-01-01 | **Profit alerts are emailed at most once a day each; pausing a model uses the existing safety switch** | Section 28 |

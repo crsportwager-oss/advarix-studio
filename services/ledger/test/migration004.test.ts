@@ -31,7 +31,7 @@ describe('migration 004', () => {
        VALUES ('job-old', 'old', 'p', 'old-editor', 'm', 'k', 'running', 'image', 2, 2, 10, 20, 20, 20, 'c')`,
     );
 
-    expect(await migrate(db)).toEqual(['004_pricing_registry_and_credit_lots.sql']);
+    expect(await migrate(db)).toEqual(['004_pricing_registry_and_credit_lots.sql', '005_job_costs_and_failures.sql']);
     const gw = new CostGateway(db);
     expect(await gw.verifyLots()).toEqual([]);
     expect(await gw.listLots({ tenantId: 'old', actorId: 'old-owner' })).toEqual([{ kind: 'purchased', remaining: 80, expires_at: null }]);
@@ -39,7 +39,9 @@ describe('migration 004', () => {
     expect((await gw.listRegistry())[0]).toMatchObject({ provider_model_id: 'm', credits_per_unit: 10, status: 'active', allowance: 0.2 });
 
     // The job that was running when the ledger was upgraded settles against its hold.
-    await gw.complete('job-old', { unitsUsed: 1 });
+    // Migration 005 copied the job's provider cost from the price in force when it was made.
+    expect(await gw.getJob('job-old')).toMatchObject({ cost_micros_per_unit: 3000, units_used: 0, provider_cost_micros: 0, failure_kind: null });
+    expect(await gw.complete('job-old', { unitsUsed: 1 })).toMatchObject({ units_used: 1, provider_cost_micros: 3000 });
     expect(await gw.getBalance('old', 'old-owner')).toEqual({ tenant_id: 'old', available: 90, reserved: 0 });
     expect(await gw.listLots({ tenantId: 'old', actorId: 'old-owner' })).toEqual([{ kind: 'purchased', remaining: 90, expires_at: null }]);
     expect(await gw.verifyLots()).toEqual([]);

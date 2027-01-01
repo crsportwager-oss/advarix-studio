@@ -72,6 +72,7 @@ export const ledger = {
   running: (jobId) => callLedger(`/v1/jobs/${encodeURIComponent(jobId)}/running`, {}),
   complete: (jobId, input) => callLedger(`/v1/jobs/${encodeURIComponent(jobId)}/complete`, input),
   partial: (jobId, input) => callLedger(`/v1/jobs/${encodeURIComponent(jobId)}/partial`, input),
+  profitability: (since, until) => callLedger("/v1/analytics/profitability", { since, until }),
   failTechnical: (jobId, input) => callLedger(`/v1/jobs/${encodeURIComponent(jobId)}/fail-technical`, input),
   failPolicy: (jobId, input) => callLedger(`/v1/jobs/${encodeURIComponent(jobId)}/fail-policy`, input),
   getJob: (tenantId, actorId, jobId) => callLedger("/v1/jobs/get", { tenantId, actorId, jobId }),

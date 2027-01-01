@@ -267,6 +267,7 @@ const ACTION_LABELS = {
   "price.set": "changed the price of", "price.schedule": "scheduled a price change for", "price.rollback": "brought back an earlier price for",
   "plan.create": "created the plan", "plan.update": "changed the plan", "pack.create": "created the pack", "pack.update": "changed the pack",
   "free_credits.save": "changed", "pricing.preset_added": "added", "staff.add": "added staff member", "staff.change": "changed the role of", "staff.remove": "removed staff member",
+  "profit.settings": "changed", "model.pause": "paused", "model.resume": "resumed",
 };
 
 function AdminHistory({ labelOf = (t) => t }) {
@@ -280,7 +281,7 @@ function AdminHistory({ labelOf = (t) => t }) {
         <ul className="divide-y divide-border rounded-xl border border-border text-sm">
           {data.events.map((e) => (
             <li key={e.id} className="flex flex-wrap justify-between gap-2 px-4 py-2">
-              <span><strong>{e.actor_email ?? "Deleted user"}</strong> <span className="text-muted-foreground">({ROLE_LABELS[e.actor_role] ?? e.actor_role})</span> {ACTION_LABELS[e.action] ?? e.action} <strong>{e.action.startsWith("price.") ? labelOf(e.target) : e.target}</strong></span>
+              <span><strong>{e.actor_email ?? "Deleted user"}</strong> <span className="text-muted-foreground">({ROLE_LABELS[e.actor_role] ?? e.actor_role})</span> {ACTION_LABELS[e.action] ?? e.action} <strong>{e.action.startsWith("price.") || e.action.startsWith("model.") ? labelOf(e.target) : e.target === "profit_settings" ? "profit alert settings" : e.target}</strong></span>
               <span className="text-muted-foreground">{formatDate(e.created_date)}</span>
             </li>
           ))}

@@ -1,5 +1,6 @@
 // Retrying brief provider failures (Section 34). Pure: the caller passes the clock and sleep.
 
+// Three tries: at most two automatic retries per call, never charged (pricing v2.1, Section 27).
 export const RETRY = { attempts: 3, delaysMs: [1500, 4000], budgetMs: 60_000 };
 
 /**

@@ -9,6 +9,7 @@ export const TICK_STEPS = {
   quiet: "Quiet-hours catch-up",
   escalationDigests: "Escalation summaries",
   breakerAlerts: "Safety alerts",
+  profitAlerts: "Profit alerts",
   erasure: "Workspace erasure",
   accounts: "Account erasure",
 };

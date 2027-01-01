@@ -1,6 +1,7 @@
 // Provider adapter for Base44's image generation (Core.GenerateImage).
 // Section 11: only code in a providers folder may call a model, and only for a job the ledger has
 // already reserved. generateImage() refuses to run otherwise.
+import { looksLikeTimeout, tagFailure } from "@/lib/failures";
 import { detectFileType } from "@/lib/file-types";
 import { isSafeToRepeat, withRetry } from "@/lib/retry";
 
@@ -32,9 +33,9 @@ export async function generateImage(context, job, { prompt, referenceUrls = [] }
     const message = String(error?.data?.message ?? error?.message ?? "");
     if (POLICY.test(message)) throw new ProviderError("policy", "The image service refused this request under its content rules.");
     console.error("GenerateImage failed", error?.status ?? "", message.slice(0, 200));
-    throw new ProviderError("technical", "The image service didn't respond properly.");
+    throw tagFailure(new ProviderError("technical", "The image service didn't respond properly."), looksLikeTimeout(error) ? "timeout" : "provider_error");
   }
-  if (!result?.url) throw new ProviderError("technical", "The image service returned no image.");
+  if (!result?.url) throw tagFailure(new ProviderError("technical", "The image service returned no image."), "empty_output");
 
   let res;
   try {
@@ -44,10 +45,12 @@ export async function generateImage(context, job, { prompt, referenceUrls = [] }
       return r;
     }, { onRetry: note("image download") });
   } catch {
-    throw new ProviderError("technical", "The generated image couldn't be downloaded.");
+    // The image was made, so the provider has charged for it.
+    throw tagFailure(new ProviderError("technical", "The generated image couldn't be downloaded."), "incomplete_render", true);
   }
   const bytes = await res.arrayBuffer();
+  if (!bytes.byteLength) throw tagFailure(new ProviderError("technical", "The image service returned an empty file."), "empty_output", true);
   const kind = detectFileType(new Uint8Array(bytes, 0, Math.min(64, bytes.byteLength)));
-  if (!kind || kind.type !== "image") throw new ProviderError("technical", "The image service returned a file that isn't an image.");
+  if (!kind || kind.type !== "image") throw tagFailure(new ProviderError("technical", "The image service returned a file that isn't an image."), "corrupt_output", true);
   return { bytes, mime: kind.mime, ext: kind.ext };
 }

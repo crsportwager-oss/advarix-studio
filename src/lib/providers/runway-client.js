@@ -5,6 +5,7 @@
 // VERIFY WITH A REAL KEY before launch: everything in RUNWAY below came from Runway's public docs as found
 // in January 2027 (endpoints, version header, task statuses); the model name and ratio values were not
 // confirmed and may need changing. docs/PROVIDERS.md has the sources.
+import { tagFailure } from "@/lib/failures";
 import { isSafeToRepeat, isTransient, withRetry } from "@/lib/retry";
 
 export const RUNWAY = {
@@ -58,13 +59,14 @@ export function runwayClient({ apiKey, fetchFn = fetch, sleep, now } = {}) {
       const t = await withRetry(() => call("GET", `/v1/tasks/${encodeURIComponent(taskId)}`), retryOpts(isTransient));
       if (t.status === "SUCCEEDED") {
         const url = Array.isArray(t.output) ? t.output[0] : null;
-        return url ? { state: "done", url } : { state: "failed", kind: "technical", message: "Runway finished without a video." };
+        // Runway reported success, so it has charged for the task.
+        return url ? { state: "done", url } : { state: "failed", kind: "technical", failure: "empty_output", charged: true, message: "Runway finished without a video." };
       }
       if (t.status === "FAILED") {
         const policy = MODERATION.test(`${t.failureCode ?? ""} ${t.failure ?? ""}`);
-        return { state: "failed", kind: policy ? "policy" : "technical", message: policy ? "The video service refused this request under its content rules." : "The video service couldn't make this video." };
+        return { state: "failed", kind: policy ? "policy" : "technical", failure: policy ? "policy_blocked" : "provider_error", message: policy ? "The video service refused this request under its content rules." : "The video service couldn't make this video." };
       }
-      if (t.status === "CANCELLED") return { state: "failed", kind: "technical", message: "The video was cancelled at the video service." };
+      if (t.status === "CANCELLED") return { state: "failed", kind: "technical", failure: "incomplete_render", message: "The video was cancelled at the video service." };
       return { state: "working" };
     },
 
@@ -75,13 +77,13 @@ export function runwayClient({ apiKey, fetchFn = fetch, sleep, now } = {}) {
 
     /** Downloads the finished video, refusing anything over the size limit without reading it all. */
     async download(url) {
-      if (!/^https:\/\//.test(String(url))) throw new RunwayError("technical", "The video link isn't secure.");
+      if (!/^https:\/\//.test(String(url))) throw tagFailure(new RunwayError("technical", "The video link isn't secure."), "corrupt_output", true);
       const res = await withRetry(async () => {
         const r = await fetchFn(url, { signal: AbortSignal.timeout(60_000) });
         if (!r.ok) throw Object.assign(new Error(`download ${r.status}`), { status: r.status });
         return r;
       }, retryOpts(isTransient));
-      if (Number(res.headers.get("content-length") ?? 0) > RUNWAY.maxVideoBytes) throw new RunwayError("technical", "The video is too large to save.");
+      if (Number(res.headers.get("content-length") ?? 0) > RUNWAY.maxVideoBytes) throw tagFailure(new RunwayError("technical", "The video is too large to save."), "other", true);
       const reader = res.body.getReader();
       const chunks = [];
       let size = 0;
@@ -89,7 +91,7 @@ export function runwayClient({ apiKey, fetchFn = fetch, sleep, now } = {}) {
         const { done, value } = await reader.read();
         if (done) break;
         size += value.byteLength;
-        if (size > RUNWAY.maxVideoBytes) { await reader.cancel().catch(() => {}); throw new RunwayError("technical", "The video is too large to save."); }
+        if (size > RUNWAY.maxVideoBytes) { await reader.cancel().catch(() => {}); throw tagFailure(new RunwayError("technical", "The video is too large to save."), "other", true); }
         chunks.push(value);
       }
       const bytes = new Uint8Array(size);

@@ -1,4 +1,4 @@
-// Wake-up call from the ledger, every 15 minutes, to send due-date reminders, escalations, daily or weekly summary emails, quiet-hours catch-up emails, escalation summaries and circuit breaker alerts to platform admins, to erase workspaces whose undo period has ended, and to finish erasing deleted accounts. Public (under
+// Wake-up call from the ledger, every 15 minutes, to send due-date reminders, escalations, daily or weekly summary emails, quiet-hours catch-up emails, escalation summaries, circuit breaker and profit alerts to platform admins, to erase workspaces whose undo period has ended, and to finish erasing deleted accounts. Public (under
 // /api/public-routes/) because no user is signed in; verifyCaller accepts only calls signed with
 // LEDGER_SHARED_SECRET. The reply holds counts only, never names or addresses.
 import { runAdConnectionCheck } from "@/lib/ad-connection-check.server";
@@ -11,6 +11,7 @@ import { verifyCaller } from "@/lib/auth-middleware";
 import { emailSender, readAppUrl } from "@/lib/notify.server";
 import { runDigestSweep, runQuietCatchUp } from "@/lib/digest.server";
 import { runBreakerAlerts } from "@/lib/breaker-alerts.server";
+import { runProfitAlerts } from "@/lib/profit-alerts.server";
 import { runEscalationDigests } from "@/lib/escalation-digest.server";
 import { runEscalationSweep } from "@/lib/escalation.server";
 import { runReminderSweep } from "@/lib/reminders.server";
@@ -46,6 +47,7 @@ async function run({ context }) {
         ["quiet", () => runQuietCatchUp(deps)],
         ["escalationDigests", () => runEscalationDigests(deps)],
         ["breakerAlerts", () => runBreakerAlerts(deps)],
+        ["profitAlerts", () => runProfitAlerts(deps)],
         ["erasure", () => runWorkspaceErasure({ entities: deps.entities })],
         ["accounts", () => runAccountErasures({ entities: deps.entities })],
       ],

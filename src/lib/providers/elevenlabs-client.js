@@ -6,6 +6,7 @@
 // returns audio; output_format is a query parameter; eleven_multilingual_v2 is the documented default model;
 // GET /v1/voices lists voices. VERIFY WITH A REAL KEY: the voices list's field names weren't confirmed.
 import { detectFileType } from "@/lib/file-types";
+import { tagFailure } from "@/lib/failures";
 import { isSafeToRepeat, isTransient, withRetry } from "@/lib/retry";
 
 export const ELEVEN = {
@@ -66,11 +67,12 @@ export function elevenLabsClient({ apiKey, fetchFn = fetch, sleep, now } = {}) {
         if (!r.ok) throw await fail(r);
         return r;
       }, retryOpts((e) => e?.kind !== "policy" && isSafeToRepeat(e)));
-      if (Number(res.headers.get("content-length") ?? 0) > ELEVEN.maxAudioBytes) throw new VoiceError("technical", "The audio is too large to save.");
+      if (Number(res.headers.get("content-length") ?? 0) > ELEVEN.maxAudioBytes) throw tagFailure(new VoiceError("technical", "The audio is too large to save."), "other", true);
       const bytes = await res.arrayBuffer();
-      if (bytes.byteLength > ELEVEN.maxAudioBytes) throw new VoiceError("technical", "The audio is too large to save.");
+      if (bytes.byteLength > ELEVEN.maxAudioBytes) throw tagFailure(new VoiceError("technical", "The audio is too large to save."), "other", true);
       const kind = detectFileType(new Uint8Array(bytes, 0, Math.min(64, bytes.byteLength)));
-      if (!kind || kind.type !== "audio") throw new VoiceError("technical", "The voice service returned a file that isn't audio.");
+      if (!bytes.byteLength) throw tagFailure(new VoiceError("technical", "The voice service returned an empty file."), "empty_output", true);
+      if (!kind || kind.type !== "audio") throw tagFailure(new VoiceError("technical", "The voice service returned a file that isn't audio."), "corrupt_output", true);
       return { bytes, mime: kind.mime, ext: kind.ext };
     },
   };

@@ -2,7 +2,7 @@
 // switches on. Pure: turns facts gathered on the server (never secret values) into a checklist.
 
 /** The newest ledger migration this version of the app expects. */
-export const LEDGER_SCHEMA = "004_pricing_registry_and_credit_lots.sql";
+export const LEDGER_SCHEMA = "005_job_costs_and_failures.sql";
 
 import { tickHealth } from "@/lib/tick-run";
 

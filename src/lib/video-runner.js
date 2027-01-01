@@ -7,12 +7,14 @@
 const SYSTEM = "system:worker";
 
 /** Fails the running ledger job without charge; returns the Generation changes. */
-async function failJob({ ledger, jobId, kind, message }) {
+async function failJob({ ledger, jobId, kind, message, failure, charged = false, units = 0 }) {
   const policy = kind === "policy";
   const code = policy ? "POLICY_BLOCKED" : "PROVIDER_UNAVAILABLE";
+  // What the provider charged for a failed video is Studio's cost, never the customer's (Section 27).
+  const report = { failureKind: policy ? "policy_blocked" : failure ?? "provider_error", providerChargedUnits: charged ? units : 0 };
   const job = policy
-    ? await ledger.failPolicy(jobId, { errorCode: code, detail: message, actorId: "system:moderation" })
-    : await ledger.failTechnical(jobId, { errorCode: code, detail: message, actorId: SYSTEM });
+    ? await ledger.failPolicy(jobId, { errorCode: code, detail: message, actorId: "system:moderation", ...report })
+    : await ledger.failTechnical(jobId, { errorCode: code, detail: message, actorId: SYSTEM, ...report });
   return { state: job.state, charged_credits: 0, error_code: code, error_message: `${message} You weren't charged.`, finished_at: new Date().toISOString() };
 }
 
@@ -48,14 +50,14 @@ export async function advanceVideoJob({ gen, client, ledger, store, now = new Da
     return checked; // the provider didn't answer; try again later
   }
   if (status.state === "working") return checked;
-  if (status.state === "failed") return { ...checked, ...(await failJob({ ledger, jobId: gen.ledger_job_id, kind: status.kind, message: status.message })) };
+  if (status.state === "failed") return { ...checked, ...(await failJob({ ledger, jobId: gen.ledger_job_id, kind: status.kind, message: status.message, failure: status.failure, charged: status.charged, units: gen.count })) };
 
   let assetId;
   try {
     assetId = await store(await client.download(status.url));
   } catch (error) {
     if (error?.message === "The video is too large to save.") {
-      return { ...checked, ...(await failJob({ ledger, jobId: gen.ledger_job_id, kind: "technical", message: "The finished video was too large to save." })) };
+      return { ...checked, ...(await failJob({ ledger, jobId: gen.ledger_job_id, kind: "technical", message: "The finished video was too large to save.", failure: "other", charged: true, units: gen.count })) };
     }
     return { ...checked, error_message: null }; // try the download again next time
   }

@@ -2,6 +2,9 @@
 // every output delivered → charge them all; some → charge only those; none → fail with no charge
 // (a provider refusal is recorded as a policy failure, anything else as a technical failure).
 // No server-only imports, so it is tested directly against the real ledger.
+// Failures carry their kind and whether the provider charged anyway, so the ledger can count Studio's
+// unrecoverable costs apart from what customers pay (Section 27).
+import { failureReport } from "@/lib/failures";
 
 /**
  * @param {object} p
@@ -21,15 +24,16 @@ export async function runAndSettle({ job, count, produce, ledger, eventId }) {
     return { job: await ledger.complete(job.id, { ...event, unitsUsed: outputs.length, actorId: "system:worker" }), outputs, failures, code: null, message: null };
   }
   if (outputs.length > 0) {
-    const settled = await ledger.partial(job.id, { ...event, unitsSucceeded: outputs.length, actorId: "system:worker" });
+    const settled = await ledger.partial(job.id, { ...event, unitsSucceeded: outputs.length, failedChargedUnits: failureReport(failures).providerChargedUnits, actorId: "system:worker" });
     return { job: settled, outputs, failures, code: null, message: `${failures.length} of ${count} couldn't be made and weren't charged.` };
   }
   const policy = failures.length > 0 && failures.every((f) => f?.kind === "policy");
   const code = policy ? "POLICY_BLOCKED" : "PROVIDER_UNAVAILABLE";
   const reason = failures.find((f) => f?.kind)?.message ?? "Generation failed.";
+  const report = failureReport(failures);
   const settled = policy
-    ? await ledger.failPolicy(job.id, { errorCode: code, detail: reason, actorId: "system:moderation" })
-    : await ledger.failTechnical(job.id, { errorCode: code, detail: reason, actorId: "system:worker" });
+    ? await ledger.failPolicy(job.id, { errorCode: code, detail: reason, actorId: "system:moderation", ...report, failureKind: "policy_blocked" })
+    : await ledger.failTechnical(job.id, { errorCode: code, detail: reason, actorId: "system:worker", ...report });
   return { job: settled, outputs, failures, code, message: `${reason} You were not charged.` };
 }
 
@@ -45,9 +49,11 @@ export async function runSingleAndSettle({ job, units, produce, ledger, eventId 
     const policy = error?.kind === "policy";
     const code = policy ? "POLICY_BLOCKED" : "PROVIDER_UNAVAILABLE";
     const reason = error?.kind ? error.message : "Generation failed.";
+    // A charged failure of a single output costs all of its units.
+    const report = { ...failureReport(error), providerChargedUnits: error?.charged === true ? units : 0 };
     const settled = policy
-      ? await ledger.failPolicy(job.id, { errorCode: code, detail: reason, actorId: "system:moderation" })
-      : await ledger.failTechnical(job.id, { errorCode: code, detail: reason, actorId: "system:worker" });
+      ? await ledger.failPolicy(job.id, { errorCode: code, detail: reason, actorId: "system:moderation", ...report, failureKind: "policy_blocked" })
+      : await ledger.failTechnical(job.id, { errorCode: code, detail: reason, actorId: "system:worker", ...report });
     return { job: settled, outputs: [], failures: [error], code, message: `${reason} You were not charged.` };
   }
   // Only a failure to produce is a provider failure; an error saving the charge is raised as it is.
