@@ -96,7 +96,7 @@ Studio then makes one all-or-nothing request: the images, a budget, a **paused**
 
 The connection stores an encrypted refresh token and uses the Google sign-in of the person who made it. Like Meta, it's disconnected when that person is removed, leaves or deletes their account. **Disconnect** also asks Google to revoke it.
 
-Setup:
+Setup (the step-by-step version, with what each message means, is `docs/GOOGLE_ADS_SETUP.md`):
 1. **Developer token:** in a Google Ads manager account, open Admin → API Center and apply. A new token has **Test Account Access**, which only works with Google Ads test accounts. Apply for **Basic Access** before real accounts can be used.
 2. **OAuth client:** in Google Cloud, enable the Google Ads API, set up the OAuth consent screen, and create a **Web application** OAuth client. Add `<APP_URL>/api/public-routes/google-ads/callback` as an authorised redirect URI. While the consent screen is in "Testing", Google ends sign-ins after 7 days, so publish it before real use.
 3. Store the secrets: `base44 secrets set GOOGLE_ADS_DEVELOPER_TOKEN`, `GOOGLE_ADS_CLIENT_ID`, `GOOGLE_ADS_CLIENT_SECRET` and `GOOGLE_ADS_TOKEN_KEY` (a long random value, for example from `openssl rand -base64 48`; changing it later means reconnecting). `APP_URL` must be set.
