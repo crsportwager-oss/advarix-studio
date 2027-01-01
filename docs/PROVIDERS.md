@@ -9,7 +9,7 @@ its current pricing, its commercial-use terms and that the endpoint is still liv
 | Images | **Connected** | Base44 image generation (`Core.GenerateImage`, built into the platform) | None needed yet | — | Nothing extra; it bills the app's Base44 credits. Confirm its commercial terms (OWNER_CHECKLIST) |
 | Video | **Built, waiting for a key** | **Runway API**: strong quality, and one account also reaches other video models, which makes a later switch easier | Luma API; Google's video generation through the Gemini API (check which models are live: the Veo preview models were reported shut down in October 2026) | OpenAI's Sora API: reported discontinued on 24 September 2026 | A Runway developer account, billing and an API key |
 | Voice | **Built, waiting for a key** | **ElevenLabs API**: leading voice quality, 70+ languages, voice cloning and dubbing | Google Cloud Text-to-Speech (largest choice of voices and languages; needs a Google Cloud project) | OpenAI's text-to-speech models: reported scheduled for shutdown on 6 January 2027 | An ElevenLabs account on a plan that allows commercial use (free tiers don't), and an API key |
-| Ads | Coming soon | Made from Studio's own images, video and voice, with ad copy written by the **Claude API** (Anthropic). Sent to ad accounts through the **Meta Marketing API**, **Google Ads API** and **TikTok API for Business** | Start with one ad platform (Meta reaches Facebook and Instagram) | — | An Anthropic API key; a Meta developer app with Marketing API access; a Google Ads developer token; TikTok business onboarding (TikTok doesn't onboard personal accounts or individual developers) |
+| Ads | **Ad builder available**; publishing planned | The ad builder (Ads tab) checks ads against each platform's rules and gives an ad sheet per platform, with no provider and no credits. Later: made from Studio's own images, video and voice, with ad copy written by the **Claude API** (Anthropic). Sent to ad accounts through the **Meta Marketing API**, **Google Ads API** and **TikTok API for Business** | Start with one ad platform (Meta reaches Facebook and Instagram) | — | An Anthropic API key; a Meta developer app with Marketing API access; a Google Ads developer token; TikTok business onboarding (TikTok doesn't onboard personal accounts or individual developers) |
 
 ## Switching on video (Runway)
 
@@ -36,6 +36,25 @@ Voice is built and tested against a stand-in for ElevenLabs, with no paid calls.
 5. Set `launched: true` on the voice model in `src/lib/models.js`, and change Voice in `src/lib/formats.js` to `status: "available"` and `api: "ElevenLabs API"`.
 
 How it works: the script is the words spoken, up to 2,000 characters, priced per 100 characters (worked out on the server). The brand kit's banned words are checked in the script. A voice-over comes back in seconds, so it runs like an image: approve, record, save the MP3 to the project's assets, and charge. A refusal or failure charges nothing. **Only stock voices are offered.** Cloned voices (a real person's voice) are hidden until a consent check against that person's Rights record is built, because cloning needs their consent for voice use.
+
+## Ad builder (available) and publishing (planned)
+
+Each project has an **Ads** tab. An ad has a name, platforms, copy, a call to action, an https destination and up to 10 of the project's images and videos. Studio checks it live against each platform's rules (`src/lib/ad-specs.js`), and checks again on the server before a sheet is downloaded:
+
+| Platform | Text | Files |
+|---|---|---|
+| Meta | Primary text 125 and headline 40 characters before they may be cut off (warnings, because longer text is allowed) | Feed: 1:1 or 4:5 image or video. Stories and Reels: 9:16 |
+| Google Ads (responsive display) | Headline 30, long headline 90, description 90, business name 25 (hard limits) | At least one 1.91:1 image (600×314 or larger) and one 1:1 image (300×300 or larger), 5 MB each |
+| TikTok | Ad text up to 100 characters, no emoji | 9:16 video, 540×960 or larger, 5 to 60 seconds, with sound (sound can't be checked automatically, so it's a reminder) |
+
+Shapes allow 3% tolerance. Before anything leaves Studio:
+- an uploaded file needs a licence that allows commercial use
+- a generated file showing a person needs that person's consent for advertising
+- the brand kit's banned words are refused
+
+The ad sheet is a CSV with the settings and each file per placement, with links that work for 24 hours. It's for entering in the platform's ads manager; it isn't the platform's own bulk-import format. Re-check the figures on the platforms' help pages from time to time.
+
+Publishing straight to ad accounts needs each platform's developer approval and each customer to connect their own ad account, and it spends real ad money. When it's built, ads will always be created **paused**, so nothing spends until the customer turns it on in the platform.
 
 ## Rules every new provider follows (Section 11)
 

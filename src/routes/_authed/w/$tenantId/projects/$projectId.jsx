@@ -4,6 +4,7 @@ import { z } from "zod";
 import { ArrowLeft, Clapperboard, Image as ImageIcon, Mic, Music } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
+import { AdsPanel } from "@/components/studio/AdsPanel";
 import { AssetLibrary } from "@/components/studio/AssetLibrary";
 import { BriefPanel } from "@/components/studio/BriefPanel";
 import { GeneratePanel } from "@/components/studio/GeneratePanel";
@@ -21,7 +22,7 @@ import { projectQuery } from "@/lib/studio-queries";
 
 export const Route = createFileRoute("/_authed/w/$tenantId/projects/$projectId")({
   head: () => ({ meta: [{ title: "Project · Advarix Studio" }] }),
-  validateSearch: z.object({ tab: z.enum(["details", "brief", "create", "assets", "review", "comments", "tasks"]).catch("details").default("details") }),
+  validateSearch: z.object({ tab: z.enum(["details", "brief", "create", "assets", "ads", "review", "comments", "tasks"]).catch("details").default("details") }),
   component: ProjectPage,
 });
 
@@ -80,6 +81,7 @@ function ProjectPage() {
           <TabsTrigger value="brief">Brief</TabsTrigger>
           <TabsTrigger value="create">Create</TabsTrigger>
           <TabsTrigger value="assets">Assets</TabsTrigger>
+          <TabsTrigger value="ads">Ads</TabsTrigger>
           <TabsTrigger value="review">Review</TabsTrigger>
           <TabsTrigger value="comments">Comments</TabsTrigger>
           <TabsTrigger value="tasks">Tasks</TabsTrigger>
@@ -116,6 +118,7 @@ function ProjectPage() {
         <TabsContent value="brief"><BriefPanel tenantId={tenantId} projectId={projectId} /></TabsContent>
         <TabsContent value="create"><GeneratePanel tenantId={tenantId} projectId={projectId} /></TabsContent>
         <TabsContent value="assets"><AssetLibrary tenantId={tenantId} projectId={projectId} /></TabsContent>
+        <TabsContent value="ads"><AdsPanel tenantId={tenantId} projectId={projectId} /></TabsContent>
         <TabsContent value="review"><ReviewPanel tenantId={tenantId} projectId={projectId} /></TabsContent>
         <TabsContent value="comments"><CommentsPanel tenantId={tenantId} projectId={projectId} /></TabsContent>
         <TabsContent value="tasks"><TasksPanel tenantId={tenantId} projectId={projectId} /></TabsContent>

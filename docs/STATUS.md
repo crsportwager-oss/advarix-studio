@@ -84,6 +84,8 @@ Built on the Base44 TanStack Start starter (copied unchanged from the owner's ad
 
 Setup: platform admins have a **Setup status** page (account menu → Setup status) that checks live which secrets are set (never their values), whether the credit ledger answers and trusts the app, whether models have prices, and whether payments are connected, with the fix for each. The ledger ships with a Dockerfile that CI builds and starts on every change (`scripts/container-check.sh`), and `docs/DEPLOY.md` walks through deployment step by step; a start-up bug that stopped its 15-minute app wake-up from ever running is fixed.
 
+Ads: each project has an Ads tab. Build an ad from the project's images and videos, see Meta, Google Ads and TikTok checks live (text limits, shapes, sizes, video length), with files blocked if they lack a commercial licence or advertising consent, or if the copy uses banned words. Download an ad sheet per platform. No credits used; publishing straight to ad accounts is planned.
+
 Voice: built with ElevenLabs. Write a script (up to 2,000 characters), choose a stock voice (with a sample to listen to), and get an MP3 voice-over in seconds, saved to the project's assets. Priced per 100 characters; the brand's banned words are checked in the script. It switches on once `ELEVENLABS_API_KEY` is set and a price is set (`docs/PROVIDERS.md`).
 
 Video: built with Runway (5 or 10 seconds, landscape or portrait, optionally starting from one of your images). Approving a video holds the credits and sends the job; the Create tab checks every 10 seconds, and the background run finishes videos nobody is watching. Only delivered seconds are charged. It switches on once `RUNWAY_API_KEY` is set and a price is set (`docs/PROVIDERS.md`).
@@ -112,7 +114,7 @@ Security guard rails: a test reads every server function (111) and fails CI if o
 
 Accessibility: an automated WCAG 2.1 A/AA check (axe-core) of all 29 signed-in screens and the sign-in, register and password pages found no violations on 2026-12-31, after fixes; so did the same screens at phone size and 39 open dialogs and menus. An automated keyboard walkthrough also passes: a skip link, focus moving to each new page's heading, dialogs returning focus to the button that opened them, and visible focus outlines. These checks now run in CI as browser tests (`e2e/`, `npm run test:e2e`, 83 tests): axe-core on every screen at desktop and phone size, the sign-in pages and key open dialogs and menus, plus the keyboard walkthrough, against the real app with sample server answers (`e2e/fixtures/server-answers.json`). Still to do: a person testing with a screen reader.
 
-How it was checked: the app builds and lints; 454 tests pass, including the RFC 8291 push encryption example, including the workspace access checks; every screen was rendered in a browser with sample data (the browser stood in for Base44, so no real sign-in or data was used). **Not yet tested against a real Base44 app**, because none is connected.
+How it was checked: the app builds and lints; 465 tests pass, including the RFC 8291 push encryption example, including the workspace access checks; every screen was rendered in a browser with sample data (the browser stood in for Base44, so no real sign-in or data was used). **Not yet tested against a real Base44 app**, because none is connected.
 
 Briefs and assets, how they work:
 - Approved brief versions are locked; revising creates a new version that needs approval again (owner, admin or reviewer). Saving checks the project's brand kit for banned words.

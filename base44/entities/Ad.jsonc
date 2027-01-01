@@ -1,0 +1,46 @@
+// Access: platform admins only. Workspace members reach this data through server functions
+// that check their membership and role first (see docs/BASE44_LAYOUT.md, "Access rules").
+{
+  "name": "Ad",
+  "type": "object",
+  "description": "An ad built from a project's assets: copy, call to action, destination and creatives, checked against each platform's rules (src/lib/ad-specs.js)",
+  "properties": {
+    "tenant_id": {
+      "type": "string",
+      "description": "Workspace this record belongs to. Every server query must filter by this."
+    },
+    "project_id": { "type": "string", "description": "Project" },
+    "name": { "type": "string", "description": "Name shown in Studio and in the ad sheet" },
+    "platforms": {
+      "type": "array",
+      "description": "Platforms the ad is meant for",
+      "items": { "type": "string", "enum": ["meta", "google", "tiktok"] }
+    },
+    "primary_text": { "type": "string", "description": "Main text (Meta primary text, TikTok ad text)" },
+    "headline": { "type": "string", "description": "Headline" },
+    "long_headline": { "type": "string", "description": "Long headline (Google Ads)" },
+    "description": { "type": "string", "description": "Description" },
+    "business_name": { "type": "string", "description": "Business name (Google Ads)" },
+    "cta": {
+      "type": "string",
+      "description": "Call to action",
+      "enum": ["learn_more", "shop_now", "sign_up", "book_now", "contact_us", "get_offer", "download"]
+    },
+    "destination_url": { "type": "string", "description": "Web address people go to (https)" },
+    "asset_ids": {
+      "type": "array",
+      "description": "Chosen creatives: this project's images and videos",
+      "items": { "type": "string" }
+    },
+    "created_by_email": { "type": "string", "description": "Who created it" },
+    "updated_by_email": { "type": "string", "description": "Who last saved it" },
+    "last_exported_at": { "type": "string", "format": "date-time", "description": "When an ad sheet was last downloaded" }
+  },
+  "required": ["tenant_id", "project_id", "name"],
+  "rls": {
+    "create": { "user_condition": { "role": "admin" } },
+    "read": { "user_condition": { "role": "admin" } },
+    "update": { "user_condition": { "role": "admin" } },
+    "delete": { "user_condition": { "role": "admin" } }
+  }
+}

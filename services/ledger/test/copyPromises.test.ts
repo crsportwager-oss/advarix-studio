@@ -28,6 +28,11 @@ describe('landing page', () => {
     const { FORMATS } = await import('../../../src/lib/formats.js');
     // Available only once a model of that kind is launched (tested with a real job), not merely added.
     const units = new Set(MODELS.filter((m: { launched?: boolean }) => m.launched).map((m: { kind: string }) => m.kind));
+    // Ads need no model: the ad builder makes them available; publishing to ad accounts stays planned.
+    // @ts-expect-error plain JavaScript module from the Base44 app
+    const { AD_PLATFORMS } = await import('../../../src/lib/ad-specs.js');
+    if (Object.keys(AD_PLATFORMS).length) units.add('ad');
+    expect(FORMATS.find((f: { id: string }) => f.id === 'ad').api).toMatch(/planned$/);
     for (const f of FORMATS as { id: string; status: string; api: string }[]) {
       expect(f.status === 'available', f.id).toBe(units.has(f.id));
       if (f.status !== 'available') expect(f.api, f.id).toMatch(/\(planned\)$/);
@@ -36,7 +41,7 @@ describe('landing page', () => {
   });
   it('says "coming soon" wherever the page text mentions a format that is not available', () => {
     const lines = readFileSync('../../src/routes/index.jsx', 'utf8').split('\n');
-    const mentions = lines.filter((l) => /\bvideos?\b|voice-?overs?|\bads\b|\bmusic\b|multilingual/i.test(l) && !/^\s*(import|const FORMAT_ICONS)/.test(l));
+    const mentions = lines.filter((l) => /\bvideos?\b|voice-?overs?|\bmusic\b|multilingual|ad accounts?|publish(ing)? (ads|to)/i.test(l) && !/^\s*(import|const FORMAT_ICONS)/.test(l));
     expect(mentions.length).toBeGreaterThan(0);
     for (const l of mentions) expect(l.trim()).toMatch(/coming soon/i);
   });

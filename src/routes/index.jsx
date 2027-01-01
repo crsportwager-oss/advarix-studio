@@ -64,7 +64,7 @@ function HomePage() {
               The AI media studio <span className="advarix-gradient-text">with no surprises</span>
             </h1>
             <p className="mx-auto mt-6 max-w-2xl text-balance text-lg text-muted-foreground">
-              Create images, video, voice and ads for your brand. See the price of every job before it runs, and only pay for work that's delivered. Images are available now; video, voice and ads are coming soon.
+              Create images, video, voice and ads for your brand. See the price of every job before it runs, and only pay for work that's delivered. Images and ads are available now; video and voice are coming soon.
             </p>
             <div className="mt-9 flex flex-wrap justify-center gap-3">
               {primary}
@@ -114,7 +114,7 @@ function HomePage() {
       <footer className="border-t border-border">
         <div className="mx-auto flex max-w-6xl flex-col gap-2 px-6 py-8 text-xs text-muted-foreground sm:flex-row sm:justify-between">
           <span>© {new Date().getFullYear()} Advarix Technologies</span>
-          <span>Images are available now. Video, voice and ads are coming soon.</span>
+          <span>Images and ads are available now. Video and voice are coming soon.</span>
         </div>
       </footer>
     </div>
