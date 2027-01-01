@@ -66,7 +66,7 @@ export async function completeGoogleConnect({ entities, state, code, settings, i
     const samePerson = Boolean(subject) && conn.provider_user_id === subject;
     await entities.AdAccountConnection.update(conn.id, {
       status: "connected", auth_failed_at: null, auth_notice_at: null, token_encrypted: await encryptToken(refreshToken, settings.tokenKey), token_expires_at: null,
-      provider_user_id: subject || null, provider_user_name: null, connected_by_email: s.email, connected_at: new Date(now).toISOString(),
+      provider_user_id: subject || null, provider_user_name: null, connected_by_email: s.email, connected_at: new Date(now).toISOString(), disconnected_at: null, data_erased_at: null,
       ...(samePerson ? {} : { ad_account_id: "", ad_account_name: "", currency: "", login_customer_id: "", ad_account_test: false }),
     });
     return { ok: true, tenantId: s.tenantId, email: s.email };

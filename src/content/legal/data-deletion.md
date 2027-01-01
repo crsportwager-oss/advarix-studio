@@ -20,7 +20,7 @@ A workspace owner can delete a workspace from its **Settings**. It's locked at o
 
 ## Disconnect Meta, Google Ads or TikTok
 
-A workspace owner or admin can choose **Disconnect** in the workspace's **Settings**. Studio erases the stored sign-in and asks the platform to cancel Studio's access. You can also remove Studio's access from your Facebook, Google or TikTok account settings at any time. Ads and files already sent to your ad accounts stay there, under your control; Studio doesn't delete them.
+A workspace owner or admin can choose **Disconnect** in the workspace's **Settings**. Studio erases the stored sign-in straight away, and for Google Ads and TikTok also asks the platform to cancel Studio's access. 30 days later, Studio erases the rest of what the platform sent: the account's name and id, the Page, and the platform's ids on ads you sent (Studio keeps its own record that an ad was sent, when and by whom). Connecting again within the 30 days keeps them. You can also remove Studio's access from your Facebook, Google or TikTok account settings at any time. Ads and files already sent to your ad accounts stay there, under your control; Studio doesn't delete them.
 
 ## Questions
 
