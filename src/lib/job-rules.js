@@ -1,6 +1,7 @@
 // Checks run before a generation is estimated, and again just before it is charged (consent can be
 // withdrawn and licences can expire in between). Pure functions, so they're tested directly.
 import { findBannedTerms } from "@/lib/brand-check";
+import { contentSafetyProblems } from "@/lib/content-safety";
 import { checkCommercialUse, checkConsent } from "@/lib/rights";
 import { voiceUnits } from "@/lib/models";
 
@@ -34,6 +35,7 @@ export function checkGenerationRequest({ model, prompt, count, brand, brandStyle
   }
 
   if (text.length + (brandStyle ? brandStyle.length + 2 : 0) > PROMPT_MAX && text.length <= PROMPT_MAX) add("VALIDATION_FAILED", `With the brand style added, keep the description under ${PROMPT_MAX - brandStyle.length - 2} characters.`);
+  problems.push(...contentSafetyProblems({ texts: [text, brandStyle], realPerson: Boolean(person) || references.length > 0 }));
   const banned = findBannedTerms([text, brandStyle], brand?.banned_terms);
   if (banned.length) add("POLICY_BLOCKED", `The brand kit "${brand.name}" doesn't allow: ${banned.join(", ")}.`);
 

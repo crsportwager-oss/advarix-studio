@@ -36,6 +36,18 @@ export function priceFloor(directCost: number, marginTarget: number = PLANNING_M
   return directCost / (1 - marginTarget);
 }
 
+/**
+ * The fewest credits a unit may cost (Section 12 and Section 30's full-use pass condition). Two floors:
+ *  - the margin floor: at the cheapest credit price on sale, the unit keeps the margin target;
+ *  - the credit value: a credit never buys more than $0.001 of provider cost (1,000 credits = $1.00).
+ *    Plan and pack margins after payment fees are checked assuming exactly that, so this keeps every
+ *    plan at its target even if all its credits go on one model.
+ */
+export const CREDIT_COST_MICROS = 1_000_000 / CREDITS_PER_USD;
+export function floorCredits(directCost: number, lowestCreditPriceMicros: number, marginTarget: number = PLANNING_MARGIN): number {
+  return Math.max(Math.ceil(priceFloor(directCost, marginTarget) / lowestCreditPriceMicros), Math.ceil(directCost / CREDIT_COST_MICROS));
+}
+
 /** Gross margin of a price, given its direct cost. */
 export function grossMargin(price: number, directCost: number): number {
   if (price <= 0) return -Infinity;

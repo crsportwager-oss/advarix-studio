@@ -14,7 +14,7 @@ import { randomUUID } from 'node:crypto';
 import { AdvarixError } from './errors.js';
 import { withTx, type Db, type Tx } from './db.js';
 import { roleAllows, type Action, type Role } from './permissions.js';
-import { creditsForCost, DEFAULT_ALLOWANCE, priceFloor, PLANNING_MARGIN, roundingFor } from './pricing.js';
+import { creditsForCost, DEFAULT_ALLOWANCE, floorCredits, PLANNING_MARGIN, roundingFor } from './pricing.js';
 import { assertTransition, type JobState } from './stateMachine.js';
 
 export type Channel = 'ui' | 'api' | 'agent' | 'workflow';
@@ -846,10 +846,9 @@ export class CostGateway {
       if (v != null && Number.isNaN(new Date(v).getTime())) throw new AdvarixError('VALIDATION_FAILED', `${k} must be a date.`);
     }
     if (p.sourceUrl != null && !/^https:\/\/\S+$/.test(p.sourceUrl)) throw new AdvarixError('VALIDATION_FAILED', 'sourceUrl must be an https address.');
-    const floorMicros = priceFloor(p.directCostMicrosPerUnit, margin);
-    const floorCreditsPerUnit = Math.ceil(floorMicros / p.lowestCreditPriceMicros);
+    const floorCreditsPerUnit = floorCredits(p.directCostMicrosPerUnit, p.lowestCreditPriceMicros, margin);
     // A disabled entry can carry any price: nobody can be charged it.
-    if (status === 'active' && creditsPerUnit * p.lowestCreditPriceMicros < floorMicros) {
+    if (status === 'active' && creditsPerUnit < floorCreditsPerUnit) {
       throw new AdvarixError('VALIDATION_FAILED', `This price is below the margin floor. Charge at least ${floorCreditsPerUnit} credits per ${p.unit}.`, {
         details: { floor_credits_per_unit: floorCreditsPerUnit, credits_per_unit: creditsPerUnit },
       });
@@ -1007,10 +1006,10 @@ export class CostGateway {
     );
     const belowFloor = [];
     for (const row of r.rows.filter((x) => x.status === 'active')) {
-      const floorMicros = priceFloor(Number(row.direct_cost_micros_per_unit), p.marginTarget ?? PLANNING_MARGIN);
+      const floor = floorCredits(Number(row.direct_cost_micros_per_unit), p.creditPriceMicros, p.marginTarget ?? PLANNING_MARGIN);
       const perUnit = Number(row.credits_per_unit);
-      if (perUnit * p.creditPriceMicros < floorMicros) {
-        belowFloor.push({ provider_model_id: row.provider_model_id, credits_per_unit: perUnit, floor_credits_per_unit: Math.ceil(floorMicros / p.creditPriceMicros) });
+      if (perUnit < floor) {
+        belowFloor.push({ provider_model_id: row.provider_model_id, credits_per_unit: perUnit, floor_credits_per_unit: floor });
       }
     }
     return { belowFloor };

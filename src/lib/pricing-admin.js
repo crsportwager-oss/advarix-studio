@@ -32,10 +32,13 @@ export function modelMargin(costMicros, credits, lowestMicros) {
   return 1 - costMicros / (credits * lowestMicros);
 }
 
-/** The fewest credits per unit that keep the margin target at the lowest credit price. */
+/**
+ * The fewest credits per unit allowed: the margin target at the lowest credit price, and never more than
+ * $0.001 of provider cost per credit (the ledger applies the same two floors).
+ */
 export function floorCredits(costMicros, marginTarget, lowestMicros) {
   if (!(lowestMicros > 0)) return null;
-  return Math.ceil(costMicros / (1 - marginTarget) / lowestMicros);
+  return Math.max(Math.ceil(costMicros / (1 - marginTarget) / lowestMicros), Math.ceil(costMicros / 1000));
 }
 
 /** What the admin sees before saving: credits, margin, floor and whether it's below target. */
@@ -43,7 +46,7 @@ export function projectPrice({ costMicros, credits, allowance = DEFAULT_ALLOWANC
   const charge = credits ?? standardCredits(costMicros, allowance, unit);
   const margin = modelMargin(costMicros, charge, lowestMicros);
   const floor = floorCredits(costMicros, marginTarget, lowestMicros);
-  return { credits: charge, margin, floor, belowTarget: margin != null && margin < marginTarget };
+  return { credits: charge, margin, floor, belowTarget: (margin != null && margin < marginTarget) || (floor != null && charge < floor) };
 }
 
 export const usd = (micros) => `$${(micros / 1e6).toFixed(micros < 10_000 ? 4 : micros < 1_000_000 ? 3 : 2)}`;

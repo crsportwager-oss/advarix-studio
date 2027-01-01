@@ -16,26 +16,27 @@ afterAll(async () => db.end());
 
 describe('prices', () => {
   it('refuses a price below the margin floor and says what the floor is', async () => {
-    // $0.004 direct cost, 70% margin → floor $0.01333; at $0.01 a credit that needs 2 credits.
+    // $0.004 direct cost, 70% margin → floor $0.01333; at $0.01 a credit that needs 2 credits, but a credit
+    // never buys more than $0.001 of cost, so the floor is 4.
     const base = { providerModelId: 'm-floor', unit: 'image', directCostMicrosPerUnit: 4000, lowestCreditPriceMicros: 10_000, marginTarget: 0.7 };
-    await expect(gw.setPrice({ ...base, creditsPerUnit: 1 })).rejects.toMatchObject({ code: 'VALIDATION_FAILED', details: { floor_credits_per_unit: 2 } });
-    await expect(gw.setPrice({ ...base, creditsPerUnit: 2 })).resolves.toMatchObject({ floorCreditsPerUnit: 2 });
+    await expect(gw.setPrice({ ...base, creditsPerUnit: 3 })).rejects.toMatchObject({ code: 'VALIDATION_FAILED', details: { floor_credits_per_unit: 4 } });
+    await expect(gw.setPrice({ ...base, creditsPerUnit: 4 })).resolves.toMatchObject({ floorCreditsPerUnit: 4 });
   });
 
   it('lists current customer prices without our direct cost', async () => {
     const prices = await gw.listPrices({ providerModelIds: [MODEL, 'm-floor', 'unpriced'] });
     expect(prices).toEqual(expect.arrayContaining([
       { provider_model_id: MODEL, unit: 'image', credits_per_unit: PRICE },
-      { provider_model_id: 'm-floor', unit: 'image', credits_per_unit: 2 },
+      { provider_model_id: 'm-floor', unit: 'image', credits_per_unit: 4 },
     ]));
     expect(prices).toHaveLength(2);
     expect(JSON.stringify(prices)).not.toMatch(/direct_cost/);
   });
 
   it('a later price applies to new estimates only', async () => {
-    await gw.setPrice({ providerModelId: 'm-floor', unit: 'image', creditsPerUnit: 3, directCostMicrosPerUnit: 4000, lowestCreditPriceMicros: 10_000 });
+    await gw.setPrice({ providerModelId: 'm-floor', unit: 'image', creditsPerUnit: 5, directCostMicrosPerUnit: 4000, lowestCreditPriceMicros: 10_000 });
     const [p] = await gw.listPrices({ providerModelIds: ['m-floor'] });
-    expect(p!.credits_per_unit).toBe(3);
+    expect(p!.credits_per_unit).toBe(5);
   });
 });
 

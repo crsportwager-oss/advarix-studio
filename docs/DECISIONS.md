@@ -62,3 +62,5 @@
 | 2027-01-01 | **Competitor prices are entered by staff with a source, method and check date; Studio only suggests reviews, which staff approve or dismiss** | Section 29. No logos; nothing changes prices automatically |
 | 2027-01-01 | **Review pass: platform-wide records (staff roles, admin history, competitors) are erased by email, outside the per-workspace loop** | They have no workspace, so the earlier per-workspace erase never reached them |
 | 2027-01-01 | **Profit alerts are checked at most hourly** | Each check reads every payment record; the figures cover a day |
+| 2027-01-01 | **A credit may never buy more than $0.001 of provider cost: the ledger refuses lower prices** | Section 30's full-use pass condition failed without it (Starter 57.8% when every credit went on one model priced at the old floor) |
+| 2027-01-01 | **Studio checks every generation request and ad text itself for sexual content involving minors, intimate images of real people and impersonation, before pricing** | Section 30, v2.1. Word matching is a first layer; the providers' filters still apply, and an image moderation service is recommended |

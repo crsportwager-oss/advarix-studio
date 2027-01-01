@@ -112,7 +112,7 @@ describe('pricing registry (Section 21)', () => {
 
   it('refuses an active price below the 60% margin floor, but stores a disabled one', async () => {
     const base = { providerModelId: 'cheap.model', unit: 'image', creditsPerUnit: 1, directCostMicrosPerUnit: usd(0.01), lowestCreditPriceMicros: LOWEST };
-    await expect(gw.setPrice(base)).rejects.toMatchObject({ code: 'VALIDATION_FAILED', details: { floor_credits_per_unit: 8 } });
+    await expect(gw.setPrice(base)).rejects.toMatchObject({ code: 'VALIDATION_FAILED', details: { floor_credits_per_unit: 10 } }); // $0.01 of cost needs at least 10 credits
     await expect(gw.setPrice({ ...base, status: 'inactive' })).resolves.toMatchObject({ creditsPerUnit: 1 });
     await expect(gw.setPrice({ ...base, sourceUrl: 'javascript:alert(1)', status: 'inactive' })).rejects.toMatchObject({ code: 'VALIDATION_FAILED' });
   });
