@@ -91,6 +91,7 @@ route('POST', '/v1/registry/rollback', async (gw, _p, b) => gw.rollbackPrice(b))
 // Credits by type and expiry date (Section 25), and grants of subscription or promotional credits.
 route('POST', '/v1/credits/lots', async (gw, _p, b) => ({ lots: await gw.listLots(b) }));
 route('POST', '/v1/credits/project-spend', async (gw, _p, b) => ({ projects: await gw.projectSpend(b) }));
+route('POST', '/v1/analytics/profitability', async (gw, _p, b) => gw.profitability(b));
 route('POST', '/v1/credits/grant', async (gw, _p, b) => gw.grant(b));
 route('POST', '/v1/prices/check-credit-price', async (gw, _p, b) => gw.checkCreditPrice(b));
 route('POST', '/v1/budgets', async (gw, _p, b) => gw.upsertBudgetLimit(b));

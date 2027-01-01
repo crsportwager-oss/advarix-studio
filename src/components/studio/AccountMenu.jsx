@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { BadgeCheck, Coins, LayoutGrid, LogOut, ListChecks, ShieldAlert, ShieldCheck, UserRound, LifeBuoy, Inbox, Gauge, Tags } from "lucide-react";
+import { BadgeCheck, Coins, Gauge, Inbox, LayoutGrid, LifeBuoy, ListChecks, LogOut, ShieldAlert, ShieldCheck, Tags, TrendingUp, UserRound } from "lucide-react";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import {
   DropdownMenu,
@@ -69,6 +69,13 @@ export function AccountMenu() {
           <DropdownMenuItem asChild>
             <Link to="/admin/pricing">
               <Tags className="mr-2 h-4 w-4" /> Model prices (admin)
+            </Link>
+          </DropdownMenuItem>
+        )}
+        {can("pricing.view") && (
+          <DropdownMenuItem asChild>
+            <Link to="/admin/profit">
+              <TrendingUp className="mr-2 h-4 w-4" /> Profit report (admin)
             </Link>
           </DropdownMenuItem>
         )}

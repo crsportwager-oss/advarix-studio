@@ -73,9 +73,40 @@ The owner's pricing document (version 2.0 with the 2.1 review, 31 December 2026)
   - customer profitability and platform spending limits: Phase 4 (Section 28)
   - keeping existing customers' prices: already true for plans and packs, since subscribers keep what they signed up for, and approved jobs keep their price
 
+## Phase 4 (done): failed-generation protection and profit report (Sections 27, 28)
+
+- **Every job records what it cost Studio.** The ledger copies the provider's cost per unit when a job is estimated, like the credit price, so later price changes never rewrite past costs. It also records units delivered, what the provider charged, and why a job failed. Ledger migration `005_job_costs_and_failures.sql` adds this and fills in existing jobs from the price in force when each was made. The ledger runs it on start.
+- **Failures are detected and told apart:**
+  - provider errors and timeouts
+  - nothing returned
+  - an unusable file (not an image, video or audio file)
+  - an incomplete render (made but not downloaded, or cancelled at the provider)
+  - content refusals, counted separately from technical failures
+
+  Customers are never charged for any of them. When the provider charged Studio anyway (for example a finished video that never arrived), that cost is kept as Studio's unrecoverable expense. A batch charges only the outputs delivered.
+- **Retries:** each provider call is tried at most three times (two automatic retries), only for brief failures and never in a way that could make an extra output. After that the job stops, isn't charged, and the customer is told why. Duplicate charges were already impossible: each settlement has a unique key. A regenerate button starts a new, separately approved job, so there's no free regeneration loop.
+- **Admin > Profit report** (administrators and finance staff), for the last 7, 30 or 90 days, with the time it was worked out:
+  - monthly and annual recurring revenue, revenue in the period (plans and packs, less refunds), revenue per paying workspace
+  - AI provider costs (with failed-job costs), estimated card fees, running costs, gross profit and margin
+  - cost per image, per video second and per delivered job (failed-job costs included); credits used
+  - by model, by plan and by workspace (least profitable first), the most expensive projects, failed jobs by reason, and the credits customers hold now (what Studio still owes in work)
+
+  Model revenue values credits at the lowest price any customer pays per credit, so model margins are the worst case. Payments in other currencies are counted and left out, never converted at a guessed rate.
+- **Alerts:**
+  - below the margin target (60% unless changed): overall, per model, and workspaces costing more than they pay
+  - failed jobs costing more than 5% of provider spend
+
+  They show on the report and are emailed once a day to ADMIN_ALERT_EMAILS, from the last 24 hours. Staff can change the thresholds and enter monthly running costs (hosting, storage, email) under *Alert settings*.
+- **Emergency stop:** *Pause* on a model refuses new jobs at once (customers are told it's paused and that they weren't charged); approved jobs finish. It uses the existing safety switch for that model, so it also shows on the Safety page. Pausing, resuming and settings changes are in the admin history.
+- **Limits:**
+  - revenue is worked out from Studio's own payment records, not read from Stripe
+  - plan revenue is each live plan's monthly price spread over the period
+  - card fees are estimates at the rates in the pricing document
+  - running costs are whatever staff enter
+  - whether a provider charged for a failed job is Studio's best judgement from the provider's answer (finished and delivered nothing: charged; failed at the provider: not charged), until each provider's billing rules are confirmed
+
 ## Next phases
 
-4. Failure protection, profitability analytics and alerts (Sections 27, 28).
 5. Annual plans, app store billing, competitor monitoring (Sections 16, 26, 29).
 
 ## For the owner to decide

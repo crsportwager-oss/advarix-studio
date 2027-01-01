@@ -11,7 +11,7 @@ Defined in `services/ledger/migrations/001_init.sql`. All amounts are whole cred
 | tenants, memberships | Mirror of workspaces and roles | Lets the ledger enforce tenant isolation and spending roles itself |
 | credit_accounts | `available` and `reserved` credits per workspace | Row-locked on every change; never negative (CHECK) |
 | ledger_entries | Every credit movement | **Append-only** (trigger); unique idempotency key |
-| jobs | Billable jobs, Appendix B states | Unique (tenant, idempotency key); stores the approved price snapshot |
+| jobs | Billable jobs, Appendix B states | Unique (tenant, idempotency key); stores the approved price snapshot, and (migration 005) the provider cost per unit, units delivered, what the provider charged, and why a job failed |
 | job_transitions | Every state change | Append-only |
 | budget_limits, budget_usage, job_budget_holds | Daily / monthly / lifetime limits for tenant, team, project, user | Usage row-locked during reservation |
 | overrun_approvals | Approved extra spend | Only owner, admin, billing |

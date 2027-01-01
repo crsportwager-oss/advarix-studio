@@ -46,6 +46,38 @@ export interface Job {
   attempt: number;
   correlation_id: string;
   error_code: string | null;
+  /** The provider's cost per unit when the job was estimated, in micro-dollars (null before migration 005 if unpriced). */
+  cost_micros_per_unit: number | null;
+  units_used: number;
+  /** What the provider charged Studio for this job, delivered or not (Sections 27, 28). */
+  provider_cost_micros: number;
+  failure_kind: FailureKind | null;
+}
+
+export const FAILURE_KINDS = ['provider_error', 'timeout', 'empty_output', 'corrupt_output', 'incomplete_render', 'policy_blocked', 'other'] as const;
+export type FailureKind = (typeof FAILURE_KINDS)[number];
+
+/** How a failed job is reported: why, and how many units the provider charged for anyway. */
+export interface FailureInput {
+  errorCode: string;
+  detail?: string;
+  actorId?: string;
+  failureKind?: FailureKind;
+  providerChargedUnits?: number;
+}
+
+export interface UsageTotals {
+  delivered: number; failed_technical: number; failed_policy: number; cancelled: number; units: number;
+  credits: number; restored: number; absorbed: number; cost_micros: number; failed_cost_micros: number;
+}
+
+export interface Profitability {
+  since: string; until: string; as_of: string;
+  models: Array<UsageTotals & { provider_model_id: string; unit: string }>;
+  tenants: Array<UsageTotals & { tenant_id: string }>;
+  projects: Array<UsageTotals & { tenant_id: string; project_id: string }>;
+  failures: Array<{ failure_kind: string; jobs: number; cost_micros: number }>;
+  liabilities: { purchased: number; subscription: number; promotional: number; reserved: number };
 }
 
 export interface Balance {
@@ -74,6 +106,7 @@ export interface EstimateInput {
 const NUMERIC_JOB_FIELDS = [
   'units_worst_case', 'units_expected', 'approved_credits_per_unit', 'estimated_credits', 'worst_case_credits',
   'reserved_credits', 'consumed_credits', 'restored_credits', 'overrun_approved_credits', 'absorbed_credits', 'attempt',
+  'units_used', 'provider_cost_micros',
 ] as const;
 
 const DAY_MS = 24 * 3600 * 1000;
@@ -113,7 +146,8 @@ function toRegistryEntry(row: Record<string, any>): RegistryEntry {
 
 function toJob(row: Record<string, unknown>): Job {
   const job = { ...row } as Record<string, unknown>;
-  for (const f of NUMERIC_JOB_FIELDS) job[f] = Number(job[f]);
+  for (const f of NUMERIC_JOB_FIELDS) job[f] = Number(job[f] ?? 0);
+  job.cost_micros_per_unit = job.cost_micros_per_unit == null ? null : Number(job.cost_micros_per_unit);
   return job as unknown as Job;
 }
 
@@ -450,6 +484,60 @@ export class CostGateway {
       [p.tenantId, since],
     );
     return r.rows.map((x) => ({ project_id: x.project_id, credits: Number(x.credits), jobs: Number(x.jobs) }));
+  }
+
+  /**
+   * Platform-wide costs and credit use for jobs settled in [since, until) (Section 28), for staff reports.
+   * Credits are net of restores; provider cost includes what failed jobs cost Studio. Also the credits
+   * customers hold now (a liability: work Studio owes), by kind.
+   */
+  async profitability(p: { since: string | Date; until?: string | Date }): Promise<Profitability> {
+    const since = new Date(p.since);
+    const until = p.until ? new Date(p.until) : this.clock();
+    if (Number.isNaN(since.getTime()) || Number.isNaN(until.getTime()) || since >= until) {
+      throw new AdvarixError('VALIDATION_FAILED', 'since must be a date before until.');
+    }
+    const cols = `count(*) FILTER (WHERE state IN ('succeeded', 'partially_succeeded')) AS delivered,
+        count(*) FILTER (WHERE state = 'failed_technical') AS failed_technical,
+        count(*) FILTER (WHERE state = 'failed_policy') AS failed_policy,
+        count(*) FILTER (WHERE state = 'cancelled') AS cancelled,
+        COALESCE(sum(units_used), 0) AS units,
+        COALESCE(sum(consumed_credits - restored_credits), 0) AS credits,
+        COALESCE(sum(restored_credits), 0) AS restored,
+        COALESCE(sum(absorbed_credits), 0) AS absorbed,
+        COALESCE(sum(provider_cost_micros), 0) AS cost_micros,
+        COALESCE(sum(provider_cost_micros) FILTER (WHERE state IN ('failed_technical', 'failed_policy')), 0) AS failed_cost_micros`;
+    const where = `state IN ('succeeded', 'partially_succeeded', 'failed_technical', 'failed_policy', 'cancelled') AND updated_at >= $1 AND updated_at < $2`;
+    const num = (row: Record<string, unknown>) => ({
+      delivered: Number(row.delivered), failed_technical: Number(row.failed_technical), failed_policy: Number(row.failed_policy),
+      cancelled: Number(row.cancelled), units: Number(row.units), credits: Number(row.credits), restored: Number(row.restored),
+      absorbed: Number(row.absorbed), cost_micros: Number(row.cost_micros), failed_cost_micros: Number(row.failed_cost_micros),
+    });
+    const [models, tenants, projects, failures, lots, reserved] = await Promise.all([
+      this.db.query(`SELECT provider_model_id, unit, ${cols} FROM jobs WHERE ${where} GROUP BY provider_model_id, unit ORDER BY provider_model_id`, [since, until]),
+      this.db.query(`SELECT tenant_id, ${cols} FROM jobs WHERE ${where} GROUP BY tenant_id ORDER BY sum(provider_cost_micros) DESC, tenant_id LIMIT 500`, [since, until]),
+      this.db.query(`SELECT tenant_id, project_id, ${cols} FROM jobs WHERE ${where} GROUP BY tenant_id, project_id ORDER BY sum(provider_cost_micros) DESC, project_id LIMIT 50`, [since, until]),
+      this.db.query(
+        `SELECT failure_kind, count(*) AS jobs, COALESCE(sum(provider_cost_micros), 0) AS cost_micros FROM jobs
+          WHERE state IN ('failed_technical', 'failed_policy') AND updated_at >= $1 AND updated_at < $2 GROUP BY failure_kind ORDER BY failure_kind`,
+        [since, until],
+      ),
+      this.db.query(
+        `SELECT kind, COALESCE(sum(remaining), 0) AS credits FROM credit_lots WHERE remaining > 0 AND (expires_at IS NULL OR expires_at > $1) GROUP BY kind`,
+        [this.clock()],
+      ),
+      this.db.query('SELECT COALESCE(sum(reserved), 0) AS credits FROM credit_accounts'),
+    ]);
+    const liabilities = { purchased: 0, subscription: 0, promotional: 0, reserved: Number(reserved.rows[0].credits) };
+    for (const r of lots.rows) liabilities[r.kind as 'purchased' | 'subscription' | 'promotional'] = Number(r.credits);
+    return {
+      since: since.toISOString(), until: until.toISOString(), as_of: this.clock().toISOString(),
+      models: models.rows.map((r) => ({ provider_model_id: r.provider_model_id, unit: r.unit, ...num(r) })),
+      tenants: tenants.rows.map((r) => ({ tenant_id: r.tenant_id, ...num(r) })),
+      projects: projects.rows.map((r) => ({ tenant_id: r.tenant_id, project_id: r.project_id, ...num(r) })),
+      failures: failures.rows.map((r) => ({ failure_kind: r.failure_kind ?? 'other', jobs: Number(r.jobs), cost_micros: Number(r.cost_micros) })),
+      liabilities,
+    };
   }
 
   /** Accounts whose lots or holds don't add up to the stored balance (should always be empty). */
@@ -1099,7 +1187,7 @@ export class CostGateway {
         }
         // Restrict uncertain charges: no configured price means no estimate.
         const price = await tx.query(
-          `SELECT unit, credits_per_unit, status, plan_ids, min_credits, retires_at FROM cost_config WHERE provider_model_id = $1 AND effective_from <= $2
+          `SELECT unit, credits_per_unit, direct_cost_micros_per_unit, status, plan_ids, min_credits, retires_at FROM cost_config WHERE provider_model_id = $1 AND effective_from <= $2
             ORDER BY effective_from DESC, id DESC LIMIT 1`,
           [input.providerModelId, this.clock()],
         );
@@ -1121,13 +1209,14 @@ export class CostGateway {
         const deadline = new Date(this.clock().getTime() + (input.deadlineSeconds ?? 3600) * 1000);
         const r = await tx.query(
           `INSERT INTO jobs (id, tenant_id, project_id, user_id, team_id, channel, provider_model_id, idempotency_key, state, unit,
-             units_worst_case, units_expected, approved_credits_per_unit, estimated_credits, worst_case_credits, deadline_at, correlation_id)
-           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,'estimated',$9,$10,$11,$12,$13,$14,$15,$16)
+             units_worst_case, units_expected, approved_credits_per_unit, estimated_credits, worst_case_credits, deadline_at, correlation_id, cost_micros_per_unit)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,'estimated',$9,$10,$11,$12,$13,$14,$15,$16,$17)
            ON CONFLICT (tenant_id, idempotency_key) DO NOTHING
            RETURNING *`,
           [id, input.tenantId, input.projectId, input.userId, team, input.channel ?? 'ui', input.providerModelId,
             input.idempotencyKey, price.rows[0].unit, input.unitsWorstCase, input.unitsExpected, perUnit,
-            Math.max(perUnit * input.unitsExpected, minimum), Math.max(perUnit * input.unitsWorstCase, minimum), deadline, correlationId],
+            Math.max(perUnit * input.unitsExpected, minimum), Math.max(perUnit * input.unitsWorstCase, minimum), deadline, correlationId,
+            Number(entry.direct_cost_micros_per_unit)],
         );
         if (!r.rowCount) {
           // A concurrent request with the same key won the race; return its job.
@@ -1244,13 +1333,14 @@ export class CostGateway {
           outcome: 'done', detail: { used, approved: job.reserved_credits, absorbed }, correlationId: job.correlation_id,
         });
       }
-      return this.settle(tx, job, 'succeeded', charge, actorId, 'completed', absorbed > 0 ? { absorbed_credits: absorbed } : {});
+      return this.settle(tx, job, 'succeeded', charge, actorId, 'completed', { ...(absorbed > 0 ? { absorbed_credits: absorbed } : {}), ...this.costs(job, p.unitsUsed) });
     });
   }
 
   /** Some outputs succeeded and some failed: charge only for the successful part (Section 16 batches). */
-  async completePartial(jobId: string, p: { unitsSucceeded: number; providerEventId?: string; actorId?: string }): Promise<Job> {
+  async completePartial(jobId: string, p: { unitsSucceeded: number; providerEventId?: string; actorId?: string; failedChargedUnits?: number }): Promise<Job> {
     assertNonNegativeInt('unitsSucceeded', p.unitsSucceeded);
+    assertNonNegativeInt('failedChargedUnits', p.failedChargedUnits ?? 0);
     const actorId = p.actorId ?? 'system:worker';
     return withTx(this.db, async (tx) => {
       const job = await this.lockJob(tx, jobId);
@@ -1258,29 +1348,33 @@ export class CostGateway {
       if (job.state === 'partially_succeeded') return job;
       assertTransition(job.state, 'partially_succeeded');
       const charge = Math.min(p.unitsSucceeded * job.approved_credits_per_unit, job.reserved_credits);
-      return this.settle(tx, job, 'partially_succeeded', charge, actorId, 'partial_success');
+      // Outputs the provider charged for but that couldn't be used are Studio's cost, not the customer's.
+      return this.settle(tx, job, 'partially_succeeded', charge, actorId, 'partial_success', this.costs(job, p.unitsSucceeded, p.failedChargedUnits ?? 0));
     });
   }
 
   /** Technical failure (timeout, provider error, corrupt output, our bug): nothing is charged (C5, C6). */
-  async failTechnical(jobId: string, p: { errorCode: string; detail?: string; actorId?: string }): Promise<Job> {
+  async failTechnical(jobId: string, p: FailureInput): Promise<Job> {
     const actorId = p.actorId ?? 'system:worker';
+    const extra = this.failureExtra(p, p.errorCode === 'PROVIDER_TIMEOUT' ? 'timeout' : 'provider_error');
     return withTx(this.db, async (tx) => {
       const job = await this.lockJob(tx, jobId);
       if (job.state === 'failed_technical') return job;
       assertTransition(job.state, 'failed_technical');
-      return this.settle(tx, job, 'failed_technical', 0, actorId, 'technical_failure', { error_code: p.errorCode, error_detail: p.detail ?? null });
+      return this.settle(tx, job, 'failed_technical', 0, actorId, 'technical_failure', { error_code: p.errorCode, error_detail: p.detail ?? null, ...extra, ...this.costs(job, 0, p.providerChargedUnits ?? 0) });
     });
   }
 
   /** Moderation or provider policy refusal. Default plan rule: nothing is charged. */
-  async failPolicy(jobId: string, p: { errorCode: string; detail?: string; actorId?: string }): Promise<Job> {
+  async failPolicy(jobId: string, p: FailureInput): Promise<Job> {
     const actorId = p.actorId ?? 'system:moderation';
+    const extra = this.failureExtra({ ...p, failureKind: 'policy_blocked' }, 'policy_blocked');
     return withTx(this.db, async (tx) => {
       const job = await this.lockJob(tx, jobId);
       if (job.state === 'failed_policy') return job;
       assertTransition(job.state, 'failed_policy');
-      return this.settle(tx, job, 'failed_policy', 0, actorId, 'policy_failure', { error_code: p.errorCode, error_detail: p.detail ?? null });
+      // Blocked requests are never charged to the customer; anything the provider charged is Studio's cost.
+      return this.settle(tx, job, 'failed_policy', 0, actorId, 'policy_failure', { error_code: p.errorCode, error_detail: p.detail ?? null, ...extra, ...this.costs(job, 0, p.providerChargedUnits ?? 0) });
     });
   }
 
@@ -1300,9 +1394,21 @@ export class CostGateway {
         const units = job.state === 'running' ? p.providerChargedUnits ?? 0 : 0;
         assertNonNegativeInt('providerChargedUnits', units);
         const charge = Math.min(units * job.approved_credits_per_unit, job.reserved_credits);
-        return this.settle(tx, job, 'cancelled', charge, p.actorId, 'cancelled_by_user');
+        return this.settle(tx, job, 'cancelled', charge, p.actorId, 'cancelled_by_user', this.costs(job, units));
       },
     );
+  }
+
+  /** units_used and provider cost for a settled job: delivered units, plus units the provider charged for that weren't delivered. */
+  private costs(job: Job, delivered: number, chargedNotDelivered = 0): { units_used: number; provider_cost_micros: number } {
+    return { units_used: delivered, provider_cost_micros: (delivered + chargedNotDelivered) * (job.cost_micros_per_unit ?? 0) };
+  }
+
+  private failureExtra(p: FailureInput, fallback: FailureKind): { failure_kind: FailureKind } {
+    const kind = p.failureKind ?? fallback;
+    if (!FAILURE_KINDS.includes(kind)) throw new AdvarixError('VALIDATION_FAILED', `failureKind must be one of ${FAILURE_KINDS.join(', ')}.`);
+    assertNonNegativeInt('providerChargedUnits', p.providerChargedUnits ?? 0);
+    return { failure_kind: kind };
   }
 
   /** Consume `charge`, release the rest of the reservation, update budgets and state, all in the caller's transaction. */

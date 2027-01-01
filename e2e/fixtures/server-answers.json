@@ -3991,5 +3991,187 @@
     "plan": {
       "id": "p1"
     }
+  },
+  "getProfitReport": {
+    "offline": false,
+    "period": "30d",
+    "report": {
+      "since": "2026-12-01T20:00:00.000Z",
+      "until": "2026-12-31T20:00:00.000Z",
+      "asOf": "2026-12-31T20:00:00.000Z",
+      "days": 30,
+      "totals": {
+        "mrrUsd": 69,
+        "arrUsd": 828,
+        "revenueUsd": 241,
+        "subscriptionUsd": 69,
+        "packUsd": 172,
+        "revenuePerCustomerUsd": 120.5,
+        "payingCustomers": 2,
+        "providerUsd": 102.4,
+        "failedUsd": 2.88,
+        "feesUsd": 8.67,
+        "infraUsd": 25,
+        "grossProfitUsd": 104.93,
+        "grossMargin": 0.43538589211618256,
+        "credits": 82000,
+        "delivered": 1222,
+        "costPerImageUsd": 0.04,
+        "costPerVideoSecondUsd": 0.1257142857142857,
+        "costPerDeliveredJobUsd": 0.08379705400981997,
+        "liabilityCredits": 73440,
+        "liabilityUsd": 244.56,
+        "otherCurrency": 0
+      },
+      "models": [
+        {
+          "id": "base44.generate-image",
+          "name": "Image",
+          "unit": "image",
+          "delivered": 1180,
+          "failed": 14,
+          "blocked": 6,
+          "units": 1240,
+          "credits": 62000,
+          "costUsd": 49.6,
+          "failedCostUsd": 0.48,
+          "revenueUsd": 206.46,
+          "costPerUnitUsd": 0.04,
+          "margin": 0.7597597597597598
+        },
+        {
+          "id": "runway.video",
+          "name": "Video",
+          "unit": "second",
+          "delivered": 42,
+          "failed": 3,
+          "blocked": 0,
+          "units": 420,
+          "credits": 20000,
+          "costUsd": 52.8,
+          "failedCostUsd": 2.4,
+          "revenueUsd": 66.6,
+          "costPerUnitUsd": 0.1257142857142857,
+          "margin": 0.20720720720720717
+        }
+      ],
+      "customers": [
+        {
+          "id": "ws-2",
+          "name": "HoopMetrics",
+          "plan": "Creator",
+          "revenueUsd": 52,
+          "costUsd": 22.4,
+          "profitUsd": 29.6,
+          "margin": 0.5692307692307692,
+          "credits": 32480
+        },
+        {
+          "id": "ws-1",
+          "name": "Golden Touch Cosmetics",
+          "plan": "Studio",
+          "revenueUsd": 189,
+          "costUsd": 80,
+          "profitUsd": 109,
+          "margin": 0.5767195767195767,
+          "credits": 90000
+        }
+      ],
+      "subscriptions": [
+        {
+          "name": "Studio",
+          "workspaces": 1,
+          "revenueUsd": 49,
+          "costUsd": 80,
+          "margin": -0.6326530612244898
+        },
+        {
+          "name": "Creator",
+          "workspaces": 1,
+          "revenueUsd": 20,
+          "costUsd": 22.4,
+          "margin": -0.11999999999999993
+        }
+      ],
+      "projects": [
+        {
+          "id": "p-1",
+          "tenant": "Golden Touch Cosmetics",
+          "name": "Spring glow launch",
+          "costUsd": 52,
+          "credits": 61000,
+          "delivered": 640
+        },
+        {
+          "id": "p-2",
+          "tenant": "HoopMetrics",
+          "name": "Season highlights",
+          "costUsd": 9.9,
+          "credits": 14000,
+          "delivered": 150
+        }
+      ],
+      "failures": [
+        {
+          "kind": "provider_error",
+          "jobs": 11,
+          "costUsd": 0
+        },
+        {
+          "kind": "corrupt_output",
+          "jobs": 3,
+          "costUsd": 0.48
+        },
+        {
+          "kind": "empty_output",
+          "jobs": 3,
+          "costUsd": 2.4
+        },
+        {
+          "kind": "policy_blocked",
+          "jobs": 6,
+          "costUsd": 0
+        }
+      ],
+      "liabilities": {
+        "purchased": 48200,
+        "subscription": 21500,
+        "promotional": 3100,
+        "reserved": 640
+      },
+      "alerts": [
+        {
+          "key": "overall",
+          "severity": "warning",
+          "text": "Gross margin is 43%, below the 60% target."
+        },
+        {
+          "key": "model:runway.video",
+          "modelId": "runway.video",
+          "severity": "warning",
+          "text": "Video earns a 20% margin at the lowest credit price, below the 60% target."
+        }
+      ]
+    },
+    "settings": {
+      "marginFloor": 0.6,
+      "failedShareMax": 0.05,
+      "infraMonthlyUsd": 25,
+      "minCostForAlertUsd": 1
+    },
+    "paused": [],
+    "canEdit": true
+  },
+  "saveProfitSettings": {
+    "ok": true,
+    "settings": {
+      "marginFloor": 0.6,
+      "failedShareMax": 0.05,
+      "infraMonthlyUsd": 25,
+      "minCostForAlertUsd": 1
+    }
+  },
+  "setModelPaused": {
+    "ok": true
   }
 }
