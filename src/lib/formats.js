@@ -14,9 +14,9 @@ export const FORMATS = [
   {
     id: "video",
     title: "Video",
-    status: "coming",
-    body: "Short clips for social and ads, made from a brief or brought to life from your approved images.",
-    api: "Runway API (planned)",
+    status: "available",
+    body: "5- or 10-second clips for social and ads, made from a brief or brought to life from your approved images. Priced per second.",
+    api: "Runway API",
   },
   {
     id: "voice",

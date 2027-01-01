@@ -41,10 +41,18 @@ describe('landing page', () => {
     }
     expect(FORMATS.map((f: { id: string }) => f.id)).toEqual(['image', 'video', 'voice', 'ad']);
   });
-  it('says "coming soon" wherever the page text mentions a format that is not available', () => {
-    const lines = readFileSync('../../src/routes/index.jsx', 'utf8').split('\n');
-    const mentions = lines.filter((l) => /\bvideos?\b|voice-?overs?|\bmusic\b|multilingual|ad accounts?|publish(ing)? (ads|to)/i.test(l) && !/^\s*(import|const FORMAT_ICONS)/.test(l));
-    expect(mentions.length).toBeGreaterThan(0);
-    for (const l of mentions) expect(l.trim()).toMatch(/coming soon/i);
+  it('says "coming soon" wherever the page text mentions something that is not available', async () => {
+    // @ts-expect-error plain JavaScript module from the Base44 app
+    const { FORMATS } = await import('../../../src/lib/formats.js');
+    const available = new Set(FORMATS.filter((f: { status: string }) => f.status === 'available').map((f: { id: string }) => f.id));
+    // Words that promise each format; music has no format, so it may only ever be "coming soon".
+    const terms: [string, RegExp][] = [['video', /\bvideos?\b/i], ['voice', /voice-?overs?|multilingual/i], ['music', /\bmusic\b/i]];
+    const lines = readFileSync('../../src/routes/index.jsx', 'utf8').split('\n').filter((l) => !/^\s*(import|const FORMAT_ICONS)/.test(l));
+    for (const [id, re] of terms) {
+      if (available.has(id)) continue;
+      for (const l of lines.filter((x) => re.test(x))) expect(l.trim(), id).toMatch(/coming soon/i);
+    }
+    // Sending to ad accounts works only once each platform is set up: the page must never promise it outright.
+    for (const l of lines.filter((x) => /ad accounts?|publish(ing)? (ads|to)/i.test(x))) expect(l.trim()).toMatch(/coming soon|once (each is )?set up/i);
   });
 });

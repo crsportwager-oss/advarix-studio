@@ -1,5 +1,5 @@
-// The project Details tab and the landing page show each format's real status: images and voice are
-// available, video is coming soon, and nothing unplanned (music) is listed.
+// The project Details tab and the landing page show each format's real status (all three are available),
+// and nothing unplanned (music) is listed.
 import AxeBuilder from "@axe-core/playwright";
 import { P, T, expect, settle, test } from "./fixtures.js";
 
@@ -8,7 +8,7 @@ test("the project Details tab shows which formats are available, and opens Creat
   await settle(page);
   const create = page.locator("section", { has: page.getByRole("heading", { name: "Create", exact: true }) });
   await expect(create.getByText("Generation is being connected")).toHaveCount(0);
-  for (const [name, status] of [["Images", "Available now"], ["Voice", "Available now"], ["Video", "Coming soon"]]) {
+  for (const [name, status] of [["Images", "Available now"], ["Voice", "Available now"], ["Video", "Available now"]]) {
     await expect(create.getByRole("listitem").filter({ hasText: name })).toContainText(status);
   }
   await expect(create.getByText("Music")).toHaveCount(0);
@@ -20,11 +20,10 @@ test("the project Details tab shows which formats are available, and opens Creat
 
 test.describe("signed out", () => {
   test.use({ signedIn: false });
-  test("the landing page lists voice as available and video as coming soon", async ({ page }) => {
+  test("the landing page lists video and voice as available", async ({ page }) => {
     await page.goto("/");
-    await expect(page.getByText("Images, voice-overs and ads are available now; video is coming soon.", { exact: false })).toBeVisible();
-    const voice = page.getByRole("listitem").filter({ has: page.getByRole("heading", { name: "Voice" }) });
-    if (await voice.count()) await expect(voice.first()).toContainText("Available now");
+    await expect(page.getByText("Images, video, voice-overs and ads are all available now.", { exact: false })).toBeVisible();
+    await expect(page.getByText("Coming soon")).toHaveCount(0);
     await page.screenshot({ path: "test-results/landing-formats.png", fullPage: true });
   });
 });
