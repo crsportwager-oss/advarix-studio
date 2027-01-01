@@ -148,12 +148,12 @@ DATABASE_URL='<ledger database URL>' npm run restore-drill -- --keep-dump ./ledg
 |---|---|---|---|
 | 1 | Pack purchase adds credits once | | |
 | 2 | Declined, cancelled and 3-D Secure checkouts | | |
-| 3 | Each plan: credits added, subscription in your Stripe dashboard, Setup status matches | | |
+| 3 | Each plan: credits added, subscription in your Stripe dashboard, Setup status matches | Starter: pass (2027-01-01) | Payments Done; Stripe renewals: events arrive and match. Other plans still to do |
 | 4 | Resent webhooks change nothing; unsigned request gets 401 | | |
 | 5 | Upgrade, cheaper plan blocked until the end, cancel | | |
 | 6 | Renewal by test clock: paid-through date moves; failed renewal adds nothing; cancellation delivered | | |
 | 7 | Refunded pack takes back unused credits | | |
-| 8 | Restore drill `"ok": true` | | |
+| 8 | Restore drill `"ok": true` | Pass (2027-01-01) | Run on the real ledger database |
 | 9 | Balances add up; Profit shows the test payments | | |
 
 If anything fails, note the step, the time and what the screen said, and send that (never keys or secrets). When everything passes, repeat the webhook setup in live mode (`docs/STRIPE_RENEWALS_SETUP.md`, step 7) and make one small real purchase before launch.
