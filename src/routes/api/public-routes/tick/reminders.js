@@ -4,6 +4,7 @@
 import { runAdConnectionCheck } from "@/lib/ad-connection-check.server";
 import { runRefundCheck } from "@/lib/refund-check.server";
 import { runRefundConfirmations } from "@/lib/refund-confirm.server";
+import { runTaxRecords } from "@/lib/tax-records.server";
 import { runSubscriptionSettle } from "@/lib/stripe-webhook.server";
 import { adConnectionProbes } from "@/lib/ad-connection-probes.server";
 import { createFileRoute } from "@tanstack/react-router";
@@ -45,6 +46,8 @@ async function run({ context }) {
         ["refunds", () => runRefundCheck({ context, entities: deps.entities })],
         // Approved refund requests still waiting for the payment processor to confirm.
         ["refundRequests", () => runRefundConfirmations({ context, entities: deps.entities })],
+        // A tax record for every sale and refund (records now, collection later).
+        ["taxRecords", () => runTaxRecords({ entities: deps.entities })],
         ["adConnections", () => runAdConnectionCheck({ ...deps, probes: adConnectionProbes() })],
         ["reminders", () => runReminderSweep(deps)],
         ["escalations", () => runEscalationSweep(deps)],

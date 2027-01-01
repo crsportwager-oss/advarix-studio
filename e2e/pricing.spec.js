@@ -24,7 +24,7 @@ test("admins add the pricing document's drafts, see margins after fees, and set 
 test("the plan page states the price, currency, renewal and tax before checkout, and that plan credits don't roll over", async ({ page }) => {
   await page.goto(`/w/${T}/plan`);
   await settle(page);
-  await expect(page.getByText(/USD today, then every month from .+ until you cancel\. Sales tax, if any, is shown at checkout before you pay\./).first()).toBeVisible();
+  await expect(page.getByText(/USD today, then every month from .+ until you cancel\. No sales tax is added at checkout: the price shown is the total you pay\./).first()).toBeVisible();
   await expect(page.getByText(/unused plan credits don't roll over\. Credits bought in packs never expire/)).toBeVisible();
   await page.screenshot({ path: "test-results/plan-terms.png", fullPage: true });
 });

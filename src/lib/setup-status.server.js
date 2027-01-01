@@ -1,5 +1,6 @@
 // Gathers the facts for the Setup status page. Reads whether secrets are set, never their values.
 import { LEGAL_PAGES, isPublished } from "@/lib/legal-pages";
+import { activeRegistrations } from "@/lib/tax";
 import { secrets } from "base44:runtime";
 import { alertAddresses } from "@/lib/breakers";
 import { LedgerError, ledger } from "@/lib/ledger.server";
@@ -152,6 +153,10 @@ export async function setupFacts({ context, read = (k) => secrets.get(k), fetchI
     refunds: Boolean(pub("refunds")),
     counselApproved: pubs.filter((p) => p.counsel_approved).map((p) => p.document_key),
   };
+  try {
+    const regs = await context.getBase44().asServiceRole.entities.TaxRegistration.list("-created_date", 200);
+    facts.tax = { activeRegistrations: activeRegistrations(regs).length };
+  } catch { facts.tax = { activeRegistrations: 0 }; }
   facts.runwayKeyLength = String(read("RUNWAY_API_KEY") ?? "").trim().length;
   facts.moderationKeyLength = String(read("OPENAI_MODERATION_KEY") ?? "").trim().length;
   facts.csamModeration = String(read("OPENAI_CSAM_MODERATION") ?? "").trim().toLowerCase() === "on";

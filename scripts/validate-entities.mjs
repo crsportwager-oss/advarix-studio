@@ -8,7 +8,7 @@ import { join } from 'node:path';
 const dir = new URL('../base44/entities/', import.meta.url).pathname;
 // Published content anyone may read, with no personal data; writes stay admin-only.
 const PUBLIC_READ = new Set(['LegalPublication']);
-const GLOBAL = new Set(['Workspace', 'ProviderModel', 'Plan', 'CreditPack', 'AccountDeletion', 'SupportRequest', 'TickRun', 'PlatformSetting', 'PromoGrant', 'PlatformStaff', 'AdminAudit', 'Competitor', 'DataDeletionRequest', 'LegalVersion', 'LegalReview', 'LegalPublication']); // platform-wide, not owned by one workspace
+const GLOBAL = new Set(['Workspace', 'ProviderModel', 'Plan', 'CreditPack', 'AccountDeletion', 'SupportRequest', 'TickRun', 'PlatformSetting', 'PromoGrant', 'PlatformStaff', 'AdminAudit', 'Competitor', 'DataDeletionRequest', 'LegalVersion', 'LegalReview', 'LegalPublication', 'TaxRegistration']); // platform-wide, not owned by one workspace
 const OPS = ['create', 'read', 'update', 'delete'];
 
 /** Remove // and /* *\/ comments outside strings, so JSONC parses as JSON. */

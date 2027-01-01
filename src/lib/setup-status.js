@@ -97,6 +97,14 @@ export function setupChecklist(f, now = Date.now()) {
     unpublished.length ? `The ${unpublished.join(" and ")} ${unpublished.length === 1 ? "isn't" : "aren't"} published yet.` : "Both are published, with the data deletion page, under <APP_URL>/api/public-routes/legal/.",
     "Publish them from Admin > Legal review once counsel has approved them. Meta, Google and TikTok ask for these addresses: <APP_URL>/privacy and <APP_URL>/terms-of-service (or, while the app is Private, <APP_URL>/api/public-routes/legal/privacy and /terms).",
     "Meta's App Review, Google's sign-in verification and TikTok's app review"));
+  // Tax (legal framework, Phase 2): records now, collection later. A registration with no way to collect is a problem.
+  const tax = f.tax ?? { activeRegistrations: 0 };
+  out.push(item("tax", "Tax", tax.activeRegistrations ? "problem" : "ok",
+    tax.activeRegistrations
+      ? `${tax.activeRegistrations} tax registration${tax.activeRegistrations === 1 ? " is" : "s are"} in force, but Base44's checkout can't add tax, so none is being collected.`
+      : "Every sale and refund is recorded in Admin > Tax. No tax is collected, and no registration is recorded.",
+    "Ask your accountant, then move checkout to Stripe Tax (or another checkout that can add tax) before collecting; until then customers are told no tax is added.",
+    "Tax records for your accountant, and collecting tax where you're registered"));
 
   // Optional formats and integrations: "Not set up" is fine; only a broken setup needs fixing.
   out.push(keyItem("video_key", "Video (Runway)", f.runwayKeyLength ?? 0, "RUNWAY_API_KEY",

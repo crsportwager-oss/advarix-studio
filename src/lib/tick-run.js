@@ -14,6 +14,7 @@ export const TICK_STEPS = {
   accounts: "Account erasure",
   metaDeletions: "Meta data deletion requests",
   refundRequests: "Refund confirmations from the payment processor",
+  taxRecords: "Tax records",
   platformData: "Platform data cleanup (30 days after disconnecting)",
 };
 export const TICK_KEEP = 96; // about a day of runs

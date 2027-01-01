@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { formatMoney } from "@/lib/billing";
 import { confirmCreditPurchase, startCreditPurchase } from "@/lib/billing-fns";
 import { billingQuery } from "@/lib/studio-queries";
+import { TAX_DISCLOSURE } from "@/lib/tax";
 import { cn } from "@/lib/utils";
 
 const STATUS = {
@@ -108,7 +109,7 @@ export function BuyCredits({ tenantId, connected, returnedPurchase, onReturnHand
         )}
         {!canBuy && <p className="mt-3 text-xs text-muted-foreground">Only owners, admins and billing members can buy credits.</p>}
         {canBuy && !connected && packs.length > 0 && <p className="mt-3 text-xs text-muted-foreground">Buying is switched off until billing is connected.</p>}
-        <p className="mt-3 text-xs text-muted-foreground">Prices are in US dollars. Your card details go only to the payment provider, never to Advarix.</p>
+        <p className="mt-3 text-xs text-muted-foreground">Prices are in US dollars. {TAX_DISCLOSURE} Your card details go only to the payment provider, never to Advarix.</p>
       </section>
 
       {canBuy && (

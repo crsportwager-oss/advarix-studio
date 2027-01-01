@@ -1,0 +1,106 @@
+// Access: platform admins only. Finance staff read it through server functions.
+{
+  "name": "TaxRecord",
+  "type": "object",
+  "description": "One sale or refund, recorded for tax (legal framework, Phase 2). Written once per transaction by the background run; never edited by hand.",
+  "properties": {
+    "key": {
+      "type": "string",
+      "description": "Stable key for the transaction, so it's recorded once"
+    },
+    "type": {
+      "type": "string",
+      "description": "sale or refund",
+      "enum": [
+        "sale",
+        "refund"
+      ]
+    },
+    "source": {
+      "type": "string",
+      "description": "credit_pack, subscription, custom_development or other"
+    },
+    "source_id": {
+      "type": "string",
+      "description": "The CreditPurchase, Subscription or RefundRequest id"
+    },
+    "tenant_id": {
+      "type": "string",
+      "description": "Workspace"
+    },
+    "occurred_at": {
+      "type": "string",
+      "description": "When the payment or refund happened",
+      "format": "date-time"
+    },
+    "description": {
+      "type": "string",
+      "description": "What was sold or refunded"
+    },
+    "tax_class": {
+      "type": "string",
+      "description": "What kind of product it is, for the accountant"
+    },
+    "currency": {
+      "type": "string",
+      "description": "Currency, lowercase"
+    },
+    "net_minor": {
+      "type": "number",
+      "description": "Amount before tax in minor units; negative for refunds; empty when a refund's amount must be read in Stripe"
+    },
+    "tax_minor": {
+      "type": "number",
+      "description": "Tax collected, in minor units (0 while collection is off)"
+    },
+    "total_minor": {
+      "type": "number",
+      "description": "Amount charged or refunded, in minor units"
+    },
+    "tax_collected": {
+      "type": "boolean",
+      "description": "Whether tax was collected"
+    },
+    "jurisdiction": {
+      "type": "string",
+      "description": "Where the customer is, when known"
+    },
+    "tax_note": {
+      "type": "string",
+      "description": "Why tax was or wasn't collected"
+    },
+    "processor_reference": {
+      "type": "string",
+      "description": "The payment processor's checkout, subscription or refund reference"
+    }
+  },
+  "required": [
+    "key",
+    "type",
+    "tenant_id",
+    "occurred_at",
+    "currency"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

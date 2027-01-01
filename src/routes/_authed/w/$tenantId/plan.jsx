@@ -12,6 +12,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { formatMoney } from "@/lib/billing";
 import { cancelPlan, confirmSubscription, startSubscription } from "@/lib/plan-fns";
 import { plansQuery } from "@/lib/studio-queries";
+import { TAX_DISCLOSURE } from "@/lib/tax";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authed/w/$tenantId/plan")({
@@ -173,7 +174,7 @@ function PlanPage() {
                   </ul>
                   {price && !isCurrent && (!current || upgrade) && (
                     <p className="mt-5 text-xs text-muted-foreground">
-                      {formatMoney(price)} USD today, then every {interval === "year" ? "year" : "month"} from {formatDate(addMonths(Date.now(), interval === "year" ? 12 : 1).toISOString())} until you cancel. Sales tax, if any, is shown at checkout before you pay.
+                      {formatMoney(price)} USD today, then every {interval === "year" ? "year" : "month"} from {formatDate(addMonths(Date.now(), interval === "year" ? 12 : 1).toISOString())} until you cancel. {TAX_DISCLOSURE}
                     </p>
                   )}
                   <Button className="mt-3" variant={isCurrent ? "outline" : "default"}

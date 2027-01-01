@@ -1,0 +1,71 @@
+// Access: platform admins only. Finance staff read it through server functions.
+{
+  "name": "TaxExemption",
+  "type": "object",
+  "description": "A customer's tax exemption certificate, recorded by administrators. Kept ready for when tax is collected.",
+  "properties": {
+    "tenant_id": {
+      "type": "string",
+      "description": "Workspace"
+    },
+    "country": {
+      "type": "string",
+      "description": "Two-letter country code"
+    },
+    "region": {
+      "type": "string",
+      "description": "State or province"
+    },
+    "certificate_id": {
+      "type": "string",
+      "description": "Certificate number"
+    },
+    "expires_on": {
+      "type": "string",
+      "description": "Expiry date (YYYY-MM-DD)"
+    },
+    "note": {
+      "type": "string",
+      "description": "What it covers and where the certificate is kept"
+    },
+    "status": {
+      "type": "string",
+      "description": "active or revoked",
+      "enum": [
+        "active",
+        "revoked"
+      ]
+    },
+    "recorded_by_email": {
+      "type": "string",
+      "description": "Administrator who recorded it"
+    }
+  },
+  "required": [
+    "tenant_id",
+    "country",
+    "status"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}
