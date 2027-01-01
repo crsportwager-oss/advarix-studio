@@ -31,7 +31,8 @@ function TeamPage() {
     onSuccess: async (res) => {
       if (res.leftWorkspace) { await queryClient.invalidateQueries(); navigate({ to: "/workspaces" }); return; }
       refresh();
-      if (res.metaDisconnected) toast.warning("Meta was disconnected", { description: "They had connected the workspace's Meta ad account with their own sign-in. An owner or admin can connect it again in Settings." });
+      const gone = [res.metaDisconnected && "Meta", res.googleDisconnected && "Google Ads"].filter(Boolean);
+      if (gone.length) toast.warning(`${gone.join(" and ")} ${gone.length === 1 ? "was" : "were"} disconnected`, { description: `They had connected the workspace's ${gone.join(" and ")} account with their own sign-in. An owner or admin can connect it again in Settings.` });
       if (res.openTasks) toast.warning(`Removed. They still have ${res.openTasks} open ${res.openTasks === 1 ? "task" : "tasks"}`, { description: "Those tasks stay assigned to them and are marked in each project's task list. Reassign them so nothing is missed." });
       else toast.success("Removed");
     },

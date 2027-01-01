@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, CheckCircle2, Download, Film, Loader2, Megaphone, Plus, Trash2, XCircle } from "lucide-react";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
+import { GoogleSend } from "@/components/studio/GoogleSend";
 import { MetaSend } from "@/components/studio/MetaSend";
 import { EmptyState, ErrorState, Loading, formatDate, friendlyError } from "@/components/studio/parts";
 import { Badge } from "@/components/ui/badge";
@@ -262,11 +263,12 @@ function AdEditor({ tenantId, projectId, ad, creatives, bannedTerms, businessNam
                   </Button>
                 )}
                 {p === "meta" && <MetaSend tenantId={tenantId} ad={ad} ready={c.ready} dirty={dirty} hasFile={c.placements.some((pl) => pl.assets.length > 0)} />}
+                {p === "google" && <GoogleSend tenantId={tenantId} ad={ad} ready={c.ready} dirty={dirty} hasFile={c.placements.every((pl) => pl.assets.length > 0)} />}
               </section>
             );
           })}
           <p className="text-xs text-muted-foreground">
-            An ad sheet is a spreadsheet with the copy, call to action, web address and files for each placement, to enter in the platform's ads manager. File links in it work for 24 hours. Meta ads can also be sent straight to a connected ad account, paused; Google Ads and TikTok are coming later.
+            An ad sheet is a spreadsheet with the copy, call to action, web address and files for each placement, to enter in the platform's ads manager. File links in it work for 24 hours. Meta and Google Ads ads can also be sent straight to a connected account, paused; TikTok is coming later.
           </p>
         </aside>
       </div>

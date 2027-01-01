@@ -33,7 +33,11 @@ export function MetaConnection({ tenantId }) {
     if (result === "connected") toast.success("Meta connected. Now choose the ad account and Page.");
     // Only known codes are shown; anything else in the address is ignored.
     else toast.error(CONNECT_ERRORS[p.get("code")] ?? CONNECT_ERRORS.failed);
-    window.history.replaceState(null, "", window.location.pathname);
+    // Removes only Meta's parameters, so the Google Ads card's own result still shows.
+    const url = new URL(window.location.href);
+    url.searchParams.delete("meta");
+    url.searchParams.delete("code");
+    window.history.replaceState(null, "", `${url.pathname}${url.search}`);
     refresh();
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 

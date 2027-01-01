@@ -1,15 +1,21 @@
-// Finishes Meta sends whose videos are still processing: from the 15-minute background run, and from
+// Finishes Meta sends whose videos are still processing, and settles interrupted Meta and Google sends: from the 15-minute background run, and from
 // the Ads tab while it's open. Each send is checked at most every few seconds (advanceMetaPublish).
+import { settleStaleGoogleSend } from "@/lib/google-publishing";
 import { advanceMetaPublish, metaConnectionOf, settleStaleSend } from "@/lib/meta-publishing";
 import { metaSettings } from "@/lib/providers/meta-ads.server";
 
 /** Advances one workspace's sending records (already loaded); returns the updated ones by id. */
 export async function advanceSends({ entities, workspaceId, publishes }) {
-  const sending = publishes.filter((p) => p.status === "sending");
-  if (!sending.length) return new Map();
+  const out = new Map();
+  // Google sends are one request; one still "sending" was interrupted, and is settled after its lock.
+  for (const p of publishes.filter((r) => r.status === "sending" && r.platform === "google")) {
+    const settled = await settleStaleGoogleSend({ entities, publish: p }).catch(() => null);
+    if (settled) out.set(p.id, settled);
+  }
+  const sending = publishes.filter((p) => p.status === "sending" && (p.platform ?? "meta") === "meta");
+  if (!sending.length) return out;
   const settings = metaSettings();
   const conn = await metaConnectionOf(entities, workspaceId);
-  const out = new Map();
   for (const p of sending) {
     if (!(p.pending_videos ?? []).length) {
       const settled = await settleStaleSend({ entities, publish: p, conn, settings }).catch(() => null);

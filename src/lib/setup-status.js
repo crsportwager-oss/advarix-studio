@@ -19,7 +19,8 @@ const keyItem = (id, label, length, name, fix, unlocks) => item(id, label, lengt
  *   push: "ok" | "invalid" | "missing", alertEmails: number, payments: "ok" | "error", tickRuns: [TickRun] (newest first),
  *   runwayKeyLength: number, elevenLabsKeyLength: number,
  *   meta: { appIdSet, appIdValid, secretLength, tokenKeyLength, appCheck: "ok" | "mismatch" | "error" | "skipped",
- *     connected, expired, expiringSoon, failedSends7d } }
+ *     connected, expired, expiringSoon, failedSends7d },
+ *   google: { developerTokenLength, clientIdSet, clientIdValid, clientSecretLength, tokenKeyLength, connected, failedSends7d } }
  */
 export function setupChecklist(f, now = Date.now()) {
   const out = [];
@@ -100,6 +101,24 @@ export function setupChecklist(f, now = Date.now()) {
       "Open the app's server logs in Base44 and look for \"meta publish failed\" or \"meta video check failed\". If App Review isn't finished, only people with a role on the Meta app can connect.",
       "Sending ads to Meta", true));
   }
+  const g = f.google ?? {};
+  const anyGoogle = g.developerTokenLength > 0 || g.clientIdSet || g.clientSecretLength > 0 || g.tokenKeyLength > 0;
+  const googleProblems = [
+    !g.developerTokenLength ? "GOOGLE_ADS_DEVELOPER_TOKEN isn't set" : g.developerTokenLength < 10 ? "GOOGLE_ADS_DEVELOPER_TOKEN is too short" : null,
+    !g.clientIdSet ? "GOOGLE_ADS_CLIENT_ID isn't set" : !g.clientIdValid ? "GOOGLE_ADS_CLIENT_ID isn't an OAuth client ID (it ends in .apps.googleusercontent.com)" : null,
+    !g.clientSecretLength ? "GOOGLE_ADS_CLIENT_SECRET isn't set" : g.clientSecretLength < 16 ? "GOOGLE_ADS_CLIENT_SECRET is too short" : null,
+    !g.tokenKeyLength ? "GOOGLE_ADS_TOKEN_KEY isn't set" : g.tokenKeyLength < 32 ? "GOOGLE_ADS_TOKEN_KEY is shorter than 32 characters" : null,
+    !f.appUrl.valid ? "APP_URL isn't a valid https address (Google sends people back to it)" : null,
+  ].filter(Boolean);
+  const googleStatus = !anyGoogle ? "off" : googleProblems.length || g.failedSends7d ? "problem" : "ok";
+  out.push(item("google_ads", "Google Ads (sending ads)", googleStatus,
+    !anyGoogle ? "The Google Ads settings aren't set. Optional: until they are, Google ads are downloaded as ad sheets instead."
+      : googleProblems.length ? `${googleProblems.join("; ")}.`
+      : `Settings are in place. ${g.connected ?? 0} workspace${g.connected === 1 ? "" : "s"} connected, ${g.failedSends7d ?? 0} failed send${g.failedSends7d === 1 ? "" : "s"} in the last 7 days. Google can only confirm the settings when someone connects.`,
+    googleProblems.length || !anyGoogle
+      ? "Apply for a developer token in a Google Ads manager account's API Center, create a Web OAuth client in Google Cloud with <APP_URL>/api/public-routes/google-ads/callback as a redirect address, then run: base44 secrets set GOOGLE_ADS_DEVELOPER_TOKEN, GOOGLE_ADS_CLIENT_ID, GOOGLE_ADS_CLIENT_SECRET and GOOGLE_ADS_TOKEN_KEY (see docs/PROVIDERS.md)."
+      : "Open the app's server logs in Base44 and look for \"google publish failed\". Until the developer token has Basic Access, only Google Ads test accounts work.",
+    "Sending ads to Google Ads, paused, from each project's Ads tab", true));
   return out;
 }
 

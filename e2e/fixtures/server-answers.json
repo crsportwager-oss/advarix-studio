@@ -3452,5 +3452,111 @@
    "ads_manager_url": "https://adsmanager.facebook.com/adsmanager/manage/campaigns?act=1&selected_campaign_ids=camp2"
   },
   "lockMinutes": 10
+ },
+ "getGoogleConnection": {
+  "configured": true,
+  "canManage": true,
+  "connection": {
+   "adAccount": {
+    "id": "1234567890",
+    "label": "123-456-7890",
+    "name": "Golden Touch Google",
+    "currency": "CAD",
+    "test": false
+   },
+   "connectedBy": "owner@example.com",
+   "connectedAt": "2026-12-30T12:00:00.000Z"
+  },
+  "publishes": [
+   {
+    "id": "gpub1",
+    "status": "paused",
+    "campaign_id": "77",
+    "ad_count": 1,
+    "daily_budget_minor": 2000,
+    "currency": "CAD",
+    "countries": [
+     "CA"
+    ],
+    "account": "123-456-7890",
+    "error_message": null,
+    "sent_by_email": "owner@example.com",
+    "created_date": "2026-12-31T15:00:00.000Z",
+    "finished_at": "2026-12-31T15:00:04.000Z",
+    "google_ads_url": "https://ads.google.com/aw/campaigns"
+   },
+   {
+    "id": "gpub0",
+    "status": "failed",
+    "campaign_id": null,
+    "ad_count": 0,
+    "daily_budget_minor": 2000,
+    "currency": "CAD",
+    "countries": [
+     "CA"
+    ],
+    "account": "123-456-7890",
+    "error_message": "Google Ads refused the ad: Destination not working",
+    "sent_by_email": "owner@example.com",
+    "created_date": "2026-12-30T15:00:00.000Z",
+    "finished_at": "2026-12-30T15:00:03.000Z",
+    "google_ads_url": null
+   }
+  ]
+ },
+ "listGoogleAccounts": {
+  "accounts": [
+   {
+    "id": "1234567890",
+    "name": "Golden Touch Google",
+    "currency": "CAD",
+    "test": false
+   },
+   {
+    "id": "4445556666",
+    "name": "HoopMetrics",
+    "currency": "USD",
+    "test": true
+   }
+  ]
+ },
+ "chooseGoogleAccount": {
+  "connection": {
+   "adAccount": {
+    "id": "1234567890",
+    "label": "123-456-7890",
+    "name": "Golden Touch Google",
+    "currency": "CAD",
+    "test": false
+   },
+   "connectedBy": "owner@example.com",
+   "connectedAt": "2026-12-30T12:00:00.000Z"
+  }
+ },
+ "disconnectGoogle": {
+  "ok": true
+ },
+ "startGoogleConnect": {
+  "url": "https://accounts.google.com/o/oauth2/v2/auth?state=x"
+ },
+ "publishAdToGoogle": {
+  "publish": {
+   "id": "gpub2",
+   "status": "paused",
+   "campaign_id": "77",
+   "ad_count": 1,
+   "daily_budget_minor": 2000,
+   "currency": "CAD",
+   "countries": [
+    "CA"
+   ],
+   "account": "123-456-7890",
+   "error_message": null,
+   "sent_by_email": "owner@example.com",
+   "created_date": "2027-01-01T12:00:00.000Z",
+   "finished_at": "2026-12-31T15:00:04.000Z",
+   "google_ads_url": "https://ads.google.com/aw/campaigns"
+  },
+  "lockMinutes": 10
  }
 }

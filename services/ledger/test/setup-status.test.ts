@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 // @ts-expect-error plain JavaScript module from the Base44 app
 import { LEDGER_SCHEMA, STATUS_ORDER, setupChecklist, setupSummary } from '../../../src/lib/setup-status.js';
 // @ts-expect-error plain JavaScript module from the Base44 app
-import { metaFacts, setupFacts } from '../../../src/lib/setup-status.server.js';
+import { googleFacts, metaFacts, setupFacts } from '../../../src/lib/setup-status.server.js';
 // @ts-expect-error plain JavaScript module from the Base44 app
 import { LedgerError } from '../../../src/lib/ledger.server.js';
 
@@ -47,8 +47,8 @@ describe('setup status', () => {
     expect(required.every((i: any) => i.status === 'ok')).toBe(true);
     expect(required.every((i: any) => i.fix === null)).toBe(true);
     // Optional formats and Meta are "off", not gaps.
-    expect(items.filter((i: any) => i.optional).map((i: any) => [i.id, i.status])).toEqual([['video_key', 'off'], ['voice_key', 'off'], ['meta_app', 'off']]);
-    expect(setupSummary(items)).toEqual({ done: 10, total: 10, problems: 0, off: 3 });
+    expect(items.filter((i: any) => i.optional).map((i: any) => [i.id, i.status])).toEqual([['video_key', 'off'], ['voice_key', 'off'], ['meta_app', 'off'], ['google_ads', 'off']]);
+    expect(setupSummary(items)).toEqual({ done: 10, total: 10, problems: 0, off: 4 });
     expect(f.calls).toEqual(['https://ledger.example.com/health']);
   });
 
@@ -179,7 +179,7 @@ describe('optional formats and Meta in setup status', () => {
         { platform: 'meta', status: 'connected', token_expires_at: new Date(NOW - 1).toISOString() },
         { platform: 'meta', status: 'connected', token_expires_at: new Date(NOW + 2 * 86_400_000).toISOString() },
       ],
-      AdPublish: [{ status: 'failed', finished_at: new Date(NOW - 86_400_000).toISOString() }, { status: 'failed', finished_at: new Date(NOW - 10 * 86_400_000).toISOString() }],
+      AdPublish: [{ platform: 'meta', status: 'failed', finished_at: new Date(NOW - 86_400_000).toISOString() }, { platform: 'meta', status: 'failed', finished_at: new Date(NOW - 10 * 86_400_000).toISOString() }],
     };
     const entities = new Proxy({}, { get: (_t, name: string) => ({ filter: async (q: Record<string, unknown>) => (rows[name] ?? []).filter((r) => Object.entries(q).every(([k, v]) => r[k] === v)) }) });
     const f = await metaFacts({ read: (k: string) => env[k], entities, now: NOW, fetchImpl: async (u: string) => { seen.push(u); return new Response(JSON.stringify({ id: '1234567890' })); } });
@@ -191,5 +191,34 @@ describe('optional formats and Meta in setup status', () => {
     expect(wrong.appCheck).toBe('mismatch');
     const none = await metaFacts({ read: () => undefined, entities: () => { throw new Error('no entities'); }, now: NOW, fetchImpl: async () => { throw new Error('should not call'); } });
     expect(none).toMatchObject({ appIdSet: false, appCheck: 'skipped', connected: 0 });
+  });
+});
+
+describe('Google Ads in setup status', () => {
+  const NOW = Date.parse('2027-01-01T12:00:00Z');
+  const base = { ledgerUrl: { set: true, https: true }, secretLength: 40, health: { reached: true, ok: true, database: 'ok', schema: LEDGER_SCHEMA }, signed: 'ok', appUrl: { set: true, valid: true }, prices: [], push: 'ok', alertEmails: 1, payments: 'ok', tickRuns: [] };
+  const g = (over: Record<string, unknown> = {}) => ({ developerTokenLength: 22, clientIdSet: true, clientIdValid: true, clientSecretLength: 35, tokenKeyLength: 48, connected: 1, failedSends7d: 0, ...over });
+  const item = (f: Record<string, unknown>) => byId(setupChecklist({ ...base, ...f }, NOW)).google_ads;
+
+  it('is optional until set, then checks each setting and recent failures', () => {
+    expect(item({})).toMatchObject({ status: 'off', optional: true, fix: expect.stringMatching(/GOOGLE_ADS_DEVELOPER_TOKEN/) });
+    expect(item({ google: g() })).toMatchObject({ status: 'ok', fix: null, detail: expect.stringMatching(/1 workspace connected, 0 failed sends/) });
+    expect(item({ google: g({ clientIdValid: false, tokenKeyLength: 5 }) })).toMatchObject({ status: 'problem', detail: expect.stringMatching(/apps\.googleusercontent\.com.*shorter than 32/) });
+    expect(item({ google: g({ failedSends7d: 2 }) })).toMatchObject({ status: 'problem', fix: expect.stringMatching(/google publish failed.*test accounts/) });
+    expect(item({ google: g(), appUrl: { set: true, valid: false } }).detail).toMatch(/APP_URL/);
+  });
+
+  it('reads the settings without their values, and counts only Google records', async () => {
+    const env: Record<string, string> = { GOOGLE_ADS_DEVELOPER_TOKEN: 'd'.repeat(22), GOOGLE_ADS_CLIENT_ID: 'x.apps.googleusercontent.com', GOOGLE_ADS_CLIENT_SECRET: 's'.repeat(35), GOOGLE_ADS_TOKEN_KEY: 'k'.repeat(48) };
+    const rows: Record<string, any[]> = {
+      AdAccountConnection: [{ platform: 'google', status: 'connected' }, { platform: 'meta', status: 'connected' }],
+      AdPublish: [{ platform: 'google', status: 'failed', finished_at: new Date(NOW - 3600_000).toISOString() }, { platform: 'meta', status: 'failed', finished_at: new Date(NOW - 3600_000).toISOString() }],
+    };
+    const entities = new Proxy({}, { get: (_t, name: string) => ({ filter: async (q: Record<string, unknown>) => (rows[name] ?? []).filter((r) => Object.entries(q).every(([k, v]) => r[k] === v)) }) });
+    const f = await googleFacts({ read: (k: string) => env[k], entities, now: NOW });
+    expect(f).toEqual({ developerTokenLength: 22, clientIdSet: true, clientIdValid: true, clientSecretLength: 35, tokenKeyLength: 48, connected: 1, failedSends7d: 1 });
+    expect(JSON.stringify(f)).not.toMatch(/ddd|sss|kkk/);
+    const m = await metaFacts({ read: () => undefined, entities, now: NOW, fetchImpl: async () => new Response('{}') });
+    expect(m.failedSends7d).toBe(1);
   });
 });

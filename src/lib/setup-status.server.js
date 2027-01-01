@@ -37,7 +37,29 @@ export async function metaFacts({ read, fetchImpl = fetch, entities, now = Date.
     out.connected = conns.length;
     out.expired = conns.filter((c) => c.token_expires_at && Date.parse(c.token_expires_at) <= now).length;
     out.expiringSoon = conns.filter((c) => c.token_expires_at && Date.parse(c.token_expires_at) > now && Date.parse(c.token_expires_at) - now <= WEEK).length;
-    const failed = await e.AdPublish.filter({ status: "failed" }, "-created_date", 200);
+    const failed = await e.AdPublish.filter({ status: "failed", platform: "meta" }, "-created_date", 200);
+    out.failedSends7d = failed.filter((p) => now - Date.parse(p.finished_at ?? p.created_date ?? 0) <= WEEK).length;
+  } catch {
+    // Counts are extra information; the checklist still shows the settings.
+  }
+  return out;
+}
+
+/** Google Ads facts, without secret values: which settings look right, and how connections and sends are doing. */
+export async function googleFacts({ read, entities, now = Date.now() }) {
+  const len = (k) => String(read(k) ?? "").trim().length;
+  const out = {
+    developerTokenLength: len("GOOGLE_ADS_DEVELOPER_TOKEN"),
+    clientIdSet: len("GOOGLE_ADS_CLIENT_ID") > 0,
+    clientIdValid: String(read("GOOGLE_ADS_CLIENT_ID") ?? "").trim().endsWith(".apps.googleusercontent.com"),
+    clientSecretLength: len("GOOGLE_ADS_CLIENT_SECRET"),
+    tokenKeyLength: len("GOOGLE_ADS_TOKEN_KEY"),
+    connected: 0, failedSends7d: 0,
+  };
+  try {
+    const e = typeof entities === "function" ? entities() : entities;
+    out.connected = (await e.AdAccountConnection.filter({ platform: "google", status: "connected" }, "-created_date", 500)).length;
+    const failed = await e.AdPublish.filter({ status: "failed", platform: "google" }, "-created_date", 200);
     out.failedSends7d = failed.filter((p) => now - Date.parse(p.finished_at ?? p.created_date ?? 0) <= WEEK).length;
   } catch {
     // Counts are extra information; the checklist still shows the settings.
@@ -85,6 +107,7 @@ export async function setupFacts({ context, read = (k) => secrets.get(k), fetchI
   }
   facts.runwayKeyLength = String(read("RUNWAY_API_KEY") ?? "").trim().length;
   facts.elevenLabsKeyLength = String(read("ELEVENLABS_API_KEY") ?? "").trim().length;
+  facts.google = await googleFacts({ read, entities: metaEntities ?? (() => context.getBase44().asServiceRole.entities) });
   facts.meta = await metaFacts({ read, fetchImpl, entities: metaEntities ?? (() => context.getBase44().asServiceRole.entities) });
   if (read("VAPID_PUBLIC_KEY") || read("VAPID_PRIVATE_KEY")) facts.push = (await vapid().catch(() => null)) ? "ok" : "invalid";
   facts.tickRuns = await Promise.resolve().then(tickRuns).then((runs) => runs.map((r) => ({ started_at: r.started_at, ok: r.ok, failed_steps: r.failed_steps ?? [] }))).catch(() => []);
