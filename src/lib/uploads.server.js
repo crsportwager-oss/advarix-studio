@@ -2,6 +2,8 @@
 // library and by consent documents. The caller has already checked the workspace role.
 import { MAX_UPLOAD_BYTES, UPLOADS_PER_HOUR, cleanFileName, detectFileType, sha256Hex, uploadRateBlocked } from "@/lib/file-types";
 import { AccessError, normalizeEmail } from "@/lib/workspace.server";
+import { ScreenError, screenImage } from "@/lib/moderation";
+import { moderation } from "@/lib/moderation.server";
 
 export const EVIDENCE_SOURCE = "consent_evidence";
 
@@ -44,6 +46,16 @@ export async function storeUpload(context, entities, workspace, file, { projectI
     const since = new Date(Date.now() - 3600_000).toISOString();
     const recent = await entities.Asset.filter({ tenant_id: workspace.id, created_date: { $gte: since } }, "-created_date", UPLOADS_PER_HOUR * 2);
     if (uploadRateBlocked(recent)) throw new AccessError(`This workspace has uploaded ${UPLOADS_PER_HOUR} files in the last hour. Wait a little and try again.`, 429);
+  }
+  // The safety check (Section 30): images are checked before anything is stored. A generated image that
+  // fails keeps its ScreenError, so the job is settled as a policy block or a technical failure.
+  if (kind.type === "image") {
+    try {
+      await screenImage({ client: moderation(), bytes: buffer, mime: kind.mime, source, tenantId: workspace.id });
+    } catch (error) {
+      if (error instanceof ScreenError && source !== "generated") throw new AccessError(`"${name}": ${error.message}`, error.status);
+      throw error;
+    }
   }
   const stored = new File([buffer], `${checksum.slice(0, 16)}.${kind.ext}`, { type: kind.mime });
   const { file_uri } = await context.getBase44().asServiceRole.integrations.Core.UploadPrivateFile({ file: stored });

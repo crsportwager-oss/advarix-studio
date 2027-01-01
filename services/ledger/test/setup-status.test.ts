@@ -14,6 +14,7 @@ const context = (paymentsOk = true) => ({ getBase44: () => ({ asServiceRole: { p
 const allSet: Record<string, string> = {
   LEDGER_URL: 'https://ledger.example.com/', LEDGER_SHARED_SECRET: SECRET, APP_URL: 'https://studio.example.com',
   VAPID_PUBLIC_KEY: 'pub', VAPID_PRIVATE_KEY: 'priv', ADMIN_ALERT_EMAILS: 'ops@example.com, owner@example.com',
+  OPENAI_MODERATION_KEY: 'sk-moderation-0123456789abcdef',
 };
 const minutesAgo = (m: number) => new Date(Date.now() - m * 60000).toISOString();
 function facts(over: { secrets?: Record<string, string | undefined>; health?: () => Promise<Response>; prices?: () => Promise<unknown>; vapid?: () => Promise<unknown>; payments?: boolean; tickRuns?: () => Promise<unknown[]>; legalPages?: Record<string, { raw: string }> } = {}) {
@@ -49,13 +50,13 @@ describe('setup status', () => {
     expect(required.every((i: any) => i.fix === null)).toBe(true);
     // Optional formats and Meta are "off", not gaps.
     expect(items.filter((i: any) => i.optional).map((i: any) => [i.id, i.status])).toEqual([['stripe_renewals', 'off'], ['video_key', 'off'], ['voice_key', 'off'], ['meta_app', 'off'], ['google_ads', 'off'], ['tiktok', 'off']]);
-    expect(setupSummary(items)).toEqual({ done: 11, total: 11, problems: 0, off: 6 });
+    expect(setupSummary(items)).toEqual({ done: 12, total: 12, problems: 0, off: 6 });
     expect(f.calls).toEqual(['https://ledger.example.com/health']);
   });
 
   it('never puts secret values in the result', async () => {
     const out = JSON.stringify([await facts().run(), setupChecklist(await facts().run())]);
-    for (const k of ['LEDGER_SHARED_SECRET', 'VAPID_PRIVATE_KEY']) expect(out).not.toContain(allSet[k]);
+    for (const k of ['LEDGER_SHARED_SECRET', 'VAPID_PRIVATE_KEY', 'OPENAI_MODERATION_KEY']) expect(out).not.toContain(allSet[k]);
     expect(out).not.toContain('ops@example.com');
   });
 
