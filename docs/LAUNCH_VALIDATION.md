@@ -43,7 +43,7 @@ Where each Section 30 check stands, as of 2027-01-01. **Automated** means a test
 | Terms of service, privacy policy, refund policy and acceptable use policy, reviewed by a lawyer | **Owner + lawyer** (Blockers #8, #17) |
 | Content safety: block sexual content involving minors, non-consensual intimate imagery and deceptive impersonation | **Built; automated** (`contentSafety.test.ts`, `moderation.test.ts`). The image check needs `OPENAI_MODERATION_KEY` (owner). See below |
 | Customer data export and account deletion | Built; automated (`workspace-export.test.ts`, `account-deletion.test.ts`, `workspace-deletion.test.ts`, `erasure.test.ts`) |
-| Backup and restore test for the credit ledger | Built (`restoreDrill.test.ts`); **run the drill on the real ledger** once it's deployed (`docs/DEPLOY.md`) |
+| Backup and restore test for the credit ledger | **Passed on the real ledger, 2027-01-01 (owner run, `"ok": true`)**. Repeat monthly and after any change of host. Automated: `restoreDrill.test.ts` (`docs/DEPLOY.md`) |
 | Meta data deletion: callback, status page, and Disconnect cancelling access at Meta | **Passed on the live app, 2027-01-01 (owner test)**: Disconnect removed Advarix Studio from the test account's Apps and websites; a deletion request from Facebook opened Studio's status page showing Completed. Automated: `metaDeletion.test.ts`, `metaRevoke.test.ts` |
 | Platform data erased 30 days after disconnecting | Built and running on the live app (Setup status shows the step, no failures). Automated: `platformDataCleanup.test.ts`; the first real erase happens 30 days after a disconnect |
 | Spelling of the product name | Checked: "Advarix" everywhere, no misspellings in the code or docs. A trademark search is for you or your lawyer |

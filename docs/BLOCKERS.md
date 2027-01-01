@@ -6,7 +6,7 @@ Each item stops one or more sections from being marked done. Steps to resolve ar
 |---|---|---|---|---|
 | 1 | ~~Claude cannot push to this repository~~ **Resolved 2026-12-31:** the code lives at `crsportwager-oss/advarix-studio`, which Claude can push to | — | — | — |
 | 2 | ~~No Base44 app connected~~ **Resolved 2027-01-01 (owner report):** the app is on Base44 and Setup status shows the ledger, shared secret, app address, alert emails and image safety check as Done | — | — | Still open: a staging app, and re-checking `BASE44_LAYOUT.md`'s unverified capabilities on the real app |
-| 3 | ~~Ledger host and PostgreSQL not provisioned~~ **Resolved 2027-01-01 (owner report):** the ledger is deployed and answers the app | — | — | Still open: the restore drill (`docs/BASE44_SETUP.md` part 6) |
+| 3 | ~~Ledger host and PostgreSQL not provisioned~~ **Resolved 2027-01-01 (owner report):** the ledger is deployed and answers the app | — | — | Restore drill passed 2027-01-01; repeat monthly |
 | 4 | No payment provider account (see 16) | 42, 38 | Owner | Create the account (for example Stripe) and add test keys as secrets. Then build checkout and verified webhooks calling `creditFromPayment` |
 | 5 | No AI provider accounts or verified terms | 9, 10, 16–30 | Owner | For each chosen provider: account, API key in secrets, and confirmed pricing, limits, commercial-use and data-retention terms recorded in `PROVIDERS.md` |
 | 6 | No object storage / CDN | 32, 16–30 | Owner | Confirm whether Base44 storage meets Section 32; if not, provide a bucket and CDN |

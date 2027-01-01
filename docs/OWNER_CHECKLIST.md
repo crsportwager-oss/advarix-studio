@@ -6,7 +6,7 @@ Items marked **Needed first** block the next wave. Never paste a secret into cha
 |---|---|---|---|
 | 1 | ~~GitHub write access for Claude~~ **Done:** code is at `crsportwager-oss/advarix-studio` | — | — |
 | 2 | ~~Base44 app connected~~ **Done 2027-01-01** (Setup status: Done). Still to do: a staging app, if your plan allows | — | — |
-| 3 | ~~Ledger hosting~~ **Done 2027-01-01**. Still to do: test the backup with the restore drill (`docs/BASE44_SETUP.md` part 6), then monthly | Before launch | — |
+| 3 | ~~Ledger hosting~~ **Done 2027-01-01**. Backup test passed 2027-01-01. Repeat it monthly (`docs/BASE44_SETUP.md` part 6) | Before launch | — |
 | 4 | Payment provider account (for example Stripe) with test keys, and Connect for the marketplace | Wave 2 | Payments go through Base44's payments module, so no Stripe API key is needed. With Stripe, set `STRIPE_WEBHOOK_SECRET` for renewals (`docs/STRIPE_RENEWALS_SETUP.md`) |
 | 5 | AI provider accounts and keys for your first image, video, voice and music providers, with confirmed commercial terms | Wave 3 | One per provider |
 | 6 | Object storage and CDN (if Base44 storage isn't enough) | Wave 1 | Bucket credentials |
