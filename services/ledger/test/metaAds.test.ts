@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 // @ts-expect-error plain JavaScript module from the Base44 app
 import { META, connectUrl, decryptToken, encryptToken, metaClient, publishPaused, sha256Hex, signState, toMinorUnits, verifyState } from '../../../src/lib/providers/meta-ads.js';
 // @ts-expect-error plain JavaScript module from the Base44 app
-import { completeConnect, connectionView, sendAdToMeta } from '../../../src/lib/meta-publishing.js';
+import { advanceMetaPublish, completeConnect, connectionView, sendAdToMeta } from '../../../src/lib/meta-publishing.js';
 
 type Rec = Record<string, any>;
 const SECRET = 'app-secret-0123456789abcdef';
@@ -19,6 +19,7 @@ function fakeEntities(seed: Record<string, Rec[]> = {}) {
     filter: async (q: Rec, _s?: string, limit = 50) => (store[name] ?? []).filter((r) => matches(r, q)).slice(0, limit).map((r) => ({ ...r })),
     create: async (r: Rec) => { const rec = { id: `${name}_${++n}`, created_date: new Date(NOW).toISOString(), ...r }; (store[name] ??= []).push(rec); return { ...rec }; },
     update: async (id: string, patch: Rec) => { const r = (store[name] ?? []).find((x) => x.id === id)!; Object.assign(r, patch); return { ...r }; },
+    get: async (id: string) => { const r = (store[name] ?? []).find((x) => x.id === id); return r ? { ...r } : null; },
   });
   return { store, entities: new Proxy({}, { get: (_t, name: string) => handler(name) }) as Rec };
 }
@@ -124,6 +125,7 @@ function happyMeta(over: Array<[RegExp, (c: Call) => unknown]> = []) {
     [/POST .*\/adimages$/, () => ({ images: { x: { hash: `hash${++images}` } } })],
     [/POST .*\/adcreatives$/, () => ({ id: `cr${++creatives}` })],
     [/POST .*\/ads$/, () => ({ id: `ad${++ads}` })],
+    [/POST .*\/advideos$/, () => ({ id: 'vid1' })],
     [/DELETE .*\/camp1$/, () => ({ success: true })],
   ]);
 }
@@ -134,7 +136,7 @@ describe('publishing, paused', () => {
     const client = metaClient({ token: 'T', appSecret: SECRET, fetchFn: meta.fetchFn });
     const images = [{ id: 'sq', name: 'hero.jpg', bytes: new Uint8Array([1]).buffer }, { id: 'tall', name: 'story.jpg', bytes: new Uint8Array([2]).buffer }];
     const created = await publishPaused({ client, accountId: 'act_1', pageId: '55', ad: AD, images, dailyBudgetMinor: 2000, countries: ['CA'] });
-    expect(created).toEqual({ campaign_id: 'camp1', adset_id: 'set1', ad_ids: ['ad1', 'ad2'], creative_ids: ['cr1', 'cr2'] });
+    expect(created).toEqual({ campaign_id: 'camp1', adset_id: 'set1', ad_ids: ['ad1', 'ad2'], creative_ids: ['cr1', 'cr2'], pending_videos: [] });
     const posts = meta.calls.filter((c) => c.method === 'POST');
     const campaign = posts[0]!.params;
     expect(campaign.get('status')).toBe('PAUSED');
@@ -226,7 +228,6 @@ describe('sending an ad', () => {
     const cases: Array<[Rec, RegExp]> = [
       [{ ad: { ...AD, platforms: ['google'] } }, /isn't set up for Meta/],
       [{ ad: { ...AD, headline: '' } }, /Fix these first: Add the headline/],
-      [{ chosen: [VIDEO] }, /takes images for now/],
       [{ input: { notSpecialCategory: false } }, /special ad category/],
       [{ input: { countries: ['Canada'] } }, /two-letter codes/],
       [{ conn: await connected({ currency: 'XYZ' }) }, /isn't supported yet/],
@@ -246,5 +247,98 @@ describe('sending an ad', () => {
     expect(result.publish).toMatchObject({ status: 'failed', cleaned_up: true, ads_manager_url: null });
     expect(result.publish.error_message).toMatch(/Page not allowed/);
     expect(store.AdPublish![0]).toMatchObject({ status: 'failed', campaign_id: 'camp1' });
+  });
+});
+
+describe('sending videos', () => {
+  const conn = async () => ({
+    id: 'conn1', tenant_id: 'ws1', platform: 'meta', status: 'connected', token_encrypted: await encryptToken('TOKEN', KEY),
+    token_expires_at: new Date(NOW + 30 * 86_400_000).toISOString(), ad_account_id: 'act_1', currency: 'CAD', page_id: '55',
+  });
+  const AD_V = { ...AD, asset_ids: ['sq', 'v'] };
+  const sending = (over: Rec = {}) => ({
+    id: 'pub1', tenant_id: 'ws1', ad_id: 'ad1', status: 'sending', ad_account_id: 'act_1', campaign_id: 'camp1', adset_id: 'set1',
+    ad_ids: ['ad1'], pending_videos: [{ asset_id: 'v', name: 'clip.mp4', video_id: 'vid1' }], created_date: new Date(NOW).toISOString(), last_checked_at: null, ...over,
+  });
+  const videoMeta = (status: () => string, over: Array<[RegExp, (c: Call) => unknown]> = []) => {
+    let ads = 10;
+    return fakeMeta([
+      ...over,
+      [/GET .*\/vid1$/, () => ({ status: { video_status: status() } })],
+      [/GET .*\/vid1\/thumbnails$/, () => ({ data: [{ uri: 'https://scontent.example/t2.jpg', is_preferred: false }, { uri: 'https://scontent.example/t1.jpg', is_preferred: true }] })],
+      [/POST .*\/adcreatives$/, () => ({ id: 'crv' })],
+      [/POST .*\/ads$/, () => ({ id: `ad${++ads}` })],
+      [/DELETE .*\/camp1$/, () => ({ success: true })],
+    ]);
+  };
+
+  it('makes the image ads at once and hands Meta the video link, then waits', async () => {
+    const { store, entities } = fakeEntities();
+    const meta = happyMeta();
+    const r = await sendAdToMeta({ entities, workspaceId: 'ws1', ad: AD_V, chosen: [SQ, VIDEO], bannedTerms: [], conn: await conn(), settings: SETTINGS, input: { dailyBudget: 20, countries: ['CA'], notSpecialCategory: true }, email: 'owner@example.com', fetchFn: meta.fetchFn, now: NOW });
+    expect(r.publish).toMatchObject({ status: 'sending', ad_count: 1, videos_processing: 1, ads_manager_url: null });
+    const upload = meta.calls.find((c) => c.url.endsWith('/advideos'))!;
+    expect(upload.params.get('file_url')).toBe('https://files.example/v.mp4');
+    expect(store.AdPublish![0]).toMatchObject({ status: 'sending', pending_videos: [{ asset_id: 'v', name: 'clip.mp4', video_id: 'vid1' }], asset_ids: ['sq', 'v'] });
+    expect(meta.calls.some((c) => c.url.includes('vid.mp4'))).toBe(false);
+  });
+
+  it('adds the paused video ad once Meta has processed it, and finishes the send', async () => {
+    let status = 'processing';
+    const meta = videoMeta(() => status);
+    const { store, entities } = fakeEntities({ AdPublish: [sending()] });
+    const c = await conn();
+    const first = await advanceMetaPublish({ entities, publish: store.AdPublish![0], ad: AD_V, conn: c, settings: SETTINGS, fetchFn: meta.fetchFn, now: NOW + 60_000 });
+    expect(first).toMatchObject({ status: 'sending', ad_ids: ['ad1'] });
+    // Checked again within 5 seconds: nothing is asked of Meta.
+    const calls = meta.calls.length;
+    expect(await advanceMetaPublish({ entities, publish: store.AdPublish![0], ad: AD_V, conn: c, settings: SETTINGS, fetchFn: meta.fetchFn, now: NOW + 62_000 })).toBeNull();
+    expect(meta.calls).toHaveLength(calls);
+    status = 'ready';
+    const done = await advanceMetaPublish({ entities, publish: store.AdPublish![0], ad: AD_V, conn: c, settings: SETTINGS, fetchFn: meta.fetchFn, now: NOW + 120_000 });
+    expect(done).toMatchObject({ status: 'paused', ad_ids: ['ad1', 'ad11'], pending_videos: [] });
+    const spec = JSON.parse(meta.calls.find((x) => x.url.endsWith('/adcreatives'))!.params.get('object_story_spec')!);
+    expect(spec).toEqual({ page_id: '55', video_data: { video_id: 'vid1', image_url: 'https://scontent.example/t1.jpg', message: 'Glow all day.', title: 'Meet the serum', call_to_action: { type: 'SHOP_NOW', value: { link: AD.destination_url } } } });
+    expect(meta.calls.find((x) => x.url.endsWith('/ads'))!.params.get('status')).toBe('PAUSED');
+    expect(meta.calls.find((x) => x.url.endsWith('/ads'))!.params.get('adset_id')).toBe('set1');
+  });
+
+  it('deletes the campaign when Meta can\'t process the video, or takes too long', async () => {
+    for (const [status, at, msg] of [['error', NOW + 60_000, /couldn't process clip\.mp4/], ['processing', NOW + 31 * 60_000, /within 30 minutes/]] as const) {
+      const meta = videoMeta(() => status);
+      const { store, entities } = fakeEntities({ AdPublish: [sending()] });
+      const r = await advanceMetaPublish({ entities, publish: store.AdPublish![0], ad: AD_V, conn: await conn(), settings: SETTINGS, fetchFn: meta.fetchFn, now: at });
+      expect(r).toMatchObject({ status: 'failed', cleaned_up: true, pending_videos: [] });
+      expect(r.error_message).toMatch(msg);
+      expect(meta.calls.at(-1)).toMatchObject({ method: 'DELETE', url: expect.stringMatching(/\/camp1$/) });
+    }
+  });
+
+  it('retries after Meta is busy, without making the ad twice', async () => {
+    let busy = true;
+    const meta = videoMeta(() => 'ready', [[/POST .*\/ads$/, () => (busy ? metaError(503, { message: 'Service temporarily unavailable', code: 2 }) : { id: 'ad20' })]]);
+    const { store, entities } = fakeEntities({ AdPublish: [sending()] });
+    const c = await conn();
+    const first = await advanceMetaPublish({ entities, publish: store.AdPublish![0], ad: AD_V, conn: c, settings: SETTINGS, fetchFn: meta.fetchFn, now: NOW + 60_000 });
+    expect(first).toMatchObject({ status: 'sending', ad_ids: ['ad1'], pending_videos: [{ video_id: 'vid1' }] });
+    busy = false;
+    const second = await advanceMetaPublish({ entities, publish: store.AdPublish![0], ad: AD_V, conn: c, settings: SETTINGS, fetchFn: meta.fetchFn, now: NOW + 70_000 });
+    expect(second).toMatchObject({ status: 'paused', ad_ids: ['ad1', 'ad20'] });
+    expect(meta.calls.filter((x) => x.method === 'POST' && x.url.endsWith('/ads') ).length).toBe(2);
+  });
+
+  it('lets only one check work on a send at a time', async () => {
+    const meta = videoMeta(() => 'ready');
+    const { store, entities } = fakeEntities({ AdPublish: [sending()] });
+    const c = await conn();
+    const realUpdate = entities.AdPublish.update;
+    // Another check claims it between our claim and our re-read.
+    let first = true;
+    const racing = new Proxy(entities, { get: (t, name: string) => (name !== 'AdPublish' ? t[name] : {
+      ...t.AdPublish,
+      update: async (id: string, patch: Rec) => { const r = await realUpdate(id, patch); if (first && patch.check_claim) { first = false; await realUpdate(id, { check_claim: 'other-check' }); } return r; },
+    }) });
+    expect(await advanceMetaPublish({ entities: racing, publish: store.AdPublish![0], ad: AD_V, conn: c, settings: SETTINGS, fetchFn: meta.fetchFn, now: NOW + 60_000 })).toBeNull();
+    expect(meta.calls).toHaveLength(0);
   });
 });

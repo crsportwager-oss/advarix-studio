@@ -2,6 +2,7 @@
 
 export const TICK_STEPS = {
   videos: "Finishing videos",
+  metaVideos: "Finishing Meta video ads",
   reminders: "Due-date reminders",
   escalations: "Escalations",
   digests: "Summary emails",

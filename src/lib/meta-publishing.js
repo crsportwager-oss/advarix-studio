@@ -1,10 +1,14 @@
 // The steps behind connecting Meta and sending an ad to it, with every outside dependency passed in
 // (entities, the Meta client, file downloads), so they're tested end to end against a fake Meta.
 import { checkAdFor } from "@/lib/ad-specs";
-import { META, MetaError, decryptToken, encryptToken, exchangeCode, metaClient, publishPaused, sha256Hex, toMinorUnits, verifyState } from "@/lib/providers/meta-ads";
+import { META, MetaError, createVideoAd, decryptToken, encryptToken, exchangeCode, metaClient, publishPaused, sha256Hex, toMinorUnits, verifyState } from "@/lib/providers/meta-ads";
 
 const DAY = 24 * 3600 * 1000;
-export const SEND_LOCK_MINUTES = 10;
+// A send with videos stays "sending" while Meta processes them; after this it's stopped and deleted.
+export const VIDEO_DEADLINE_MINUTES = 30;
+// A second send of the same ad is refused while one is under way (videos included).
+export const SEND_LOCK_MINUTES = VIDEO_DEADLINE_MINUTES + 10;
+export const MIN_CHECK_SECONDS = 5;
 
 export const metaConnectionOf = async (entities, workspaceId) =>
   (await entities.AdAccountConnection.filter({ tenant_id: workspaceId, platform: "meta" }, "-created_date", 5)).find((c) => c.tenant_id === workspaceId) ?? null;
@@ -79,7 +83,7 @@ export const adsManagerUrl = (accountId, campaignId) =>
   `https://adsmanager.facebook.com/adsmanager/manage/campaigns?act=${encodeURIComponent(accountNumber(accountId))}${campaignId ? `&selected_campaign_ids=${encodeURIComponent(campaignId)}` : ""}`;
 
 export const publishView = (p) => ({
-  id: p.id, status: p.status, campaign_id: p.campaign_id ?? null, ad_count: (p.ad_ids ?? []).length,
+  id: p.id, status: p.status, campaign_id: p.campaign_id ?? null, ad_count: (p.ad_ids ?? []).length, videos_processing: (p.pending_videos ?? []).length,
   daily_budget_minor: p.daily_budget_minor ?? null, currency: p.currency ?? "", countries: p.countries ?? [],
   error_message: p.error_message ?? null, cleaned_up: p.cleaned_up ?? null, sent_by_email: p.sent_by_email ?? null,
   created_date: p.created_date ?? null, finished_at: p.finished_at ?? null,
@@ -97,7 +101,8 @@ export async function sendAdToMeta({ entities, workspaceId, ad, chosen, bannedTe
   if (!check.ready) throw new MetaError("setup", `Fix these first: ${check.errors.map((e) => e.message).join(" ")}`);
   const fit = new Set(check.placements.flatMap((p) => p.assets));
   const images = chosen.filter((a) => fit.has(a.id) && a.type === "image");
-  if (!images.length) throw new MetaError("setup", "Sending to Meta takes images for now. Choose an image that fits Feed or Stories (videos are coming next).");
+  const videos = chosen.filter((a) => fit.has(a.id) && a.type === "video");
+  if (!images.length && !videos.length) throw new MetaError("setup", "Choose an image or video that fits Feed or Stories.");
   const client = await clientFor(conn, settings, { fetchFn, now });
   if (!conn.ad_account_id || !conn.page_id) throw new MetaError("setup", "Choose the ad account and Page in Settings first.");
   if (!input.notSpecialCategory) throw new MetaError("setup", "Confirm the ad isn't about credit, jobs, housing, or social issues, elections or politics. Those need Meta's special ad category, which Studio doesn't send yet.");
@@ -110,7 +115,7 @@ export async function sendAdToMeta({ entities, workspaceId, ad, chosen, bannedTe
 
   const publish = await entities.AdPublish.create({
     tenant_id: workspaceId, project_id: ad.project_id, ad_id: ad.id, platform: "meta", status: "sending", ad_account_id: conn.ad_account_id,
-    daily_budget_minor: dailyBudgetMinor, currency: conn.currency, countries, asset_ids: images.map((a) => a.id), ad_ids: [], sent_by_email: email,
+    daily_budget_minor: dailyBudgetMinor, currency: conn.currency, countries, asset_ids: [...images, ...videos].map((a) => a.id), ad_ids: [], pending_videos: [], sent_by_email: email,
   });
   const save = (patch) => entities.AdPublish.update(publish.id, patch);
   try {
@@ -118,9 +123,14 @@ export async function sendAdToMeta({ entities, workspaceId, ad, chosen, bannedTe
     for (const a of images) files.push({ id: a.id, name: a.name, bytes: await fetchBytes(a.preview_url, fetchFn) });
     const created = await publishPaused({
       client, accountId: conn.ad_account_id, pageId: conn.page_id, ad, images: files, dailyBudgetMinor, countries,
-      onStep: (c) => save({ campaign_id: c.campaign_id ?? "", adset_id: c.adset_id ?? "", ad_ids: c.ad_ids }),
+      videos: videos.map((a) => ({ id: a.id, name: a.name, url: a.preview_url })),
+      onStep: (c) => save({ campaign_id: c.campaign_id ?? "", adset_id: c.adset_id ?? "", ad_ids: c.ad_ids, pending_videos: c.pending_videos }),
     });
-    const done = await save({ status: "paused", campaign_id: created.campaign_id, adset_id: created.adset_id, ad_ids: created.ad_ids, finished_at: new Date(now).toISOString() });
+    const waiting = created.pending_videos.length > 0;
+    const done = await save({
+      status: waiting ? "sending" : "paused", campaign_id: created.campaign_id, adset_id: created.adset_id, ad_ids: created.ad_ids,
+      pending_videos: created.pending_videos, last_checked_at: new Date(now).toISOString(), ...(waiting ? {} : { finished_at: new Date(now).toISOString() }),
+    });
     return { publish: publishView({ ...publish, ...done }) };
   } catch (error) {
     const created = error?.created ?? {};
@@ -131,4 +141,62 @@ export async function sendAdToMeta({ entities, workspaceId, ad, chosen, bannedTe
     });
     return { publish: publishView({ ...publish, ...failed }) };
   }
+}
+
+/**
+ * Moves a send with videos along: for each video Meta has finished processing, adds its paused ad. When
+ * none is left, the send is done ("paused"). A video Meta couldn't process, or a send past the deadline,
+ * fails the whole send and deletes the campaign. Returns the updated record, or null when there was
+ * nothing to do (not sending, no videos waiting, or checked under MIN_CHECK_SECONDS ago).
+ */
+export async function advanceMetaPublish({ entities, publish: current, ad, conn, settings, fetchFn = fetch, now = Date.now(), minCheckSeconds = MIN_CHECK_SECONDS }) {
+  let publish = current;
+  let pending = publish.pending_videos ?? [];
+  if (publish.status !== "sending" || !pending.length) return null;
+  if (publish.last_checked_at && now - Date.parse(publish.last_checked_at) < minCheckSeconds * 1000) return null;
+  // Claim this check, so the open page and the background run never add the same video's ad twice.
+  const claim = crypto.randomUUID();
+  await entities.AdPublish.update(publish.id, { check_claim: claim, last_checked_at: new Date(now).toISOString() });
+  const fresh = await entities.AdPublish.get(publish.id);
+  if (fresh?.check_claim !== claim) return null;
+  publish = { ...publish, ...fresh };
+  pending = publish.pending_videos ?? [];
+  if (publish.status !== "sending" || !pending.length) return null;
+  const save = async (patch) => ({ ...publish, ...(await entities.AdPublish.update(publish.id, patch)) });
+  const fail = async (message, client) => {
+    const cleaned = client && publish.campaign_id ? Boolean(await client.remove(publish.campaign_id)) : false;
+    return save({ status: "failed", error_message: message.slice(0, 500), cleaned_up: publish.campaign_id ? cleaned : null, pending_videos: [], finished_at: new Date(now).toISOString() });
+  };
+  let client;
+  try {
+    client = await clientFor(conn, settings, { fetchFn, now });
+  } catch (error) {
+    if (now - Date.parse(publish.created_date) > VIDEO_DEADLINE_MINUTES * 60_000) return fail(`${error.message} The videos couldn't be finished. Delete the paused campaign in Ads Manager if it's still there.`, null);
+    return save({ last_checked_at: new Date(now).toISOString() });
+  }
+  if (now - Date.parse(publish.created_date) > VIDEO_DEADLINE_MINUTES * 60_000) {
+    return fail(`Meta didn't finish processing the video within ${VIDEO_DEADLINE_MINUTES} minutes, so the campaign was deleted. Try sending again.`, client);
+  }
+  if (!ad || !conn.page_id) return fail("The ad or the chosen Page is no longer available, so the campaign was deleted.", client);
+  // Videos still waiting for their ad; each one leaves this list, and the record, as soon as its ad exists.
+  let remaining = [...pending];
+  const adIds = [...(publish.ad_ids ?? [])];
+  try {
+    for (const v of pending) {
+      const status = await client.videoStatus(v.video_id);
+      if (status === "error") return fail(`Meta couldn't process ${v.name}, so the campaign was deleted. Check the video plays, then send again.`, client);
+      if (status === "processing") continue;
+      const made = await createVideoAd({ client, accountId: publish.ad_account_id, pageId: conn.page_id, adsetId: publish.adset_id, ad, videoId: v.video_id, name: v.name });
+      adIds.push(made.ad_id);
+      remaining = remaining.filter((p) => p.video_id !== v.video_id);
+      // Saved straight away, so a later retry never makes the same video's ad twice.
+      await entities.AdPublish.update(publish.id, { ad_ids: adIds, pending_videos: remaining });
+    }
+  } catch (error) {
+    // Meta busy or unreachable: try again on the next check (until the deadline).
+    if (error instanceof MetaError && error.kind === "technical") return save({ ad_ids: adIds, pending_videos: remaining, last_checked_at: new Date(now).toISOString() });
+    return fail(`${error?.message ?? "Adding the video ad failed."} The campaign was deleted.`, client);
+  }
+  if (remaining.length) return save({ ad_ids: adIds, pending_videos: remaining, last_checked_at: new Date(now).toISOString() });
+  return save({ status: "paused", ad_ids: adIds, pending_videos: [], last_checked_at: new Date(now).toISOString(), finished_at: new Date(now).toISOString() });
 }

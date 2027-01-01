@@ -14,6 +14,7 @@ import { verifyTick } from "@/lib/tick-auth.server";
 import { runWorkspaceErasure } from "@/lib/workspace-deletion.server";
 import { runAccountErasures } from "@/lib/account-deletion.server";
 import { runTickSteps } from "@/lib/tick-run.server";
+import { runMetaSweep } from "@/lib/meta-sweep.server";
 import { runVideoSweep } from "@/lib/video-jobs.server";
 import { ledger } from "@/lib/ledger.server";
 import { serviceEntities } from "@/lib/workspace.server";
@@ -30,6 +31,7 @@ async function run({ context }) {
       steps: [
         // Videos first: a finished video is saved and charged even when nobody has the page open.
         ["videos", () => runVideoSweep({ context, entities: deps.entities, ledger })],
+        ["metaVideos", () => runMetaSweep({ entities: deps.entities })],
         ["reminders", () => runReminderSweep(deps)],
         ["escalations", () => runEscalationSweep(deps)],
         ["digests", () => runDigestSweep(deps)],

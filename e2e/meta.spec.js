@@ -34,3 +34,19 @@ test("a ready ad is sent to Meta paused, after confirming the special categories
   expect(body).toContain('"US"');
   await expect(page.getByText(/Sent to Meta, paused: 2 ads/)).toBeVisible();
 });
+
+test("a send waiting on Meta's video processing says so and blocks a second send", async ({ page }) => {
+  const answers = JSON.parse(await import("node:fs").then((fs) => fs.readFileSync(new URL("./fixtures/server-answers.json", import.meta.url), "utf8")));
+  const meta = structuredClone(answers.getMetaConnection);
+  meta.publishes.unshift({ ...meta.publishes[0], id: "pub3", status: "sending", ad_count: 1, videos_processing: 1, ads_manager_url: null, finished_at: null });
+  await page.route("**/_serverFn/**", async (route) => {
+    const id = new URL(route.request().url()).pathname.split("/_serverFn/")[1];
+    const name = JSON.parse(Buffer.from(decodeURIComponent(id), "base64url").toString()).export.split("_createServerFn")[0];
+    return name === "getMetaConnection" ? route.fulfill({ json: { result: meta } }) : route.fallback();
+  });
+  await page.goto(`/w/${T}/projects/${P}?tab=ads`);
+  await settle(page);
+  await page.getByRole("button", { name: /Spring serum launch/ }).click();
+  await expect(page.getByText("Sending: 1 ad made, 1 video still processing in Meta. Its ad is added when Meta finishes (usually a few minutes).")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Send to Meta, paused" })).toBeDisabled();
+});

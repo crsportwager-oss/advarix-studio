@@ -61,15 +61,17 @@ An owner or admin connects the workspace's Meta account in **Settings → Meta a
 Studio then creates, all **PAUSED**:
 - a campaign (Traffic objective)
 - an ad set (the budget, the countries, people 18 and over, optimised for link clicks)
-- one ad per image that fits Feed or Stories
+- one ad per image or video that fits Feed or Stories
 
-Nothing runs or spends until the customer turns it on in Ads Manager, where they can change anything first. Meta charges the customer's ad account; Studio credits aren't used. If any step fails, Studio deletes the campaign it made and records whether that worked. Videos aren't sent yet.
+Images are uploaded straight away. For a video, Meta fetches it from a short-lived link and processes it, which usually takes a few minutes. Its paused ad is added once Meta finishes: the open Ads tab checks every 10 seconds, and the 15-minute background run checks too. If Meta can't process a video, or it isn't ready within 30 minutes, the whole campaign is deleted and the send is marked failed, so nothing half-made is left. Each check claims the send first, so two checks never add the same video's ad twice, and a busy Meta is simply tried again on the next check. Meta makes the video's thumbnail (video ads need one).
+
+Nothing runs or spends until the customer turns it on in Ads Manager, where they can change anything first. Meta charges the customer's ad account; Studio credits aren't used. If any step fails, Studio deletes the campaign it made and records whether that worked.
 
 Safety:
 - The access token is stored only encrypted (AES-GCM, key in `META_TOKEN_KEY`) and never reaches the browser. Calls carry `appsecret_proof`.
 - Sign-in uses a signed, 15-minute, one-time state tied to the workspace. The person must still be an owner or admin when Meta sends them back.
 - Only owners and admins can connect or send, because sending sets a budget.
-- A second send of the same ad is refused for 10 minutes while one is under way.
+- A second send of the same ad is refused while one is under way (up to 40 minutes, covering video processing).
 - Budgets are converted only for currencies whose smallest unit is confirmed (`CURRENCY_UNITS` in `src/lib/providers/meta-ads.js`); other currencies are refused.
 
 To switch it on:

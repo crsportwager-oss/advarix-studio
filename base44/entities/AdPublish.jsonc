@@ -21,6 +21,13 @@
     "currency": { "type": "string", "description": "Currency" },
     "countries": { "type": "array", "items": { "type": "string" }, "description": "Countries targeted (ISO codes)" },
     "asset_ids": { "type": "array", "items": { "type": "string" }, "description": "Files sent" },
+    "pending_videos": {
+      "type": "array",
+      "description": "Videos Meta is still processing; each gets its paused ad once ready",
+      "items": { "type": "object", "properties": { "asset_id": { "type": "string" }, "name": { "type": "string" }, "video_id": { "type": "string" } } }
+    },
+    "last_checked_at": { "type": "string", "format": "date-time", "description": "Last check on the videos" },
+    "check_claim": { "type": "string", "description": "Which check is working on it, so two never add the same ad" },
     "error_message": { "type": "string", "description": "Why it failed" },
     "cleaned_up": { "type": "boolean", "description": "After a failure: whether what was created was deleted again" },
     "sent_by_email": { "type": "string", "description": "Member who sent it" },
