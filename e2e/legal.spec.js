@@ -13,7 +13,11 @@ test("the data deletion page opens without signing in, and links to the other pa
   expect((await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]).analyze()).violations).toEqual([]);
   await page.screenshot({ path: "test-results/legal-data-deletion.png", fullPage: true });
   await page.getByRole("link", { name: "Privacy policy" }).click();
-  await expect(page.getByText("The privacy policy hasn't been published yet.")).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Advarix Studio Privacy Policy" })).toBeVisible();
+  expect((await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]).analyze()).violations).toEqual([]);
+  await page.screenshot({ path: "test-results/legal-privacy.png", fullPage: true });
+  await page.getByRole("link", { name: /Terms/ }).first().click();
+  await expect(page.getByText(/hasn't been published yet\./)).toBeVisible();
   expect((await page.goto("/api/public-routes/legal/secrets")).status()).toBe(404);
 });
 
