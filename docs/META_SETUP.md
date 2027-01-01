@@ -175,22 +175,22 @@ In Ads Manager, **delete the test campaigns**. Studio won't turn them on, but yo
 
 Until this is done, your customers can't connect: only people with a role on your app can.
 
+**Use `docs/META_APP_REVIEW.md`:** it has a checklist, ready-to-paste text for each permission, the reviewer account, test instructions and a screen-recording script.
+
 1. **Business verification.** In the app's dashboard (or Meta Business Suite → Security Centre), verify your business. Meta asks for official business documents. Advanced Access needs a verified business.
 2. **Request Advanced Access** for each of the five permissions in Part 3. Open **App Review → Permissions and Features**. For each permission, Meta asks:
    - **How the app uses it.** You can adapt the "Why Studio needs it" column from Part 3, for example: "Advarix Studio lets a business create ads from its own images and videos and sends them to its own Meta ad account as paused campaigns, which the business reviews and turns on in Ads Manager."
    - **A screen recording** of the flow. Record Part 6.1 to 6.3: connecting, choosing the ad account and Page, sending a paused ad, and showing it in Ads Manager. Show where each permission is used.
    - **Test instructions and a way for Meta to sign in to Studio.** Create a test user in Studio with a workspace that has a ready ad, and give Meta those sign-in details in the review form (not in chat or email).
 3. Fill in these under **App settings → Basic**. Meta won't accept a submission without them.
-   - **Privacy Policy URL:** `<APP_URL>/api/public-routes/legal/privacy`
-   - **Terms of Service URL:** `<APP_URL>/api/public-routes/legal/terms`
-   - **User data deletion:** choose **Data deletion callback URL** and enter `<APP_URL>/api/public-routes/meta/deletion`. When someone removes the app in Facebook and asks for their data to be deleted, Meta sends the request there; Studio deletes what it holds for them and gives Meta a confirmation code and a status page to show them. (If Meta only offers an instructions link, use `<APP_URL>/api/public-routes/legal/privacy#data-deletion`.)
+   - **Privacy Policy URL:** `<APP_URL>/privacy` (the app must be Public for reviewers to open it)
+   - **Terms of Service URL:** leave blank if Meta marks it optional; don't use Studio's terms page until your terms are written
+   - **User data deletion:** choose **Data deletion callback URL** and enter `<APP_URL>/api/public-routes/meta/deletion`. When someone removes the app in Facebook and asks for their data to be deleted, Meta sends the request there; Studio deletes what it holds for them and gives Meta a confirmation code and a status page to show them. (If Meta only offers an instructions link, use `<APP_URL>/privacy#data-deletion`.)
    - an **app icon** and a **category**
 
-   The privacy policy and terms need your text first (see "Privacy policy and terms" on the Setup status page). The data deletion page is already written.
+   The privacy policy is published; the terms still need your text. The data deletion page is already written.
 
-   **Passed on the live app on 2027-01-01.** Repeat it after any change to the Meta app or `META_APP_SECRET`.
-
-   **Test the deletion callback** once `META_APP_SECRET` is set, with a test Facebook account that connected Meta in a test workspace. In Facebook, open **Settings & privacy → Settings → Apps and websites**, remove Advarix Studio, then open the **Removed** tab, choose the app and **Send request** to delete your data (the menu names change from time to time). Facebook shows a confirmation code and a link: the link should open Studio's status page saying **Completed**, and the workspace's Settings should show Meta as not connected. If it says **Received**, the background run retries within 15 minutes.
+   **Test the deletion callback** once `META_APP_SECRET` is set, with a test Facebook account that connected Meta in a test workspace. In Facebook, open **Settings & privacy → Settings → Apps and websites**, remove Advarix Studio, then open the **Removed** tab, choose the app and **Send request** to delete your data (the menu names change from time to time). Facebook shows a confirmation code and a link: the link should open Studio's status page saying **Completed**, and the workspace's Settings should show Meta as not connected. If it says **Received**, the background run retries within 15 minutes. **Passed on the live app on 2027-01-01.** Repeat it after any change to the Meta app or `META_APP_SECRET`.
 4. Submit. Meta may come back with questions; answer in the App Review area.
 5. When approved, switch the app from **Development** to **Live** mode (the switch is at the top of the dashboard).
 6. **Marketing API access level:** Meta limits how many API calls a new app may make. If Meta offers a higher Marketing API access tier in App Review, request it once you have real customers sending ads.

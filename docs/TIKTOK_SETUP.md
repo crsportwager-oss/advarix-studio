@@ -39,7 +39,7 @@ Allow about 30 minutes of your time, plus TikTok's review of the app, which can 
      <APP_URL>/api/public-routes/tiktok/callback
      ```
      with Studio's real address in place of `<APP_URL>`, for example `https://studio.example.com/api/public-routes/tiktok/callback`. It must be https, with no space or slash at the end. If it's different by even one character, TikTok refuses the sign-in.
-   If the form asks for a **privacy policy** or **terms** address, use `<APP_URL>/api/public-routes/legal/privacy` and `<APP_URL>/api/public-routes/legal/terms` (they need your text first; see "Privacy policy and terms" on the Setup status page).
+   If the form asks for a **privacy policy** or **terms** address, use `<APP_URL>/privacy` (published; the app must be Public for reviewers to open it) and `<APP_URL>/api/public-routes/legal/terms` once your terms are written (that page says it isn't published until then).
 3. Under **Scope of permission**, tick what Studio uses:
 
    | Permission | Why Studio needs it |

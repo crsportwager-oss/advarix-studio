@@ -175,7 +175,7 @@ Two approvals are needed before customers can send to their real Google Ads acco
 
    Google may ask for a short design document with screenshots; the screenshots from Part 6 work. The review usually takes a few business days. Until it's approved, sending to a real account shows "The app's Google Ads developer token only works with test accounts so far. Use a test account, or apply for Basic Access in the API Center."
 2. **Publish the sign-in screen.** In Google Cloud's **OAuth consent screen** (or **Audience**), click **Publish app**. The Google Ads scope is a sensitive scope, so Google verifies the app first. Be ready with:
-   - a privacy policy page on Studio's domain: `<APP_URL>/api/public-routes/legal/privacy`, once your text is added (see "Privacy policy and terms" on the Setup status page)
+   - a privacy policy page on Studio's domain: `<APP_URL>/privacy` (published; the app must be Public for reviewers to open it)
    - a short video of the sign-in and a send
    - proof you own the domain
 
