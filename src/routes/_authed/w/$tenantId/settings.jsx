@@ -3,6 +3,7 @@ import { Link, createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { toast } from "sonner";
 import { GoogleConnection } from "@/components/studio/GoogleConnection";
+import { TikTokConnection } from "@/components/studio/TikTokConnection";
 import { MetaConnection } from "@/components/studio/MetaConnection";
 import { WorkspaceDataExport } from "@/components/studio/WorkspaceDataExport";
 import { WorkspaceDeletion } from "@/components/studio/WorkspaceDeletion";
@@ -61,6 +62,7 @@ function SettingsPage() {
 
         <MetaConnection tenantId={tenantId} />
         <GoogleConnection tenantId={tenantId} />
+        <TikTokConnection tenantId={tenantId} />
 
         {data.role === "owner" && <WorkspaceDataExport tenantId={tenantId} />}
         {data.role === "owner" && <WorkspaceDeletion tenantId={tenantId} workspaceName={data.workspace.name} />}

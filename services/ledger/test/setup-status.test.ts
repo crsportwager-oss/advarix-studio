@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 // @ts-expect-error plain JavaScript module from the Base44 app
 import { LEDGER_SCHEMA, STATUS_ORDER, setupChecklist, setupSummary } from '../../../src/lib/setup-status.js';
 // @ts-expect-error plain JavaScript module from the Base44 app
-import { googleFacts, metaFacts, setupFacts } from '../../../src/lib/setup-status.server.js';
+import { googleFacts, tiktokFacts, metaFacts, setupFacts } from '../../../src/lib/setup-status.server.js';
 // @ts-expect-error plain JavaScript module from the Base44 app
 import { LedgerError } from '../../../src/lib/ledger.server.js';
 
@@ -47,8 +47,8 @@ describe('setup status', () => {
     expect(required.every((i: any) => i.status === 'ok')).toBe(true);
     expect(required.every((i: any) => i.fix === null)).toBe(true);
     // Optional formats and Meta are "off", not gaps.
-    expect(items.filter((i: any) => i.optional).map((i: any) => [i.id, i.status])).toEqual([['video_key', 'off'], ['voice_key', 'off'], ['meta_app', 'off'], ['google_ads', 'off']]);
-    expect(setupSummary(items)).toEqual({ done: 10, total: 10, problems: 0, off: 4 });
+    expect(items.filter((i: any) => i.optional).map((i: any) => [i.id, i.status])).toEqual([['video_key', 'off'], ['voice_key', 'off'], ['meta_app', 'off'], ['google_ads', 'off'], ['tiktok', 'off']]);
+    expect(setupSummary(items)).toEqual({ done: 10, total: 10, problems: 0, off: 5 });
     expect(f.calls).toEqual(['https://ledger.example.com/health']);
   });
 
@@ -220,5 +220,32 @@ describe('Google Ads in setup status', () => {
     expect(JSON.stringify(f)).not.toMatch(/ddd|sss|kkk/);
     const m = await metaFacts({ read: () => undefined, entities, now: NOW, fetchImpl: async () => new Response('{}') });
     expect(m.failedSends7d).toBe(1);
+  });
+});
+
+describe('TikTok in setup status', () => {
+  const NOW = Date.parse('2027-01-01T12:00:00Z');
+  const base = { ledgerUrl: { set: true, https: true }, secretLength: 40, health: { reached: true, ok: true, database: 'ok', schema: LEDGER_SCHEMA }, signed: 'ok', appUrl: { set: true, valid: true }, prices: [], push: 'ok', alertEmails: 1, payments: 'ok', tickRuns: [] };
+  const t = (over: Record<string, unknown> = {}) => ({ appIdSet: true, appIdValid: true, appSecretLength: 40, tokenKeyLength: 48, connected: 2, failedUploads7d: 0, ...over });
+  const item = (f: Record<string, unknown>) => byId(setupChecklist({ ...base, ...f }, NOW)).tiktok;
+
+  it('is optional until set, then checks each setting and recent failures', () => {
+    expect(item({})).toMatchObject({ status: 'off', optional: true, fix: expect.stringMatching(/TIKTOK_APP_ID.*tiktok\/callback|tiktok\/callback.*TIKTOK_APP_ID/) });
+    expect(item({ tiktok: t() })).toMatchObject({ status: 'ok', fix: null, detail: expect.stringMatching(/2 workspaces connected, 0 failed uploads/) });
+    expect(item({ tiktok: t({ appIdValid: false, appSecretLength: 3 }) })).toMatchObject({ status: 'problem', detail: expect.stringMatching(/digits only.*too short/) });
+    expect(item({ tiktok: t({ failedUploads7d: 1 }) })).toMatchObject({ status: 'problem', fix: expect.stringMatching(/tiktok upload failed/) });
+  });
+
+  it('reads the settings without their values, and counts only TikTok records', async () => {
+    const env: Record<string, string> = { TIKTOK_APP_ID: '7123456789', TIKTOK_APP_SECRET: 's'.repeat(40), TIKTOK_TOKEN_KEY: 'k'.repeat(48) };
+    const rows: Record<string, any[]> = {
+      AdAccountConnection: [{ platform: 'tiktok', status: 'connected' }, { platform: 'google', status: 'connected' }],
+      AdPublish: [{ platform: 'tiktok', status: 'failed', finished_at: new Date(NOW - 3600_000).toISOString() }, { platform: 'tiktok', status: 'failed', finished_at: new Date(NOW - 9 * 86400_000).toISOString() }, { platform: 'google', status: 'failed', finished_at: new Date(NOW).toISOString() }],
+    };
+    const entities = new Proxy({}, { get: (_t, name: string) => ({ filter: async (q: Record<string, unknown>) => (rows[name] ?? []).filter((r) => Object.entries(q).every(([k, v]) => r[k] === v)) }) });
+    const f = await tiktokFacts({ read: (k: string) => env[k], entities, now: NOW });
+    expect(f).toEqual({ appIdSet: true, appIdValid: true, appSecretLength: 40, tokenKeyLength: 48, connected: 1, failedUploads7d: 1 });
+    expect(JSON.stringify(f)).not.toMatch(/sss|kkk/);
+    expect(await tiktokFacts({ read: () => undefined, entities: () => { throw new Error('not used'); }, now: NOW })).toMatchObject({ appIdSet: false, connected: 0 });
   });
 });
