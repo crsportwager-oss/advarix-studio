@@ -23,7 +23,7 @@ Where each Section 30 check stands, as of 2027-01-01. **Automated** means a test
 | Test credit calculations | Automated | `prices.test.ts`, `units.test.ts`, `jobFlow.test.ts`, `registryAndLots.test.ts` |
 | Test simultaneous generation requests | Automated | Pass condition 1 |
 | Test failed-generation refunds | Automated | `pricingPhase4.test.ts`, `jobFlow.test.ts`: technical failures restore credits, policy blocks follow the document |
-| Test payment webhooks | Automated with fakes; **needs a real test** | `stripeWebhook.test.ts` checks signatures and repeats. Send Stripe's test events to the real endpoint (`docs/STRIPE_RENEWALS_SETUP.md`) |
+| Test payment webhooks | Automated with fakes; **real Stripe test-mode events arrive and match (2027-01-01)**; resend test still to do | `stripeWebhook.test.ts` checks signatures and repeats. Send Stripe's test events to the real endpoint (`docs/STRIPE_RENEWALS_SETUP.md`) |
 | Test subscription renewals | **Needs a real test** | One renewal with a Stripe test clock |
 | Test credit purchases | Automated with fakes; **needs a real test** | `billing.test.ts`; buy a pack once in test mode |
 | Test pricing changes | Automated | Pass condition 5 |
