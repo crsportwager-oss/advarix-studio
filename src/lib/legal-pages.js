@@ -76,3 +76,18 @@ ${h1}${body}
 </body>
 </html>`;
 }
+
+const HEADERS = {
+  "Content-Type": "text/html; charset=utf-8",
+  "Cache-Control": "public, max-age=300",
+  "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+  "X-Content-Type-Options": "nosniff",
+  "Referrer-Policy": "no-referrer",
+};
+
+/** The answer for a request to /api/public-routes/legal/<page>: one of the three pages, or 404. */
+export function legalResponse(requestUrl) {
+  const page = new URL(requestUrl).pathname.split("/").filter(Boolean).pop() ?? "";
+  if (!Object.hasOwn(LEGAL_PAGES, page)) return new Response("Not found", { status: 404, headers: { "Content-Type": "text/plain; charset=utf-8" } });
+  return new Response(legalPageHtml(page), { status: 200, headers: HEADERS });
+}

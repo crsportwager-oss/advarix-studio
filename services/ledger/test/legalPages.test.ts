@@ -1,7 +1,8 @@
 /** The public legal pages: safe rendering, the unpublished state, and the anonymous route. */
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 // @ts-expect-error plain JavaScript module from the Base44 app
-import { LEGAL_PAGES, isPublished, legalPageHtml, legalUrl, renderLegalText } from '../../../src/lib/legal-pages.js';
+import { LEGAL_PAGES, isPublished, legalPageHtml, legalResponse, legalUrl, renderLegalText } from '../../../src/lib/legal-pages.js';
 
 describe('legal pages', () => {
   it('renders headings, paragraphs, lists and bold, and never HTML from the text', () => {
@@ -36,16 +37,16 @@ describe('legal pages', () => {
   });
 
   it('serves the three pages anonymously with safe headers, and nothing else', async () => {
-    // @ts-expect-error plain JavaScript module from the Base44 app
-    const { Route } = await import('../../../src/routes/api/public-routes/legal/$page.js');
-    const GET = Route.options.server.handlers.GET;
-    const res = GET({ request: new Request('https://studio.example/api/public-routes/legal/data-deletion') });
+    const res = legalResponse('https://studio.example/api/public-routes/legal/data-deletion');
     expect(res.status).toBe(200);
     expect(res.headers.get('content-type')).toBe('text/html; charset=utf-8');
     expect(res.headers.get('content-security-policy')).toMatch(/default-src 'none'/);
-    expect(Route.options.server.middleware).toBeUndefined();
     for (const bad of ['constructor', '__proto__', 'toString', '..%2Fsecrets', 'nope']) {
-      expect(GET({ request: new Request(`https://studio.example/api/public-routes/legal/${bad}`) }).status).toBe(404);
+      expect(legalResponse(`https://studio.example/api/public-routes/legal/${bad}`).status).toBe(404);
     }
+    // The route only hands the address to legalResponse: no data, no login.
+    const route = readFileSync(new URL('../../../src/routes/api/public-routes/legal/$page.js', import.meta.url), 'utf8');
+    expect(route).toContain('legalResponse(request.url)');
+    expect(route).not.toMatch(/getBase44|asServiceRole|serviceEntities|verifyCaller/);
   });
 });
