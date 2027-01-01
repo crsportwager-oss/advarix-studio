@@ -75,9 +75,9 @@ describe('server function guards', () => {
   });
 
   it('never forwards, logs or returns request headers: only reads named ones', () => {
-    // Allowed reads: a size limit, the review page's own cookie, and the ledger tick's signature. Anything else (the whole headers
+    // Allowed reads: a size limit, the review page's own cookie, and the ledger tick's and Stripe's signatures. Anything else (the whole headers
     // object, another header) needs a review against the AGENTS.md rule first.
-    const ALLOWED = /^request\.headers\.get\("(content-length|cookie|x-advarix-timestamp|x-advarix-signature)"\)/;
+    const ALLOWED = /^request\.headers\.get\("(content-length|cookie|x-advarix-timestamp|x-advarix-signature|stripe-signature)"\)/;
     const offenders = walk(SRC).filter((f) => !f.includes('error-capture') && !f.endsWith('src/server.js')).flatMap((f) => {
       const s = readFileSync(f, 'utf8');
       const uses = [...s.matchAll(/request\.headers\b[^;\n]*/g)].map((m) => m[0]);

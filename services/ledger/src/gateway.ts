@@ -974,7 +974,7 @@ export class CostGateway {
   }
 
   /** Grant credits (admin or system). Idempotent on key. */
-  async grant(p: { tenantId: string; credits: number; reason: string; key: string; actorId: string; kind?: LotKind; expiresAt?: string | Date | null }): Promise<Balance> {
+  async grant(p: { tenantId: string; credits: number; reason: string; key: string; actorId: string; kind?: LotKind; expiresAt?: string | Date | null }): Promise<Balance & { duplicate: boolean }> {
     assertPositiveInt('credits', p.credits);
     const kind = p.kind ?? 'promotional';
     if (!LOT_KINDS.includes(kind)) throw new AdvarixError('VALIDATION_FAILED', 'kind must be promotional, subscription or purchased.');
@@ -982,10 +982,17 @@ export class CostGateway {
     if (expiresAt && Number.isNaN(expiresAt.getTime())) throw new AdvarixError('VALIDATION_FAILED', 'expiresAt must be a date.');
     // Purchased credits never expire unless a legal review allows it (Section 25, v2.1).
     if (kind === 'purchased' && expiresAt) throw new AdvarixError('VALIDATION_FAILED', 'Purchased credits do not expire.');
-    return withTx(this.db, async (tx) => {
-      if (await this.ledgerKeyExists(tx, p.key)) return this.lockAccount(tx, p.tenantId);
-      return this.post(tx, { tenantId: p.tenantId, type: 'grant', amount: p.credits, key: p.key, reason: p.reason, actorId: p.actorId, correlationId: randomUUID(), lotKind: kind, expiresAt });
-    });
+    // `duplicate` says the key was used before, including by a request at the same moment for another
+    // account, so callers can tell a new grant from a repeat.
+    try {
+      return await withTx(this.db, async (tx) => {
+        if (await this.ledgerKeyExists(tx, p.key)) return { ...(await this.lockAccount(tx, p.tenantId)), duplicate: true };
+        return { ...(await this.post(tx, { tenantId: p.tenantId, type: 'grant', amount: p.credits, key: p.key, reason: p.reason, actorId: p.actorId, correlationId: randomUUID(), lotKind: kind, expiresAt })), duplicate: false };
+      });
+    } catch (error) {
+      if ((error as { code?: string })?.code !== '23505') throw error;
+      return { ...(await withTx(this.db, (tx) => this.lockAccount(tx, p.tenantId))), duplicate: true };
+    }
   }
 
   /**
