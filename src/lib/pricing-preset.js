@@ -5,18 +5,20 @@
 // Left out on purpose:
 // - Free plan: it's the 100 one-time introductory credits (Settings for free credits), not a plan.
 // - Enterprise plan: custom prices, sold by contact, not online.
-// - Annual prices (Section 16): they stay off until the owner approves them. The document's figures
-//   are kept below for reference only.
+// Annual prices (Section 16) are filled in but switched off (yearly_enabled: false). At the document's
+// monthly credits they only just meet the 60% target, leaving almost nothing for storage, hosting and
+// support, so the owner chooses a smaller discount, fewer yearly credits or a lower yearly target before
+// switching them on.
 // - Plan features Studio doesn't have yet (AI Creative Director, character consistency, music, dubbing,
 //   storyboarding and others) are not listed on plan cards, so nothing is promised before it exists.
 
 const common = ["Images, videos and voice-overs at the credit prices shown before each job", "Brand kits, review links and the ad builder"];
 
 export const PRESET_PLANS = [
-  { name: "Starter", description: "For getting started.", included_credits: 3000, monthly_price: 9.99, yearly_price: null, margin_target: 0.6, sort_order: 10, limits: { storage_gb: 5, seats: 1 }, features: { a: common[0], b: common[1] } },
-  { name: "Creator", description: "For regular creators.", included_credits: 6000, monthly_price: 19.99, yearly_price: null, margin_target: 0.6, sort_order: 20, limits: { storage_gb: 20, seats: 1 }, features: { a: common[0], b: common[1] } },
-  { name: "Professional", description: "For professional production.", included_credits: 12000, monthly_price: 39.99, yearly_price: null, margin_target: 0.6, sort_order: 30, limits: { storage_gb: 50, seats: 1 }, features: { a: common[0], b: common[1] } },
-  { name: "Studio", description: "For teams and agencies. One shared credit pool for the workspace.", included_credits: 24000, monthly_price: 79.99, yearly_price: null, margin_target: 0.6, sort_order: 40, limits: { storage_gb: 100, seats: 5 }, features: { a: common[0], b: common[1], c: "Up to 5 team members sharing the workspace's credits", d: "Credit limits per member" } },
+  { name: "Starter", description: "For getting started.", included_credits: 3000, monthly_price: 9.99, yearly_price: 99.9, yearly_enabled: false, margin_target: 0.6, sort_order: 10, limits: { storage_gb: 5, seats: 1 }, features: { a: common[0], b: common[1] } },
+  { name: "Creator", description: "For regular creators.", included_credits: 6000, monthly_price: 19.99, yearly_price: 199.9, yearly_enabled: false, margin_target: 0.6, sort_order: 20, limits: { storage_gb: 20, seats: 1 }, features: { a: common[0], b: common[1] } },
+  { name: "Professional", description: "For professional production.", included_credits: 12000, monthly_price: 39.99, yearly_price: 399.9, yearly_enabled: false, margin_target: 0.6, sort_order: 30, limits: { storage_gb: 50, seats: 1 }, features: { a: common[0], b: common[1] } },
+  { name: "Studio", description: "For teams and agencies. One shared credit pool for the workspace.", included_credits: 24000, monthly_price: 79.99, yearly_price: 799.9, yearly_enabled: false, margin_target: 0.6, sort_order: 40, limits: { storage_gb: 100, seats: 5 }, features: { a: common[0], b: common[1], c: "Up to 5 team members sharing the workspace's credits", d: "Credit limits per member" } },
 ];
 
 /** Section 16, for reference only: not applied. */

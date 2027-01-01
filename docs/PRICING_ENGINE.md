@@ -9,7 +9,7 @@ The owner's pricing document (version 2.0 with the 2.1 review, 31 December 2026)
 | 12 Credit valuation, 21 Pricing registry | Ledger table `cost_config`, `npm run set-price`, app list `src/lib/models.js` | One price per model and unit, with our cost and history by date. No provider, route, source, verification or retirement fields. Margin floor at 70%. |
 | 22 Cost gateway | `services/ledger/src/gateway.ts` | Estimate, worst-case reservation with row locks, idempotency keys, price snapshot at approval, refunds after technical failure, budget limits (workspace, team, project, member), circuit breakers, stuck-job refunds. A job that cost more than approved stopped and waited for an approval. |
 | 25 Renewal and expiry | Ledger tables `credit_accounts`, `ledger_entries` (append-only) | One balance per workspace. No credit types, no expiry. Plan months were credited as purchases that never expire. |
-| 3, 15, 16 Plans, packs, annual | Base44 entities `Plan`, `CreditPack`, `Subscription`; admin pages `/admin/plans`, `/admin/credit-packs` | Plans and packs are edited by platform admins without code changes. Yearly price field exists. |
+| 3, 15, 16 Plans, packs, annual | Base44 entities `Plan`, `CreditPack`, `Subscription`; admin pages `/admin/plans`, `/admin/credit-packs` | Plans and packs are edited by staff without code changes. Yearly prices have their own on/off switch, credits and margin target (phase 5). |
 | 26 Payments | `src/lib/billing-fns.js`, `subscription-sync.server.js`, `payments.server.js` | Payments go through **Base44's payments module** (which can connect Stripe, PayPal or Base44 Payments), not a direct Stripe integration. No payment provider is connected yet. |
 | 23 Control centre | `/admin` pages (plans, packs, safety, setup, support), circuit breakers | No registry screen, no scheduled price changes, no finance/support roles. |
 | 24 Billing dashboard | Workspace Credits and Budgets pages | Balance, history and budgets; no credit types or expiry dates. |
@@ -31,7 +31,7 @@ The owner's pricing document (version 2.0 with the 2.1 review, 31 December 2026)
 
 ## Phase 2 (done): plans, packs and web payments, through Base44's payments module with Stripe
 
-- **Your plans and packs, as drafts.** Admin > Plans or Credit packs > *Add pricing document drafts* creates Starter, Creator, Professional and Studio (3,000 to 24,000 credits, $9.99 to $79.99) and the Mini to Max packs, plus the three volume prices, as drafts (`src/lib/pricing-preset.js`). Names already in use are skipped. Left out on purpose: the Free plan (it's the free credits below), Enterprise (sold by hand), annual prices (the document calls them a launch blocker), and features Studio doesn't have yet (AI Creative Director, characters, music, dubbing, storyboards, priority queue).
+- **Your plans and packs, as drafts.** Admin > Plans or Credit packs > *Add pricing document drafts* creates Starter, Creator, Professional and Studio (3,000 to 24,000 credits, $9.99 to $79.99) and the Mini to Max packs, plus the three volume prices, as drafts (`src/lib/pricing-preset.js`). The yearly prices from Section 16 ($99.90 to $799.90) are filled in but switched off. Names already in use are skipped. Left out on purpose: the Free plan (it's the free credits below), Enterprise (sold by hand), and features Studio doesn't have yet (AI Creative Director, characters, music, dubbing, storyboards, priority queue).
 - **Margin after card fees.** A plan or pack can only go on sale if it keeps 60% (or the plan's own stricter target) with every credit used at $1.00 per 1,000, after 2.9% + $0.30 and 0.7% on renewals (`fullUseMargin` in `src/lib/billing.js`). The admin tables show this margin and flag anything below target. The figures match the document's tables (Starter leaves $0.34 for other costs; Mini 71%, Basic 69%).
 - **Free credits for new accounts (Section 5).** Admin > Credit packs > *Free credits*: credits per person (default 100), a monthly budget, optional expiry. Off until switched on. Each person gets them once, in their first workspace; only a hash of the email address is kept (`PromoGrant`), so deleting and re-registering doesn't repeat them, and two workspaces created at once share one grant. When the month's budget runs out, new accounts get none until next month and ADMIN_ALERT_EMAILS get one email. Not available: device or payment fingerprinting, which Base44 doesn't expose.
 - **Refunds (Section 26).** Every day the background run asks the payment provider whether paid pack purchases from the last 120 days were refunded (20 per run). A refunded purchase's unused credits are taken back; credits already spent stay spent, and the workspace's activity log says how many were taken back and how many were already used (`reversePayment` in the ledger).
@@ -105,9 +105,52 @@ The owner's pricing document (version 2.0 with the 2.1 review, 31 December 2026)
   - running costs are whatever staff enter
   - whether a provider charged for a failed job is Studio's best judgement from the provider's answer (finished and delivered nothing: charged; failed at the provider: not charged), until each provider's billing rules are confirmed
 
+## Phase 5 (done): annual plans, app store billing and competitors (Sections 16, 26, 29)
+
+- **Yearly prices are off until you switch them on.** Each plan has, under *Yearly billing*:
+  - its own *Sell the yearly price* switch
+  - yearly credits per month (empty means the same as monthly)
+  - a yearly margin target (empty means the plan's own target)
+
+  The plan page shows the yearly margin as you type, with a warning when it's less than 5 points above target: almost nothing would be left for storage, hosting and support.
+
+  The document's prices ($99.90, $199.90, $399.90, $799.90) are in the drafts, switched off. At the document's monthly credits they only just reach 60% after fees, so the warning shows. Before switching them on, choose one:
+  - a smaller discount
+  - fewer yearly credits (for example 20,000 a month for Studio gives 66%)
+  - a lower yearly target
+- **Yearly subscriptions.** Subscribers keep the allowance they bought, and credits arrive month by month, as before. Switching yearly on or off, or changing yearly credits, on a plan on sale needs the second confirmation. Plans saved before this switch existed keep selling yearly, because their yearly price already passed the margin check.
+- **Yearly refunds.** Admin > Plans > *Yearly refund calculator* counts months whose credits were already added as used (spent or not) and suggests refunding the rest pro rata. Your refund terms decide whether a refund is given at all. The refund is made at the payment provider; months not yet started were never credited.
+- **App store billing.** Studio is a web app with no iPhone or Android app, so app store billing rules don't apply yet. If a native app is made, purchases of credits or plans inside it must go through Apple's and Google's in-app billing at their own prices. The document lists app store prices as a launch blocker for that reason.
+- **Admin > Competitors**:
+  - Staff record each platform's public plans (monthly and yearly prices, allowance as stated, credits and images per month), models, features and current offers, with the page the figures came from, how they were collected (by hand, or from a source whose terms allow it) and the date they were checked.
+  - *Add the document's five* adds OpenArt, Runway, Kling AI, Leonardo AI and Midjourney by name and home page only. No prices are filled in and no logos are stored.
+  - Prices need a source and a collection method before they can be saved. Figures not checked for 90 days are flagged, and after 180 days they're no longer compared.
+- **Suggestions, not changes.** Each of your monthly plans on sale is compared with competitor plans priced between half and double it (at least two needed):
+  - more than 25% above their median: review, with more credits or a lower price
+  - more than 25% below: there may be room to raise it
+  - fewer images per dollar than comparable plans that state an image allowance
+
+  You approve or dismiss each suggestion, and the decision goes in the admin history. **Studio never changes a price from competitor figures;** you change plans yourself. A dismissed suggestion comes back only if the figures change.
+- **Section 26: what payments cover now, and what they don't:**
+  - Covered:
+    - monthly and yearly plans and credit packs, through Base44's checkout (Stripe)
+    - credits only after a confirmed payment
+    - renewals through the Stripe webhook
+    - upgrades now and cheaper plans from the end of the period
+    - cancelling online
+    - payment history
+    - refunded packs take back their unused credits
+  - Depends on Base44 checkout and the Stripe setup, not built in Studio:
+    - prorated upgrades: Base44 has no proration
+    - tax collection, promotion codes and invoices: Stripe settings
+    - failed-payment retries: Stripe's own retries; Studio stops adding plan credits for months that aren't paid
+- **Not built:**
+  - a public comparison page: none is published; if one is, it must show the date each figure was checked
+  - automatic competitor price collection: no source with suitable terms has been chosen
+
 ## Next phases
 
-5. Annual plans, app store billing, competitor monitoring (Sections 16, 26, 29).
+All five phases of the pricing document are built. What's left is the owner's decisions and setup below, and testing against a real Base44 app, Stripe and the providers.
 
 ## For the owner to decide
 

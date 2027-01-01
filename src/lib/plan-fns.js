@@ -15,7 +15,7 @@ import { CONFIRM_MESSAGE, planLiveChanges } from "@/lib/live-change";
 import { CREDITABLE, LIVE, OPENING, settleSubscription as settle } from "@/lib/subscription-sync.server";
 import {
   checkPlan, confirmedUntil, intervalMonths, monthlyEquivalentMinor, monthsToCredit, nextCreditDate,
-  planCreditPricesMicros, planPriceMinor, yearlySavingPercent,
+  planCreditPricesMicros, planCreditsFor, planPriceMinor, yearlyOnSale, yearlySavingPercent,
 } from "@/lib/subscriptions";
 import { AccessError, getOwned, normalizeEmail, requireWorkspaceRole } from "@/lib/workspace.server";
 
@@ -26,6 +26,8 @@ const planView = (p) => ({
   monthly_minor: planPriceMinor(p, "month"), yearly_minor: planPriceMinor(p, "year"), yearly_saving: yearlySavingPercent(p),
   features: Object.entries(p.features ?? {}).filter(([, v]) => v === true || typeof v === "string").map(([k, v]) => (typeof v === "string" ? v : k.replace(/_/g, " "))),
   status: p.status, sort_order: p.sort_order ?? 0, monthly_price: p.monthly_price ?? null, yearly_price: p.yearly_price ?? null,
+  yearly_enabled: yearlyOnSale(p), yearly_credits: planCreditsFor(p, "year"), yearly_credits_set: p.yearly_credits ?? null,
+  yearly_margin_target: p.yearly_margin_target ?? null, margin_target: p.margin_target ?? null,
 });
 const subView = (s) => ({
   id: s.id, plan_id: s.plan_id, plan_name: s.plan_name, interval: s.interval, amount_minor: s.amount_minor, currency: s.currency,
@@ -96,7 +98,8 @@ export const startSubscription = createServerFn({ method: "POST" })
     const email = normalizeEmail(context.user.email);
     const record = await entities.Subscription.create({
       tenant_id: workspace.id, plan_id: plan.id, plan_name: plan.name, interval: data.interval, amount_minor: amount, currency: "usd",
-      monthly_credits: plan.included_credits, status: "started", buyer_email: email, credited_months: 0, replaces_id: current?.id ?? null,
+      // Yearly subscribers can have their own monthly allowance (Section 16); it's fixed for the life of the subscription.
+      monthly_credits: planCreditsFor(plan, data.interval), status: "started", buyer_email: email, credited_months: 0, replaces_id: current?.id ?? null,
     });
     let checkout;
     try {
@@ -182,6 +185,9 @@ export const savePlan = createServerFn({ method: "POST" })
       included_credits: z.number().int(),
       monthly_price: price,
       yearly_price: price,
+      yearly_enabled: z.boolean().optional(),
+      yearly_credits: z.number().int().nullable().optional(),
+      yearly_margin_target: z.number().min(0.01).max(0.99).nullable().optional(),
       features: z.record(z.union([z.boolean(), z.string().max(120)])).default({}),
       limits: z.object({ storage_gb: z.number().int().min(0).max(100_000).nullable().optional(), seats: z.number().int().min(1).max(10_000).nullable().optional() }).partial().optional(),
       status: z.enum(["draft", "active", "retired"]),
@@ -195,7 +201,8 @@ export const savePlan = createServerFn({ method: "POST" })
     if (problems.length) throw new AccessError(problems.join(" "), 400);
     const before = data.planId ? await entities.Plan.get(data.planId).catch(() => null) : null;
     if (data.planId && !before) throw new AccessError("That plan no longer exists.", 404);
-    const live = planLiveChanges(before, data.plan);
+    // A plan saved before the yearly switch existed counts as selling yearly if it has a yearly price.
+    const live = planLiveChanges(before && { ...before, yearly_enabled: yearlyOnSale(before) }, { ...data.plan, yearly_enabled: yearlyOnSale(data.plan) });
     if (live.length && !data.confirmed) throw new AccessError(CONFIRM_MESSAGE, 409);
     if (data.plan.status === "active") {
       // Every monthly plan must meet the margin target with all credits used, after card fees (pricing v2.1, Section 18).

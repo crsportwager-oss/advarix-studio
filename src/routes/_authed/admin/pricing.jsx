@@ -268,6 +268,8 @@ const ACTION_LABELS = {
   "plan.create": "created the plan", "plan.update": "changed the plan", "pack.create": "created the pack", "pack.update": "changed the pack",
   "free_credits.save": "changed", "pricing.preset_added": "added", "staff.add": "added staff member", "staff.change": "changed the role of", "staff.remove": "removed staff member",
   "profit.settings": "changed", "model.pause": "paused", "model.resume": "resumed",
+  "competitor.create": "added competitor", "competitor.update": "updated competitor", "competitor.archive": "archived competitor", "competitor.restore": "restored competitor",
+  "recommendation.approved": "approved the suggestion", "recommendation.dismissed": "dismissed the suggestion",
 };
 
 function AdminHistory({ labelOf = (t) => t }) {

@@ -57,3 +57,6 @@
 | 2027-01-01 | **Each job keeps the provider's cost from its estimate, and failures record why and whether the provider charged; customers are never charged for a failure** | Sections 27, 28. What the provider charged for a failed job is Studio's unrecoverable cost |
 | 2027-01-01 | **Profit report: revenue from Studio's payment records, costs from the ledger; model margins valued at the lowest price per credit (the worst case)** | Section 28. Other currencies are left out, not converted |
 | 2027-01-01 | **Profit alerts are emailed at most once a day each; pausing a model uses the existing safety switch** | Section 28 |
+| 2027-01-01 | **Yearly prices have their own on/off switch, credits and margin target, and start off; older plans with a yearly price keep selling it** | Section 16. The document's yearly prices are in the drafts, switched off, with a thin-margin warning |
+| 2027-01-01 | **Yearly refunds count months already credited as used and suggest the rest pro rata; whether to refund is the owner's terms** | Section 16 |
+| 2027-01-01 | **Competitor prices are entered by staff with a source, method and check date; Studio only suggests reviews, which staff approve or dismiss** | Section 29. No logos; nothing changes prices automatically |
