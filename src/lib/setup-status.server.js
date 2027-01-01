@@ -1,4 +1,5 @@
 // Gathers the facts for the Setup status page. Reads whether secrets are set, never their values.
+import { LEGAL_PAGES, isPublished } from "@/lib/legal-pages";
 import { secrets } from "base44:runtime";
 import { alertAddresses } from "@/lib/breakers";
 import { LedgerError, ledger } from "@/lib/ledger.server";
@@ -89,7 +90,7 @@ export async function tiktokFacts({ read, entities, now = Date.now() }) {
 
 const isHttps = (v) => { try { return new URL(v).protocol === "https:"; } catch { return false; } };
 
-export async function setupFacts({ context, read = (k) => secrets.get(k), fetchImpl = fetch, ledgerApi = ledger, vapid = readVapid, appUrl = readAppUrl, tickRuns = () => recentTickRuns(context.getBase44().asServiceRole.entities), metaEntities = null }) {
+export async function setupFacts({ context, read = (k) => secrets.get(k), fetchImpl = fetch, ledgerApi = ledger, vapid = readVapid, appUrl = readAppUrl, tickRuns = () => recentTickRuns(context.getBase44().asServiceRole.entities), metaEntities = null, legalPages = LEGAL_PAGES }) {
   const url = read("LEDGER_URL") ?? "";
   const secret = read("LEDGER_SHARED_SECRET") ?? "";
   const facts = {
@@ -125,6 +126,7 @@ export async function setupFacts({ context, read = (k) => secrets.get(k), fetchI
       facts.signed = error instanceof LedgerError && error.code === "UNAUTHENTICATED" ? "mismatch" : "error";
     }
   }
+  facts.legal = { policy: isPublished(legalPages.privacy?.raw), terms: isPublished(legalPages.terms?.raw) };
   facts.runwayKeyLength = String(read("RUNWAY_API_KEY") ?? "").trim().length;
   facts.elevenLabsKeyLength = String(read("ELEVENLABS_API_KEY") ?? "").trim().length;
   facts.tiktok = await tiktokFacts({ read, entities: metaEntities ?? (() => context.getBase44().asServiceRole.entities) });

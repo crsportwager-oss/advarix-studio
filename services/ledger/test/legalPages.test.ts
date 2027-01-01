@@ -1,0 +1,52 @@
+/** The public legal pages: safe rendering, the unpublished state, and the anonymous route. */
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+// @ts-expect-error plain JavaScript module from the Base44 app
+import { LEGAL_PAGES, isPublished, legalPageHtml, legalResponse, legalUrl, renderLegalText } from '../../../src/lib/legal-pages.js';
+
+describe('legal pages', () => {
+  it('renders headings, paragraphs, lists and bold, and never HTML from the text', () => {
+    const html = renderLegalText('# Title\n\nOne line\nsame paragraph.\n\n## Part\n- a **bold** item\n- <script>alert(1)</script>\n\nAfter <b>x</b> & "y"');
+    expect(html).toBe([
+      '<h1>Title</h1>', '<p>One line same paragraph.</p>', '<h2>Part</h2>',
+      '<ul><li>a <strong>bold</strong> item</li><li>&lt;script&gt;alert(1)&lt;/script&gt;</li></ul>',
+      '<p>After &lt;b&gt;x&lt;/b&gt; &amp; &quot;y&quot;</p>',
+    ].join('\n'));
+  });
+
+  it('treats a file holding only the placeholder note as unpublished, and says so on the page', () => {
+    expect(isPublished('<!-- Not published yet. -->\n')).toBe(false);
+    expect(isPublished('<!-- note -->\nOur policy.')).toBe(true);
+    expect(isPublished(LEGAL_PAGES.privacy.raw)).toBe(false);
+    const html = legalPageHtml('privacy');
+    expect(html).toContain('<h1>Privacy policy</h1>');
+    expect(html).toContain("The privacy policy hasn't been published yet.");
+    expect(html).not.toContain('Replace this whole file');
+  });
+
+  it('publishes the data deletion page now, with links to the other pages', () => {
+    expect(isPublished(LEGAL_PAGES['data-deletion'].raw)).toBe(true);
+    const html = legalPageHtml('data-deletion');
+    expect(html.match(/<h1>/g)).toHaveLength(1);
+    expect(html).toContain('<h1>Deleting your data from Advarix Studio</h1>');
+    expect(html).toContain('<strong>Delete my account</strong>');
+    expect(html).toContain('within <strong>7 days</strong>');
+    expect(html).toContain('href="/api/public-routes/legal/privacy"');
+    expect(html).toContain('href="/api/public-routes/legal/terms"');
+    expect(legalUrl('https://studio.example/', 'terms')).toBe('https://studio.example/api/public-routes/legal/terms');
+  });
+
+  it('serves the three pages anonymously with safe headers, and nothing else', async () => {
+    const res = legalResponse('https://studio.example/api/public-routes/legal/data-deletion');
+    expect(res.status).toBe(200);
+    expect(res.headers.get('content-type')).toBe('text/html; charset=utf-8');
+    expect(res.headers.get('content-security-policy')).toMatch(/default-src 'none'/);
+    for (const bad of ['constructor', '__proto__', 'toString', '..%2Fsecrets', 'nope']) {
+      expect(legalResponse(`https://studio.example/api/public-routes/legal/${bad}`).status).toBe(404);
+    }
+    // The route only hands the address to legalResponse: no data, no login.
+    const route = readFileSync(new URL('../../../src/routes/api/public-routes/legal/$page.js', import.meta.url), 'utf8');
+    expect(route).toContain('legalResponse(request.url)');
+    expect(route).not.toMatch(/getBase44|asServiceRole|serviceEntities|verifyCaller/);
+  });
+});

@@ -115,6 +115,11 @@ function HomePage() {
         <div className="mx-auto flex max-w-6xl flex-col gap-2 px-6 py-8 text-xs text-muted-foreground sm:flex-row sm:justify-between">
           <span>© {new Date().getFullYear()} Advarix Technologies</span>
           <span>Images and ads are available now. Video and voice are coming soon.</span>
+          <nav aria-label="Legal" className="flex gap-4">
+            <a href="/api/public-routes/legal/privacy" className="hover:text-foreground">Privacy</a>
+            <a href="/api/public-routes/legal/terms" className="hover:text-foreground">Terms</a>
+            <a href="/api/public-routes/legal/data-deletion" className="hover:text-foreground">Deleting your data</a>
+          </nav>
         </div>
       </footer>
     </div>
