@@ -139,5 +139,7 @@ describe('video in setup status', () => {
       { id: 'base44.generate-image', label: 'Image', priced: true },
       { id: 'runway.video', label: 'Video', priced: false },
     ]);
+    const both = await run({ RUNWAY_API_KEY: 'key_'.padEnd(40, 'x'), ELEVENLABS_API_KEY: 'xi_'.padEnd(40, 'k') });
+    expect(both.prices.map((p: { id: string }) => p.id)).toEqual(['base44.generate-image', 'runway.video', 'elevenlabs.voice']);
   });
 });

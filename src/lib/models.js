@@ -7,6 +7,7 @@ export const MODELS = [
     label: "Image",
     description: "Makes a PNG image from your description, optionally guided by up to 4 reference images.",
     unit: "image",
+    unitLabel: "image",
     maxCount: 4,
     maxReferences: 4,
     provider: "Base44 (Core.GenerateImage)",
@@ -22,6 +23,7 @@ export const MODELS = [
     description: "Makes a short MP4 clip from your description, optionally starting from one of your images.",
     // Priced per second of video; a job's count is its length in seconds.
     unit: "second",
+    unitLabel: "second",
     durations: [5, 10],
     maxCount: 10,
     maxReferences: 1,
@@ -33,7 +35,25 @@ export const MODELS = [
     launched: false,
     async: true,
   },
+  {
+    id: "elevenlabs.voice",
+    kind: "voice",
+    label: "Voice",
+    description: "Reads your script aloud as an MP3 voice-over, in a voice you choose.",
+    // Priced per 100 characters of script; the server works out a job's count from the script's length.
+    unit: "100_characters",
+    unitLabel: "100 characters",
+    maxCount: 20,
+    maxReferences: 0,
+    provider: "ElevenLabs API",
+    termsVerified: false,
+    // Runs only once ELEVENLABS_API_KEY is set and the ledger has a price for it; launched after a real test.
+    launched: false,
+  },
 ];
+
+/** A voice job's size in units: its script length in hundreds of characters, rounded up. */
+export const voiceUnits = (script) => Math.max(1, Math.ceil(String(script ?? "").trim().length / 100));
 
 /** The job deadline (Section 34): video takes minutes, so it gets longer before the ledger stops it. */
 export const jobDeadlineSeconds = (model) => (model?.kind === "video" ? 1800 : 900);

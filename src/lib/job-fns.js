@@ -8,9 +8,9 @@ import { logActivity } from "@/lib/activity.server";
 import { requireUser } from "@/lib/auth-middleware";
 import { brandStyleText, composePrompt } from "@/lib/brand-style";
 import { checkGenerationRequest } from "@/lib/job-rules";
-import { runAndSettle } from "@/lib/job-runner";
+import { runAndSettle, runSingleAndSettle } from "@/lib/job-runner";
 import { LedgerError, isLedgerOffline, ledger } from "@/lib/ledger.server";
-import { FINAL_STATES, MODELS, getModel, jobDeadlineSeconds, syncFromJob } from "@/lib/models";
+import { FINAL_STATES, MODELS, getModel, jobDeadlineSeconds, syncFromJob, voiceUnits } from "@/lib/models";
 import { ProviderError, generateImage } from "@/lib/providers/base44-image.server";
 import { consentStatus, licenceStatus } from "@/lib/rights";
 import { isEvidence, signedUrl, storeUpload } from "@/lib/uploads.server";
@@ -44,7 +44,7 @@ const view = (g) => ({
   estimated_credits: g.estimated_credits ?? null, charged_credits: g.charged_credits ?? null,
   error_message: g.error_message ?? null, requested_by: g.requested_by, approved_by: g.approved_by ?? null,
   created_date: g.created_date, finished_at: g.finished_at ?? null,
-  kind: getModel(g.model_id)?.kind ?? "image", ratio: g.ratio ?? null,
+  kind: getModel(g.model_id)?.kind ?? "image", ratio: g.ratio ?? null, voice_name: g.voice_name ?? null,
 });
 
 /** What can be made in this project, at what price, and with which references and consents. */
@@ -58,7 +58,11 @@ export const getCreateOptions = createServerFn({ method: "GET" })
     const now = Date.now();
     const { brand } = await loadRequestContext(entities, workspace, project, {});
     const { videoConfigured } = await import("@/lib/providers/runway-video.server");
-    const offered = MODELS.filter((m) => m.kind !== "video" || videoConfigured());
+    const { voiceClient, voiceConfigured } = await import("@/lib/providers/elevenlabs-voice.server");
+    const on = { video: videoConfigured(), voice: voiceConfigured() };
+    const offered = MODELS.filter((m) => on[m.kind] ?? true);
+    // The voices to choose from (stock voices only). If ElevenLabs doesn't answer, voice can't be chosen.
+    const voices = on.voice ? await voiceClient().listVoices().catch(() => null) : null;
 
     let prices = [];
     let balance = null;
@@ -93,6 +97,7 @@ export const getCreateOptions = createServerFn({ method: "GET" })
         .filter((c) => consentStatus(c, now) === "active" && c.scope !== "voice" && (c.permitted_uses ?? []).includes("ai_likeness"))
         .map((c) => ({ id: c.id, subject_name: c.subject_name, expires_at: c.expires_at ?? null })),
       canRun: CAN.edit.includes(membership.role),
+      voices,
     };
   });
 
@@ -109,6 +114,7 @@ export const estimateGeneration = createServerFn({ method: "POST" })
     consentId: id.nullable().default(null),
     useBrandStyle: z.boolean().default(true),
     ratio: z.enum(["landscape", "portrait"]).nullable().default(null),
+    voiceId: z.string().max(100).nullable().default(null),
     idempotencyKey: z.string().uuid(),
   }))
   .handler(async ({ data, context }) => {
@@ -120,19 +126,30 @@ export const estimateGeneration = createServerFn({ method: "POST" })
     const model = getModel(data.modelId);
     const refs = [...new Set(data.referenceAssetIds)];
     const ctx = await loadRequestContext(entities, workspace, project, { referenceAssetIds: refs, consentId: data.consentId });
-    const brandStyle = data.useBrandStyle ? brandStyleText(ctx.brand) : "";
+    const isVoice = model?.kind === "voice";
+    // The brand's image style describes pictures, so it isn't added to a voice-over script.
+    const brandStyle = data.useBrandStyle && !isVoice ? brandStyleText(ctx.brand) : "";
     const ratio = model?.kind === "video" ? data.ratio : null;
-    const problems = checkGenerationRequest({ model, prompt: data.prompt, count: data.count, brandStyle, ratio, ...ctx });
+    // A voice-over is priced from its script's length, worked out here, never taken from the browser.
+    const count = isVoice ? voiceUnits(data.prompt) : data.count;
+    let voice = null;
+    if (isVoice && data.voiceId) {
+      const { voiceClient } = await import("@/lib/providers/elevenlabs-voice.server");
+      const voices = await voiceClient().listVoices().catch(() => { throw new AccessError("The voice service didn't answer. Try again in a moment.", 503); });
+      voice = voices.find((v) => v.id === data.voiceId) ?? null;
+      if (!voice) throw requestBlocked([{ code: "VALIDATION_FAILED", message: "That voice isn't available. Choose another." }]);
+    }
+    const problems = checkGenerationRequest({ model, prompt: data.prompt, count, brandStyle, ratio, voiceId: voice?.id ?? null, ...ctx });
     if (problems.length) throw requestBlocked(problems);
 
     const email = normalizeEmail(context.user.email);
     const job = await ledger.estimate({
       tenantId: workspace.id, projectId: project.id, userId: email, channel: "ui", providerModelId: model.id,
-      unitsWorstCase: data.count, unitsExpected: data.count, idempotencyKey: data.idempotencyKey, deadlineSeconds: jobDeadlineSeconds(model),
+      unitsWorstCase: count, unitsExpected: count, idempotencyKey: data.idempotencyKey, deadlineSeconds: jobDeadlineSeconds(model),
     });
     const generation = await entities.Generation.create({
       tenant_id: workspace.id, project_id: project.id, ledger_job_id: job.id, idempotency_key: data.idempotencyKey,
-      model_id: model.id, prompt: data.prompt.trim(), brand_style: brandStyle, count: data.count, ...(ratio ? { ratio } : {}), reference_asset_ids: refs, consent_id: data.consentId,
+      model_id: model.id, prompt: data.prompt.trim(), brand_style: brandStyle, count, ...(ratio ? { ratio } : {}), ...(voice ? { voice_id: voice.id, voice_name: voice.name } : {}), reference_asset_ids: refs, consent_id: data.consentId,
       state: job.state, estimated_credits: job.worst_case_credits, output_asset_ids: [], requested_by: email,
     });
     return { generation: view(generation), pricePerUnit: job.approved_credits_per_unit };
@@ -155,7 +172,7 @@ export const approveGeneration = createServerFn({ method: "POST" })
     const project = await getOwned(entities, "Project", gen.project_id, workspace.id);
     const ctx = await loadRequestContext(entities, workspace, project, { referenceAssetIds: gen.reference_asset_ids ?? [], consentId: gen.consent_id ?? null });
 
-    const problems = checkGenerationRequest({ model, prompt: gen.prompt, count: gen.count, brandStyle: gen.brand_style ?? "", ratio: gen.ratio ?? null, ...ctx });
+    const problems = checkGenerationRequest({ model, prompt: gen.prompt, count: gen.count, brandStyle: gen.brand_style ?? "", ratio: gen.ratio ?? null, voiceId: gen.voice_id ?? null, ...ctx });
     if (problems.length) {
       const job = await ledger.cancel(gen.ledger_job_id, email).catch(() => null);
       await entities.Generation.update(gen.id, { state: job?.state ?? "cancelled", error_code: problems[0].code, error_message: problems.map((p) => p.message).join(" "), finished_at: new Date().toISOString() });
@@ -180,6 +197,27 @@ export const approveGeneration = createServerFn({ method: "POST" })
     await entities.Generation.update(gen.id, { state: "running" });
 
     const referenceUrls = (await Promise.all(ctx.references.map((r) => signedUrl(context, r.asset, 3600)))).filter(Boolean);
+    if (model.kind === "voice") {
+      const { voiceClient } = await import("@/lib/providers/elevenlabs-voice.server");
+      const run = await runSingleAndSettle({
+        job, units: gen.count, ledger, eventId: `generation:${gen.id}`,
+        produce: async () => {
+          const audio = await voiceClient().speak({ voiceId: gen.voice_id, text: gen.prompt });
+          const name = `${gen.prompt.slice(0, 40).replace(/[^\p{L}\p{N} -]/gu, "").trim() || "Voice-over"}.${audio.ext}`;
+          const { asset } = await storeUpload(context, entities, workspace, new File([audio.bytes], name, { type: audio.mime }), {
+            projectId: project.id, source: "generated", tags: ["generated", "voice"],
+            provenance: { job_id: job.id, generation_id: gen.id, provider: model.provider, model: model.id, voice: gen.voice_name ?? gen.voice_id, prompt: gen.prompt, consent_ids: [], reference_asset_ids: [] },
+          });
+          return asset.id;
+        },
+      });
+      if (run.failures[0] && !run.failures[0].kind) console.error("voice-over failed", run.failures[0]?.message);
+      const updated = await entities.Generation.update(gen.id, {
+        state: run.job.state, output_asset_ids: run.outputs, charged_credits: run.job.consumed_credits,
+        error_code: run.code, error_message: run.message, finished_at: new Date().toISOString(),
+      });
+      return { generation: view(updated) };
+    }
     if (model.async) {
       // Video: hand the job to the provider and return; the job list and the background run finish it.
       const { videoClient } = await import("@/lib/providers/runway-video.server");

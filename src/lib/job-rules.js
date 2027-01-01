@@ -2,6 +2,7 @@
 // withdrawn and licences can expire in between). Pure functions, so they're tested directly.
 import { findBannedTerms } from "@/lib/brand-check";
 import { checkCommercialUse, checkConsent } from "@/lib/rights";
+import { voiceUnits } from "@/lib/models";
 
 export const PROMPT_MIN = 3;
 export const PROMPT_MAX = 2000;
@@ -10,7 +11,7 @@ export const PROMPT_MAX = 2000;
  * @returns {{code: string, message: string}[]} empty when the request may go ahead.
  * references: [{ asset, licence }], person: null or { consent } when a real person will be shown.
  */
-export function checkGenerationRequest({ model, prompt, count, brand, brandStyle = "", references = [], person = null, ratio = null }, now = Date.now()) {
+export function checkGenerationRequest({ model, prompt, count, brand, brandStyle = "", references = [], person = null, ratio = null, voiceId = null }, now = Date.now()) {
   const problems = [];
   const add = (code, message) => problems.push({ code, message });
   const text = String(prompt ?? "").trim();
@@ -18,7 +19,12 @@ export function checkGenerationRequest({ model, prompt, count, brand, brandStyle
   if (!model) return [{ code: "VALIDATION_FAILED", message: "Choose what to make." }];
   if (text.length < PROMPT_MIN) add("VALIDATION_FAILED", "Describe what you want to make.");
   if (text.length > PROMPT_MAX) add("VALIDATION_FAILED", `Keep the description under ${PROMPT_MAX} characters.`);
-  if (model.durations) {
+  if (model.kind === "voice") {
+    if (!voiceId) add("VALIDATION_FAILED", "Choose a voice.");
+    if (count !== voiceUnits(text)) add("VALIDATION_FAILED", "The script's length and its price don't match. Get a new price.");
+    if (references.length) add("VALIDATION_FAILED", "Voice-overs don't use reference images.");
+    if (person) add("VALIDATION_FAILED", "Voice-overs use stock voices only, so they don't need a person's consent.");
+  } else if (model.durations) {
     if (!model.durations.includes(count)) add("VALIDATION_FAILED", `Choose a length of ${model.durations.join(" or ")} seconds.`);
     if (!Object.hasOwn(model.ratios ?? {}, ratio ?? "")) add("VALIDATION_FAILED", "Choose landscape or portrait.");
     if (references.length > model.maxReferences) add("VALIDATION_FAILED", "Use at most one image to start the video from.");
