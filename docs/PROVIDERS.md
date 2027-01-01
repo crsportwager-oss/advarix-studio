@@ -54,7 +54,31 @@ Shapes allow 3% tolerance. Before anything leaves Studio:
 
 The ad sheet is a CSV with the settings and each file per placement, with links that work for 24 hours. It's for entering in the platform's ads manager; it isn't the platform's own bulk-import format. Re-check the figures on the platforms' help pages from time to time.
 
-Publishing straight to ad accounts needs each platform's developer approval and each customer to connect their own ad account, and it spends real ad money. When it's built, ads will always be created **paused**, so nothing spends until the customer turns it on in the platform.
+### Sending to Meta (built, waiting for the Meta app)
+
+An owner or admin connects the workspace's Meta account in **Settings → Meta ad account**, then chooses the ad account and Facebook Page. From an ad that passes Meta's checks, **Send to Meta, paused** asks for a daily budget and countries, and a confirmation that the ad isn't about credit, jobs, housing, or social issues, elections or politics. Studio doesn't send Meta's special ad categories yet.
+
+Studio then creates, all **PAUSED**:
+- a campaign (Traffic objective)
+- an ad set (the budget, the countries, people 18 and over, optimised for link clicks)
+- one ad per image that fits Feed or Stories
+
+Nothing runs or spends until the customer turns it on in Ads Manager, where they can change anything first. Meta charges the customer's ad account; Studio credits aren't used. If any step fails, Studio deletes the campaign it made and records whether that worked. Videos aren't sent yet.
+
+Safety:
+- The access token is stored only encrypted (AES-GCM, key in `META_TOKEN_KEY`) and never reaches the browser. Calls carry `appsecret_proof`.
+- Sign-in uses a signed, 15-minute, one-time state tied to the workspace. The person must still be an owner or admin when Meta sends them back.
+- Only owners and admins can connect or send, because sending sets a budget.
+- A second send of the same ad is refused for 10 minutes while one is under way.
+- Budgets are converted only for currencies whose smallest unit is confirmed (`CURRENCY_UNITS` in `src/lib/providers/meta-ads.js`); other currencies are refused.
+
+To switch it on:
+1. At developers.facebook.com, create a **Business** app, add **Facebook Login for Business** and the **Marketing API**, and add `<APP_URL>/api/public-routes/meta/callback` as a valid OAuth redirect address.
+2. Request **Advanced Access** for `ads_management`, `business_management`, `pages_show_list`, `pages_read_engagement` and `pages_manage_ads` (App Review; Meta asks for a screen recording of the flow). Until approved, only people with a role on the app can connect.
+3. Store the secrets: `base44 secrets set META_APP_ID`, `base44 secrets set META_APP_SECRET`, and `base44 secrets set META_TOKEN_KEY` (a long random value, for example from `openssl rand -base64 48`; changing it later means reconnecting). `APP_URL` must be set.
+4. Connect a test ad account, send one ad, and check it in Ads Manager. If Meta rejects a setting, check the block marked VERIFY at the top of `src/lib/providers/meta-ads.js` (Marketing API v27.0, January 2027).
+
+Long-lived tokens last about 60 days; Settings warns a week ahead and offers **Connect again**.
 
 ## Rules every new provider follows (Section 11)
 

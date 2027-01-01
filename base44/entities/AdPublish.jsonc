@@ -1,0 +1,36 @@
+// Access: platform admins only. Workspace members reach this data through server functions
+// that check their membership and role first (see docs/BASE44_LAYOUT.md, "Access rules").
+{
+  "name": "AdPublish",
+  "type": "object",
+  "description": "One send of an ad to an ad platform. Everything is created paused; nothing spends until the customer turns it on in the platform",
+  "properties": {
+    "tenant_id": {
+      "type": "string",
+      "description": "Workspace this record belongs to. Every server query must filter by this."
+    },
+    "project_id": { "type": "string", "description": "Project" },
+    "ad_id": { "type": "string", "description": "The Ad sent" },
+    "platform": { "type": "string", "enum": ["meta"], "description": "Ad platform" },
+    "status": { "type": "string", "enum": ["sending", "paused", "failed"], "description": "paused: created in the platform, paused" },
+    "ad_account_id": { "type": "string", "description": "Ad account it went to" },
+    "campaign_id": { "type": "string", "description": "Created campaign" },
+    "adset_id": { "type": "string", "description": "Created ad set" },
+    "ad_ids": { "type": "array", "items": { "type": "string" }, "description": "Created ads" },
+    "daily_budget_minor": { "type": "number", "description": "Daily budget in the currency's smallest unit" },
+    "currency": { "type": "string", "description": "Currency" },
+    "countries": { "type": "array", "items": { "type": "string" }, "description": "Countries targeted (ISO codes)" },
+    "asset_ids": { "type": "array", "items": { "type": "string" }, "description": "Files sent" },
+    "error_message": { "type": "string", "description": "Why it failed" },
+    "cleaned_up": { "type": "boolean", "description": "After a failure: whether what was created was deleted again" },
+    "sent_by_email": { "type": "string", "description": "Member who sent it" },
+    "finished_at": { "type": "string", "format": "date-time", "description": "When it finished" }
+  },
+  "required": ["tenant_id", "ad_id", "platform", "status"],
+  "rls": {
+    "create": { "user_condition": { "role": "admin" } },
+    "read": { "user_condition": { "role": "admin" } },
+    "update": { "user_condition": { "role": "admin" } },
+    "delete": { "user_condition": { "role": "admin" } }
+  }
+}

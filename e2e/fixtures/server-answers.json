@@ -3315,5 +3315,106 @@
  "downloadAdSheet": {
   "filename": "Spring-serum-launch-google.csv",
   "csv": "Field,Value\r\nPlatform,Google Ads (responsive display)\r\n"
+ },
+ "getMetaConnection": {
+  "configured": true,
+  "canManage": true,
+  "connection": {
+   "providerUserName": "Ama Owner",
+   "adAccount": {
+    "id": "act_1",
+    "name": "Golden Touch Ads",
+    "currency": "CAD"
+   },
+   "page": {
+    "id": "55",
+    "name": "Golden Touch Cosmetics"
+   },
+   "expiresAt": "2027-02-28T12:00:00.000Z",
+   "expired": false,
+   "expiresSoon": false,
+   "connectedBy": "owner@example.com",
+   "connectedAt": "2026-12-30T12:00:00.000Z"
+  },
+  "publishes": [
+   {
+    "id": "pub1",
+    "status": "paused",
+    "campaign_id": "camp1",
+    "ad_count": 1,
+    "daily_budget_minor": 2000,
+    "currency": "CAD",
+    "countries": [
+     "CA"
+    ],
+    "error_message": null,
+    "cleaned_up": null,
+    "sent_by_email": "owner@example.com",
+    "created_date": "2026-12-31T20:00:00.000Z",
+    "finished_at": "2026-12-31T20:00:05.000Z",
+    "ads_manager_url": "https://adsmanager.facebook.com/adsmanager/manage/campaigns?act=1&selected_campaign_ids=camp1"
+   }
+  ]
+ },
+ "listMetaChoices": {
+  "adAccounts": [
+   {
+    "id": "act_1",
+    "name": "Golden Touch Ads",
+    "currency": "CAD"
+   }
+  ],
+  "pages": [
+   {
+    "id": "55",
+    "name": "Golden Touch Cosmetics"
+   }
+  ]
+ },
+ "chooseMetaAccount": {
+  "connection": {
+   "providerUserName": "Ama Owner",
+   "adAccount": {
+    "id": "act_1",
+    "name": "Golden Touch Ads",
+    "currency": "CAD"
+   },
+   "page": {
+    "id": "55",
+    "name": "Golden Touch Cosmetics"
+   },
+   "expiresAt": "2027-02-28T12:00:00.000Z",
+   "expired": false,
+   "expiresSoon": false,
+   "connectedBy": "owner@example.com",
+   "connectedAt": "2026-12-30T12:00:00.000Z"
+  }
+ },
+ "disconnectMeta": {
+  "ok": true
+ },
+ "startMetaConnect": {
+  "url": "https://www.facebook.com/v27.0/dialog/oauth?client_id=1"
+ },
+ "publishAdToMeta": {
+  "publish": {
+   "id": "pub2",
+   "status": "paused",
+   "campaign_id": "camp2",
+   "ad_count": 2,
+   "daily_budget_minor": 2500,
+   "currency": "CAD",
+   "countries": [
+    "CA",
+    "US"
+   ],
+   "error_message": null,
+   "cleaned_up": null,
+   "sent_by_email": "owner@example.com",
+   "created_date": "2027-01-01T10:00:00.000Z",
+   "finished_at": "2027-01-01T10:00:05.000Z",
+   "ads_manager_url": "https://adsmanager.facebook.com/adsmanager/manage/campaigns?act=1&selected_campaign_ids=camp2"
+  },
+  "lockMinutes": 10
  }
 }

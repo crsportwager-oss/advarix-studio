@@ -27,6 +27,8 @@ export const EXPORT_TABLES = {
   comments: { entity: "Comment", label: "Comments" },
   tasks: { entity: "Task", label: "Tasks" },
   ads: { entity: "Ad", label: "Ads" },
+  ad_publishes: { entity: "AdPublish", label: "Ads sent to ad platforms" },
+  ad_connections: { entity: "AdAccountConnection", label: "Ad account connections", drop: ["token_encrypted", "oauth_nonce_hash", "oauth_nonce_expires_at"] },
   review_links: { entity: "ReviewLink", label: "Review links", drop: ["token_hash", "token_hint", "password_salt", "password_hash", "failed_attempts", "locked_until"] },
   review_comments: { entity: "ReviewComment", label: "Outside reviewer comments" },
   teams: { entity: "Team", label: "Teams" },

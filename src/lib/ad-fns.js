@@ -5,13 +5,12 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { logActivity } from "@/lib/activity.server";
-import { AD_LIMITS, AD_PLATFORMS, CTAS, adSheet, adSheetName, checkAdFor, creativeRights } from "@/lib/ad-specs";
+import { AD_LIMITS, AD_PLATFORMS, CTAS, adSheet, adSheetName, checkAdFor } from "@/lib/ad-specs";
+import { bannedTermsOf, creativesOf } from "@/lib/ad-data.server";
 import { requireUser } from "@/lib/auth-middleware";
-import { isEvidence, signedUrl } from "@/lib/uploads.server";
 import { AccessError, CAN, getOwned, normalizeEmail, requireWorkspaceRole } from "@/lib/workspace.server";
 
 const id = z.string().min(1).max(100);
-const PREVIEW_SECONDS = 3600;
 // Links in a downloaded ad sheet: long enough to upload the files the same day.
 const SHEET_LINK_SECONDS = 24 * 3600;
 
@@ -35,38 +34,6 @@ const adView = (a) => ({
   cta: a.cta ?? null, destination_url: a.destination_url ?? "", asset_ids: a.asset_ids ?? [],
   created_by_email: a.created_by_email ?? null, updated_date: a.updated_date ?? a.created_date, last_exported_at: a.last_exported_at ?? null,
 });
-
-/** Whether each asset may be used in an ad: { ok } or { ok: false, reason }. */
-async function rightsFor(entities, workspaceId, assets, now = Date.now()) {
-  const [licences, consents] = await Promise.all([
-    entities.Licence.filter({ tenant_id: workspaceId }, "-created_date", 500),
-    entities.ConsentRecord.filter({ tenant_id: workspaceId }, "-created_date", 500),
-  ]);
-  const licenceById = new Map(licences.filter((l) => l.tenant_id === workspaceId).map((l) => [l.id, l]));
-  const consentById = new Map(consents.filter((c) => c.tenant_id === workspaceId).map((c) => [c.id, c]));
-  return new Map(assets.map((a) => [a.id, creativeRights(a, { licence: a.licence_id ? licenceById.get(a.licence_id) ?? null : null, consentById }, now)]));
-}
-
-/** A project's images and videos that can go in an ad, with their size, rights and a preview link. */
-async function creativesOf(context, entities, workspaceId, projectId, linkSeconds = PREVIEW_SECONDS) {
-  const assets = (await entities.Asset.filter({ tenant_id: workspaceId, project_id: projectId }, "-created_date", 500))
-    .filter((a) => a.tenant_id === workspaceId && !a.deleted_at && !isEvidence(a) && a.status === "ready" && (a.type === "image" || a.type === "video"));
-  const [rights, links] = await Promise.all([
-    rightsFor(entities, workspaceId, assets),
-    Promise.all(assets.map((a) => signedUrl(context, a, linkSeconds).catch(() => null))),
-  ]);
-  return assets.map((a, i) => ({
-    id: a.id, name: a.name, type: a.type, width: a.width ?? null, height: a.height ?? null,
-    duration_seconds: a.duration_seconds ?? null, size_bytes: a.size_bytes ?? null,
-    generated: Boolean(a.provenance?.job_id), rights: rights.get(a.id), preview_url: links[i],
-  }));
-}
-
-const bannedTermsOf = async (entities, workspaceId, project) => {
-  if (!project.brand_id) return [];
-  const brand = await entities.Brand.get(project.brand_id).catch(() => null);
-  return brand?.tenant_id === workspaceId ? brand.banned_terms ?? [] : [];
-};
 
 /** The project's ads, the files they can use, and the brand's banned words for the live checks. */
 export const listAds = createServerFn({ method: "GET" })

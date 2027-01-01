@@ -1,0 +1,36 @@
+// Access: platform admins only. Workspace members reach this data through server functions
+// that check their membership and role first (see docs/BASE44_LAYOUT.md, "Access rules").
+// The access token is stored only encrypted (AES-GCM, key in the META_TOKEN_KEY secret) and never
+// leaves the server.
+{
+  "name": "AdAccountConnection",
+  "type": "object",
+  "description": "A workspace's connection to an ad platform (Meta): the chosen ad account and Page, and the encrypted token",
+  "properties": {
+    "tenant_id": {
+      "type": "string",
+      "description": "Workspace this record belongs to. Every server query must filter by this."
+    },
+    "platform": { "type": "string", "enum": ["meta"], "description": "Ad platform" },
+    "status": { "type": "string", "enum": ["pending", "connected", "disconnected"], "default": "pending", "description": "pending: a sign-in was started" },
+    "token_encrypted": { "type": "string", "description": "Encrypted access token; empty once disconnected" },
+    "token_expires_at": { "type": "string", "format": "date-time", "description": "When the token stops working" },
+    "oauth_nonce_hash": { "type": "string", "description": "SHA-256 of the one-time value in the sign-in being made; cleared once used" },
+    "oauth_nonce_expires_at": { "type": "string", "format": "date-time", "description": "When that sign-in stops being accepted" },
+    "provider_user_name": { "type": "string", "description": "Name of the Meta account that connected" },
+    "ad_account_id": { "type": "string", "description": "Chosen ad account (act_…)" },
+    "ad_account_name": { "type": "string", "description": "Its name" },
+    "currency": { "type": "string", "description": "The ad account's currency" },
+    "page_id": { "type": "string", "description": "Chosen Facebook Page" },
+    "page_name": { "type": "string", "description": "Its name" },
+    "connected_by_email": { "type": "string", "description": "Member who connected it" },
+    "connected_at": { "type": "string", "format": "date-time", "description": "When it was connected" }
+  },
+  "required": ["tenant_id", "platform"],
+  "rls": {
+    "create": { "user_condition": { "role": "admin" } },
+    "read": { "user_condition": { "role": "admin" } },
+    "update": { "user_condition": { "role": "admin" } },
+    "delete": { "user_condition": { "role": "admin" } }
+  }
+}
