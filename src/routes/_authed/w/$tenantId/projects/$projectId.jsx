@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
 import { z } from "zod";
-import { ArrowLeft, Clapperboard, Image as ImageIcon, Mic, Music } from "lucide-react";
+import { ArrowLeft, Clapperboard, Image as ImageIcon, Mic } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { AdsPanel } from "@/components/studio/AdsPanel";
@@ -18,7 +18,10 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { updateProject } from "@/lib/server-fns";
+import { FORMATS, FORMAT_STATUS } from "@/lib/formats";
 import { projectQuery } from "@/lib/studio-queries";
+
+const CREATE_ICONS = { image: ImageIcon, video: Clapperboard, voice: Mic };
 
 export const Route = createFileRoute("/_authed/w/$tenantId/projects/$projectId")({
   head: () => ({ meta: [{ title: "Project · Advarix Studio" }] }),
@@ -102,16 +105,21 @@ function ProjectPage() {
 
             <section className="rounded-2xl border border-border bg-card p-6 lg:col-span-2" aria-labelledby="create-h">
               <h2 id="create-h" className="font-medium">Create</h2>
-              <p className="mt-1 text-sm text-muted-foreground">Generation is being connected. When it's ready you'll see the price of each job here before anything is charged.</p>
-              <ul className="mt-5 grid grid-cols-2 gap-3">
-                {[[ImageIcon, "Images"], [Clapperboard, "Video"], [Mic, "Voice-over"], [Music, "Music"]].map(([Icon, label]) => (
-                  <li key={label} className="flex flex-col items-start gap-2 rounded-xl border border-dashed border-border p-4 text-sm text-muted-foreground">
-                    <Icon className="h-5 w-5" aria-hidden="true" />
-                    {label}
-                    <span className="text-[10px] uppercase tracking-wider">Coming soon</span>
-                  </li>
-                ))}
+              <p className="mt-1 text-sm text-muted-foreground">Every job shows its price before anything is charged, and failed work isn't charged.</p>
+              <ul className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-1 xl:grid-cols-3">
+                {FORMATS.filter((f) => CREATE_ICONS[f.id]).map((f) => {
+                  const Icon = CREATE_ICONS[f.id];
+                  const ready = f.status === "available";
+                  return (
+                    <li key={f.id} className={`flex flex-col items-start gap-2 rounded-xl border p-4 text-sm ${ready ? "border-border text-foreground" : "border-dashed border-border text-muted-foreground"}`}>
+                      <Icon className="h-5 w-5" aria-hidden="true" />
+                      {f.title}
+                      <span className="text-[10px] uppercase tracking-wider text-muted-foreground">{FORMAT_STATUS[f.status]}</span>
+                    </li>
+                  );
+                })}
               </ul>
+              <Button size="sm" className="mt-4" onClick={() => navigate({ search: { tab: "create" }, replace: true })}>Open Create</Button>
             </section>
           </div>
         </TabsContent>
