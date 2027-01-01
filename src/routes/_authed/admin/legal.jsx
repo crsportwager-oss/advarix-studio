@@ -18,6 +18,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useAuth } from "@/lib/AuthContext";
+import { findAgreementAcceptances } from "@/lib/acceptance-fns";
 import { LEGAL_KEYS, ORIGIN_LABEL, STATUS_LABEL, isEditable } from "@/lib/legal-docs";
 import {
   createLegalVersion, getLegalDocument, legalEvidenceLink, listLegalDocuments, moveLegalVersion, publishLegalVersion,
@@ -63,7 +64,7 @@ function LegalAdmin() {
             <PageHeader title="Legal review" />
             <p className="rounded-xl border border-border bg-card p-6 text-sm text-muted-foreground">Only Advarix Studio administrators can manage legal documents.</p>
           </>
-        ) : doc ? <DocumentView docKey={doc} /> : <DocumentList />}
+        ) : doc ? <DocumentView docKey={doc} /> : <><DocumentList /><AcceptanceLookup /></>}
       </main>
     </div>
   );
@@ -380,5 +381,33 @@ function PublishDialog({ open, version, document, onClose, refresh }) {
         <DialogFooter><Button variant="outline" onClick={onClose}>Cancel</Button><Button onClick={() => publish.mutate()} disabled={publish.isPending}>Publish</Button></DialogFooter>
       </DialogContent>
     </Dialog>
+  );
+}
+
+const ACCEPT_CONTEXT = { signup: "First acceptance", reacceptance: "Accepted an update", purchase: "Purchase" };
+
+/** Finds one person's acceptance records, for a dispute. Each lookup is logged in Admin audit. */
+function AcceptanceLookup() {
+  const [email, setEmail] = useState("");
+  const find = useMutation({ mutationFn: () => findAgreementAcceptances({ data: { email } }), onError: (e) => toast.error(friendlyError(e)) });
+  return (
+    <section aria-labelledby="acc-h" className="mt-10 rounded-xl border border-border bg-card p-6">
+      <h2 id="acc-h" className="font-medium">Acceptance records</h2>
+      <p className="mt-1 text-sm text-muted-foreground">What a person accepted and when: published documents on sign-in, and the exact purchase terms at each checkout. No IP address or browser details are kept.</p>
+      <form className="mt-3 flex flex-wrap items-end gap-2" onSubmit={(e) => { e.preventDefault(); find.mutate(); }}>
+        <div><Label htmlFor="acc-email">Email</Label><Input id="acc-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} className="w-72" /></div>
+        <Button type="submit" variant="outline" disabled={!email || find.isPending}>Find</Button>
+      </form>
+      {find.data && (find.data.records.length === 0 ? <p className="mt-3 text-sm text-muted-foreground">No records for that email.</p> : (
+        <ul className="mt-3 space-y-2 text-sm">
+          {find.data.records.map((a) => (
+            <li key={a.id} className="rounded-lg border border-border p-3">
+              <div>{new Date(a.accepted_at).toLocaleString()} · {ACCEPT_CONTEXT[a.context]}{a.documents.length ? ` · ${a.documents.map((d) => `${d.key} v${d.version}`).join(", ")}` : ""}{a.checkout_id ? ` · checkout ${a.checkout_id}` : ""}</div>
+              {a.terms_text && <details className="mt-1 text-muted-foreground"><summary className="cursor-pointer">Terms shown</summary><pre className="mt-1 whitespace-pre-wrap font-sans text-xs">{a.terms_text}</pre></details>}
+            </li>
+          ))}
+        </ul>
+      ))}
+    </section>
   );
 }

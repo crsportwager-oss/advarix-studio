@@ -18,8 +18,34 @@ The plan and status for the owner's "Master legal, refund, tax and terms of serv
 | 3, 4 | Drafts: Terms of Service, Refund, Tax, Cookie and Acceptable Use policies; outlines for the five contract templates; privacy policy review notes | **Built**: starter drafts in `src/content/legal/drafts/`, loaded from the dashboard; notes in `docs/PRIVACY_REVIEW_NOTES.md` |
 | 1 | Refund requests: customers ask, administrators decide, refunds go through the payment processor, completed only when it confirms | Built |
 | 2 | Tax settings, registrations, product classes, transaction tax records and exports | Built |
-| 6, 7 | Acceptance records at sign-up and purchase, re-acceptance prompts, checkout disclosures and links | Planned |
-| 8 | Testing: the owner's test-mode checks | Planned |
+| 6, 7 | Acceptance records at sign-up and purchase, re-acceptance prompts, checkout disclosures and links | Built |
+| 8 | Testing: the owner's test-mode checks (steps in each phase's section) | Owner to run |
+
+## Phases 6 and 7: acceptance records and checkout disclosures
+
+**Accepting published documents.** Once a Terms of Service or Privacy Policy version is published after counsel review, everyone who signs in is asked to accept it: tick "I agree to the Terms of Service (version N)" or "I have read the Privacy Policy (version N)", then **Accept and continue**. The only other choice is to sign out. A new version asks again only if it was published with **requires re-acceptance**. Text that never went through review (today's privacy page) is never put to people to accept, so **no one is asked anything until counsel-approved text is published**. No analytics or marketing consent is ever bundled in.
+
+**Before paying.** **Buy** and **Subscribe** now open **Review before paying**. It shows:
+
+- what's bought, the price, tax (none added) and the total
+- for plans: the billing frequency, automatic renewal, and how to cancel
+- that plan credits expire at the end of each month of the plan
+- how refunds work
+- links to the published Terms of Service and Refund Policy (unpublished ones are left out), plus the Privacy Policy
+
+The buyer ticks the agreement. The server rebuilds the same text, refuses the checkout if it no longer matches (say a price changed), and stores the exact text and its SHA-256 with the purchase.
+
+**Records.** `AgreementAcceptance` stores who, when, in which context (first acceptance, update, purchase), the document versions and their SHA-256, and, for purchases, the workspace, purchase, checkout id and terms text. **No IP address or browser details** are kept (Studio never logs request headers); ask counsel whether they want them. Records are kept when a workspace is deleted, and the email is removed when the person deletes their account. People see theirs under **Your account > Legal**; administrators look them up by email at the bottom of **Admin > Legal review** (each lookup is logged).
+
+**Links.** The home page footer, the sign-in and sign-up screens, and the account page list the legal pages that are live (only the privacy policy until others are published), plus data deletion. The refund screens link the refund policy.
+
+**Setup status** shows **Terms and refund policy before live payments**: waiting while Stripe is in test mode, a problem if live payments arrive before both documents are published after counsel review.
+
+### Owner test
+
+1. Buy a pack in test mode. Check **Review before paying** lists the price, "no sales tax", the total and the Privacy Policy link, and that **Continue to payment** needs the tick. After paying, **Your account > Legal** shows "Purchase".
+2. Do the same with a plan: it should also say it renews every month and how to cancel.
+3. Once counsel approves the Terms: publish them from **Admin > Legal review**, open Studio in a private window, and check you're asked to accept them, once. Then look yourself up under **Acceptance records**.
 
 ## Phase 2: tax records
 

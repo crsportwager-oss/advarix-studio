@@ -97,6 +97,15 @@ export function setupChecklist(f, now = Date.now()) {
     unpublished.length ? `The ${unpublished.join(" and ")} ${unpublished.length === 1 ? "isn't" : "aren't"} published yet.` : "Both are published, with the data deletion page, under <APP_URL>/api/public-routes/legal/.",
     "Publish them from Admin > Legal review once counsel has approved them. Meta, Google and TikTok ask for these addresses: <APP_URL>/privacy and <APP_URL>/terms-of-service (or, while the app is Private, <APP_URL>/api/public-routes/legal/privacy and /terms).",
     "Meta's App Review, Google's sign-in verification and TikTok's app review"));
+  // Going live (legal framework, Phase 7): no live payments before counsel-approved Terms and Refund Policy are published.
+  const approved = ["terms", "refunds"].every((k) => (legal.counselApproved ?? []).includes(k));
+  const live = Boolean(f.stripe?.livemode);
+  out.push(item("go_live_legal", "Terms and refund policy before live payments", approved ? "ok" : live ? "problem" : "waiting",
+    approved ? "The Terms of Service and the Refund and Cancellation Policy are published after counsel review, and buyers agree to them at checkout."
+      : live ? "Stripe is taking live payments, but the Terms of Service and the Refund and Cancellation Policy aren't published after counsel review yet."
+      : "Don't switch Stripe to live mode yet: the Terms of Service and the Refund and Cancellation Policy must first be approved by counsel and published.",
+    "Send both to counsel from Admin > Legal review, record the approval, and publish them. Then switch Stripe to live mode.",
+    "Taking real payments under published terms", true));
   // Tax (legal framework, Phase 2): records now, collection later. A registration with no way to collect is a problem.
   const tax = f.tax ?? { activeRegistrations: 0 };
   out.push(item("tax", "Tax", tax.activeRegistrations ? "problem" : "ok",

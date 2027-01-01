@@ -21,8 +21,31 @@ export const LEGAL_DOCUMENTS = [
 ];
 export const LEGAL_KEYS = LEGAL_DOCUMENTS.map((d) => d.key);
 export const legalDocument = (key) => LEGAL_DOCUMENTS.find((d) => d.key === key) ?? null;
-/** Documents customers agree to when they register or pay (Phase 6). */
+/** Documents people accept on first sign-in and when counsel publishes a version needing re-acceptance (Phase 6). */
 export const ACCEPTANCE_KEYS = ["terms", "privacy"];
+/** Documents a purchase is made under (Phase 7). */
+export const PURCHASE_KEYS = ["terms", "refunds"];
+/** Agreed to (terms) or acknowledged (privacy): a privacy policy informs, it isn't a contract. */
+export const ACCEPT_VERB = { terms: "agree to", refunds: "agree to", privacy: "have read" };
+
+/**
+ * Which published documents the person still has to accept. Only counsel-approved publications count: text
+ * that was never published through review (today's bundled privacy page) is never put to people to accept.
+ * A document is due if they never accepted any version of it, or if the live version requires re-acceptance
+ * and they accepted an older one.
+ */
+export function acceptanceDue(publications, acceptances) {
+  const latest = {};
+  for (const a of acceptances) for (const d of a.documents ?? []) latest[d.key] = Math.max(latest[d.key] ?? 0, Number(d.version) || 0);
+  return ACCEPTANCE_KEYS.map((key) => publications.find((p) => p.document_key === key && p.counsel_approved))
+    .filter(Boolean)
+    .filter((p) => latest[p.document_key] == null || (p.requires_reacceptance && latest[p.document_key] < p.version))
+    .map((p) => ({ key: p.document_key, title: p.title, version: p.version, sha256: p.sha256, publication_id: p.id, route: legalDocument(p.document_key)?.route ?? null, reaccept: latest[p.document_key] != null }));
+}
+
+/** The published versions a record should name, for the given keys. */
+export const documentsFor = (publications, keys) => keys.map((key) => publications.find((p) => p.document_key === key && p.counsel_approved))
+  .filter(Boolean).map((p) => ({ key: p.document_key, version: p.version, sha256: p.sha256, publication_id: p.id }));
 
 export const LEGAL_STATUSES = ["draft", "internal_review", "awaiting_counsel", "changes_requested", "approved", "published", "superseded"];
 export const STATUS_LABEL = {

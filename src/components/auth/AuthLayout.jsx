@@ -1,3 +1,4 @@
+import { LegalLinks } from "@/components/legal/LegalDocPage";
 // Full-screen card shared by the auth pages; it sets its own color tokens so it stays readable under any theme.
 // Every auth screen links to the privacy policy (sign-up and sign-in included), below the card.
 export function AuthLayout({ icon: Icon, title, subtitle, footer, children }) {
@@ -13,9 +14,9 @@ export function AuthLayout({ icon: Icon, title, subtitle, footer, children }) {
         </div>
         <div className="rounded-2xl border border-border bg-card p-8 text-card-foreground shadow-sm">{children}</div>
         {footer && <p className="mt-6 text-center text-sm text-muted-foreground">{footer}</p>}
-        <p className="mt-6 text-center text-xs text-muted-foreground">
-          <a href="/privacy" className="underline underline-offset-2 hover:text-foreground">Privacy Policy</a>
-        </p>
+        <nav aria-label="Legal" className="mt-6 flex flex-wrap justify-center gap-x-4 gap-y-2 text-center text-xs text-muted-foreground">
+          <LegalLinks className="underline underline-offset-2 hover:text-foreground" />
+        </nav>
       </div>
     </main>
   );

@@ -1,5 +1,6 @@
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { ArrowRight, BadgeCheck, Clapperboard, Coins, Gauge, Image as ImageIcon, Megaphone, MessagesSquare, Mic, ShieldCheck, Sparkles, Users } from "lucide-react";
+import { LegalLinks } from "@/components/legal/LegalDocPage";
 import { AdvarixLogo } from "@/components/studio/Brand";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/lib/AuthContext";
@@ -116,9 +117,8 @@ function HomePage() {
           <span>© {new Date().getFullYear()} Advarix Technologies</span>
           <span>Images, video, voice-overs and ads are available now.</span>
           <nav aria-label="Legal" className="flex flex-wrap gap-x-4 gap-y-2">
-            <a href="/privacy" className="hover:text-foreground">Privacy Policy</a>
-            <a href="/api/public-routes/legal/terms" className="hover:text-foreground">Terms</a>
-            <a href="/api/public-routes/legal/data-deletion" className="hover:text-foreground">Deleting your data</a>
+            {/* Only documents that are live: the privacy policy now, the others once counsel approves and they're published. */}
+            <LegalLinks className="hover:text-foreground" />
           </nav>
         </div>
       </footer>

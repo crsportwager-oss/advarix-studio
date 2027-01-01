@@ -49,8 +49,8 @@ describe('setup status', () => {
     expect(required.every((i: any) => i.status === 'ok')).toBe(true);
     expect(required.every((i: any) => i.fix === null)).toBe(true);
     // Optional formats and Meta are "off", not gaps.
-    expect(items.filter((i: any) => i.optional).map((i: any) => [i.id, i.status])).toEqual([['stripe_renewals', 'off'], ['video_key', 'off'], ['voice_key', 'off'], ['meta_app', 'off'], ['google_ads', 'off'], ['tiktok', 'off']]);
-    expect(setupSummary(items)).toEqual({ done: 13, total: 13, problems: 0, off: 6 });
+    expect(items.filter((i: any) => i.optional).map((i: any) => [i.id, i.status])).toEqual([['stripe_renewals', 'off'], ['go_live_legal', 'waiting'], ['video_key', 'off'], ['voice_key', 'off'], ['meta_app', 'off'], ['google_ads', 'off'], ['tiktok', 'off']]);
+    expect(setupSummary(items)).toEqual({ done: 13, total: 14, problems: 0, off: 6 });
     expect(f.calls).toEqual(['https://ledger.example.com/health']);
   });
 
@@ -268,5 +268,16 @@ describe('tax setup check', () => {
     expect(tax({})).toMatchObject({ status: 'ok', fix: null });
     expect(tax({ tax: { activeRegistrations: 1 } })).toMatchObject({ status: 'problem' });
     expect(tax({ tax: { activeRegistrations: 1 } }).detail).toContain("can't add tax");
+  });
+});
+
+describe('going live with published terms', () => {
+  it("waits in test mode, is a problem in live mode, and is fine once both are counsel-approved", async () => {
+    const base = await facts().run();
+    const live = (over: object) => setupChecklist({ ...base, ...over }).find((i: { id: string }) => i.id === 'go_live_legal');
+    expect(live({})).toMatchObject({ status: 'waiting' });
+    expect(live({}).detail).toContain("Don't switch Stripe to live mode yet");
+    expect(live({ stripe: { secret: 'ok', livemode: true } })).toMatchObject({ status: 'problem' });
+    expect(live({ legal: { policy: true, terms: true, refunds: true, counselApproved: ['terms', 'refunds'] }, stripe: { secret: 'ok', livemode: true } })).toMatchObject({ status: 'ok' });
   });
 });
