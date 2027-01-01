@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { toast } from "sonner";
+import { MetaConnection } from "@/components/studio/MetaConnection";
 import { WorkspaceDataExport } from "@/components/studio/WorkspaceDataExport";
 import { WorkspaceDeletion } from "@/components/studio/WorkspaceDeletion";
 import { WorkspaceNotifications } from "@/components/studio/WorkspaceNotifications";
@@ -56,6 +57,8 @@ function SettingsPage() {
         </section>
 
         {canManage && <WorkspaceNotifications tenantId={tenantId} />}
+
+        <MetaConnection tenantId={tenantId} />
 
         {data.role === "owner" && <WorkspaceDataExport tenantId={tenantId} />}
         {data.role === "owner" && <WorkspaceDeletion tenantId={tenantId} workspaceName={data.workspace.name} />}

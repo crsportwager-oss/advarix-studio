@@ -13,6 +13,7 @@ export const PERSON_CLEAR = [
   ["ReviewLink", "created_by_email"], ["ReviewLink", "revoked_by"],
   ["Task", "assignee_email"], ["Task", "created_by_email"], ["Task", "completed_by"],
   ["Ad", "created_by_email"], ["Ad", "updated_by_email"],
+  ["AdPublish", "sent_by_email"], ["AdAccountConnection", "connected_by_email"],
   ["Membership", "invited_by"],
   ["CreditPurchase", "buyer_email"], ["Subscription", "buyer_email"], ["Subscription", "canceled_by"],
   ["ActivityEvent", "actor_email", { actor_name: DELETED_USER }],

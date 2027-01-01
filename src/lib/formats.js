@@ -30,7 +30,7 @@ export const FORMATS = [
     title: "Ads",
     status: "available",
     body: "Ads for Meta, Google Ads and TikTok built from your images and videos, checked against each platform's text limits and sizes, with an ad sheet to upload. No credits used.",
-    api: "Built-in ad builder. Sending ads straight to your accounts (Meta Marketing API, Google Ads API, TikTok API for Business) is planned",
+    api: "Built-in ad builder, and sending to Meta as paused ads (Meta Marketing API) once the Meta app is set up. Sending to Google Ads API and TikTok API for Business is planned",
   },
 ];
 
