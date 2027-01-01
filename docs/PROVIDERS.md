@@ -74,7 +74,7 @@ Safety:
 - A second send of the same ad is refused while one is under way (up to 40 minutes, covering video processing).
 - Budgets are converted only for currencies whose smallest unit is confirmed (`CURRENCY_UNITS` in `src/lib/providers/meta-ads.js`); other currencies are refused.
 
-To switch it on:
+To switch it on (the step-by-step version, with a test plan and troubleshooting, is `docs/META_SETUP.md`):
 1. At developers.facebook.com, create a **Business** app, add **Facebook Login for Business** and the **Marketing API**, and add `<APP_URL>/api/public-routes/meta/callback` as a valid OAuth redirect address.
 2. Request **Advanced Access** for `ads_management`, `business_management`, `pages_show_list`, `pages_read_engagement` and `pages_manage_ads` (App Review; Meta asks for a screen recording of the flow). Until approved, only people with a role on the app can connect.
 3. Store the secrets: `base44 secrets set META_APP_ID`, `base44 secrets set META_APP_SECRET`, and `base44 secrets set META_TOKEN_KEY` (a long random value, for example from `openssl rand -base64 48`; changing it later means reconnecting). `APP_URL` must be set.
