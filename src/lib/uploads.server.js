@@ -24,10 +24,10 @@ export async function signedUrl(context, asset, seconds) {
  * Checks the file (real type from its bytes, size), skips exact duplicates in the workspace,
  * stores it privately and creates the Asset. Returns { asset, duplicate }.
  */
-export async function storeUpload(context, entities, workspace, file, { projectId = null, dims = {}, source = "upload", allowDocuments = false, provenance = {}, tags = [] } = {}) {
+export async function storeUpload(context, entities, workspace, file, { projectId = null, dims = {}, source = "upload", allowDocuments = false, provenance = {}, tags = [], maxBytes = MAX_UPLOAD_BYTES } = {}) {
   const name = cleanFileName(file.name);
   if (file.size === 0) throw new AccessError(`"${name}" is empty.`, 400);
-  if (file.size > MAX_UPLOAD_BYTES) throw new AccessError(`"${name}" is larger than ${MAX_UPLOAD_BYTES / 1024 / 1024} MB.`, 413);
+  if (file.size > maxBytes) throw new AccessError(`"${name}" is larger than ${Math.round(maxBytes / 1024 / 1024)} MB.`, 413);
 
   const buffer = await file.arrayBuffer();
   const kind = detectFileType(new Uint8Array(buffer, 0, Math.min(64, buffer.byteLength)), { allowDocuments });
@@ -65,7 +65,8 @@ export async function storeUpload(context, entities, workspace, file, { projectI
     status: "ready",
     tags,
     favourite: false,
-    provenance: { ...provenance, source, uploaded_by: normalizeEmail(context.user.email) },
+    // The background run has no signed-in user: it passes uploaded_by (who approved the job).
+    provenance: { ...provenance, source, uploaded_by: provenance.uploaded_by ?? normalizeEmail(context.user?.email ?? "") },
   });
   return { asset, duplicate: false };
 }

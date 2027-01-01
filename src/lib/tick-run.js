@@ -1,6 +1,7 @@
 // The 15-minute background run: step labels and how healthy it looks. Pure.
 
 export const TICK_STEPS = {
+  videos: "Finishing videos",
   reminders: "Due-date reminders",
   escalations: "Escalations",
   digests: "Summary emails",

@@ -838,6 +838,25 @@
     "maxCount": 4,
     "maxReferences": 4,
     "credits_per_unit": 5
+   },
+   {
+    "id": "runway.video",
+    "kind": "video",
+    "label": "Video",
+    "description": "Makes a short MP4 clip from your description, optionally starting from one of your images.",
+    "unit": "second",
+    "durations": [
+     5,
+     10
+    ],
+    "maxCount": 10,
+    "maxReferences": 1,
+    "ratios": {
+     "landscape": "Landscape 16:9",
+     "portrait": "Portrait 9:16"
+    },
+    "async": true,
+    "credits_per_unit": 20
    }
   ],
   "balance": {
@@ -2636,6 +2655,19 @@
  "listGenerations": {
   "generations": [
    {
+    "id": "gv1",
+    "kind": "video",
+    "ratio": "portrait",
+    "prompt": "The serum bottle turning slowly on marble, petals falling",
+    "count": 5,
+    "state": "running",
+    "output_asset_ids": [],
+    "estimated_credits": 100,
+    "charged_credits": null,
+    "requested_by": "owner@example.com",
+    "created_date": "2026-12-31T21:10:00.000Z"
+   },
+   {
     "id": "g2",
     "prompt": "Gold serum bottle on white marble, soft morning light, premium skincare ad",
     "count": 2,
@@ -2647,7 +2679,8 @@
     "estimated_credits": 10,
     "charged_credits": 10,
     "requested_by": "designer@example.com",
-    "created_date": "2026-12-31T18:28:54.410Z"
+    "created_date": "2026-12-31T18:28:54.410Z",
+    "kind": "image"
    },
    {
     "id": "g1",
@@ -2661,7 +2694,8 @@
     "charged_credits": 5,
     "error_message": "2 of 3 couldn't be made and weren't charged.",
     "requested_by": "owner@example.com",
-    "created_date": "2026-12-30T20:52:54.410Z"
+    "created_date": "2026-12-30T20:52:54.410Z",
+    "kind": "image"
    },
    {
     "id": "g0",
@@ -2673,7 +2707,8 @@
     "charged_credits": 0,
     "error_message": "The image service refused this request under its content rules. You were not charged.",
     "requested_by": "owner@example.com",
-    "created_date": "2026-12-29T20:52:54.410Z"
+    "created_date": "2026-12-29T20:52:54.410Z",
+    "kind": "image"
    }
   ],
   "outputs": [

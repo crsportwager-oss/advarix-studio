@@ -10,7 +10,7 @@ import { brandStyleText, composePrompt } from "@/lib/brand-style";
 import { checkGenerationRequest } from "@/lib/job-rules";
 import { runAndSettle } from "@/lib/job-runner";
 import { LedgerError, isLedgerOffline, ledger } from "@/lib/ledger.server";
-import { FINAL_STATES, MODELS, getModel, syncFromJob } from "@/lib/models";
+import { FINAL_STATES, MODELS, getModel, jobDeadlineSeconds, syncFromJob } from "@/lib/models";
 import { ProviderError, generateImage } from "@/lib/providers/base44-image.server";
 import { consentStatus, licenceStatus } from "@/lib/rights";
 import { isEvidence, signedUrl, storeUpload } from "@/lib/uploads.server";
@@ -18,7 +18,6 @@ import { AccessError, CAN, getOwned, normalizeEmail, requireWorkspaceRole } from
 
 const id = z.string().min(1).max(100);
 const VIEW_ROLES = ["owner", "admin", "editor", "reviewer", "viewer"];
-const JOB_DEADLINE_SECONDS = 900;
 
 /** The request can't go ahead: every problem in one plain message, with the first problem's code. */
 function requestBlocked(problems) {
@@ -45,6 +44,7 @@ const view = (g) => ({
   estimated_credits: g.estimated_credits ?? null, charged_credits: g.charged_credits ?? null,
   error_message: g.error_message ?? null, requested_by: g.requested_by, approved_by: g.approved_by ?? null,
   created_date: g.created_date, finished_at: g.finished_at ?? null,
+  kind: getModel(g.model_id)?.kind ?? "image", ratio: g.ratio ?? null,
 });
 
 /** What can be made in this project, at what price, and with which references and consents. */
@@ -57,12 +57,14 @@ export const getCreateOptions = createServerFn({ method: "GET" })
     const email = normalizeEmail(context.user.email);
     const now = Date.now();
     const { brand } = await loadRequestContext(entities, workspace, project, {});
+    const { videoConfigured } = await import("@/lib/providers/runway-video.server");
+    const offered = MODELS.filter((m) => m.kind !== "video" || videoConfigured());
 
     let prices = [];
     let balance = null;
     let billing = "connected";
     try {
-      [prices, balance] = await Promise.all([ledger.prices(MODELS.map((m) => m.id)), ledger.balance(workspace.id, email)]);
+      [prices, balance] = await Promise.all([ledger.prices(offered.map((m) => m.id)), ledger.balance(workspace.id, email)]);
     } catch (error) {
       if (!isLedgerOffline(error)) throw error;
       billing = "offline";
@@ -83,7 +85,7 @@ export const getCreateOptions = createServerFn({ method: "GET" })
     return {
       project: { id: project.id, name: project.name },
       brand: brand ? { name: brand.name, style: brandStyleText(brand) } : null,
-      models: MODELS.map((m) => ({ ...m, credits_per_unit: prices.find((p) => p.provider_model_id === m.id)?.credits_per_unit ?? null })),
+      models: offered.map((m) => ({ ...m, credits_per_unit: prices.find((p) => p.provider_model_id === m.id)?.credits_per_unit ?? null })),
       balance,
       billing,
       references,
@@ -106,6 +108,7 @@ export const estimateGeneration = createServerFn({ method: "POST" })
     referenceAssetIds: z.array(id).max(10).default([]),
     consentId: id.nullable().default(null),
     useBrandStyle: z.boolean().default(true),
+    ratio: z.enum(["landscape", "portrait"]).nullable().default(null),
     idempotencyKey: z.string().uuid(),
   }))
   .handler(async ({ data, context }) => {
@@ -118,17 +121,18 @@ export const estimateGeneration = createServerFn({ method: "POST" })
     const refs = [...new Set(data.referenceAssetIds)];
     const ctx = await loadRequestContext(entities, workspace, project, { referenceAssetIds: refs, consentId: data.consentId });
     const brandStyle = data.useBrandStyle ? brandStyleText(ctx.brand) : "";
-    const problems = checkGenerationRequest({ model, prompt: data.prompt, count: data.count, brandStyle, ...ctx });
+    const ratio = model?.kind === "video" ? data.ratio : null;
+    const problems = checkGenerationRequest({ model, prompt: data.prompt, count: data.count, brandStyle, ratio, ...ctx });
     if (problems.length) throw requestBlocked(problems);
 
     const email = normalizeEmail(context.user.email);
     const job = await ledger.estimate({
       tenantId: workspace.id, projectId: project.id, userId: email, channel: "ui", providerModelId: model.id,
-      unitsWorstCase: data.count, unitsExpected: data.count, idempotencyKey: data.idempotencyKey, deadlineSeconds: JOB_DEADLINE_SECONDS,
+      unitsWorstCase: data.count, unitsExpected: data.count, idempotencyKey: data.idempotencyKey, deadlineSeconds: jobDeadlineSeconds(model),
     });
     const generation = await entities.Generation.create({
       tenant_id: workspace.id, project_id: project.id, ledger_job_id: job.id, idempotency_key: data.idempotencyKey,
-      model_id: model.id, prompt: data.prompt.trim(), brand_style: brandStyle, count: data.count, reference_asset_ids: refs, consent_id: data.consentId,
+      model_id: model.id, prompt: data.prompt.trim(), brand_style: brandStyle, count: data.count, ...(ratio ? { ratio } : {}), reference_asset_ids: refs, consent_id: data.consentId,
       state: job.state, estimated_credits: job.worst_case_credits, output_asset_ids: [], requested_by: email,
     });
     return { generation: view(generation), pricePerUnit: job.approved_credits_per_unit };
@@ -151,7 +155,7 @@ export const approveGeneration = createServerFn({ method: "POST" })
     const project = await getOwned(entities, "Project", gen.project_id, workspace.id);
     const ctx = await loadRequestContext(entities, workspace, project, { referenceAssetIds: gen.reference_asset_ids ?? [], consentId: gen.consent_id ?? null });
 
-    const problems = checkGenerationRequest({ model, prompt: gen.prompt, count: gen.count, brandStyle: gen.brand_style ?? "", ...ctx });
+    const problems = checkGenerationRequest({ model, prompt: gen.prompt, count: gen.count, brandStyle: gen.brand_style ?? "", ratio: gen.ratio ?? null, ...ctx });
     if (problems.length) {
       const job = await ledger.cancel(gen.ledger_job_id, email).catch(() => null);
       await entities.Generation.update(gen.id, { state: job?.state ?? "cancelled", error_code: problems[0].code, error_message: problems.map((p) => p.message).join(" "), finished_at: new Date().toISOString() });
@@ -176,6 +180,16 @@ export const approveGeneration = createServerFn({ method: "POST" })
     await entities.Generation.update(gen.id, { state: "running" });
 
     const referenceUrls = (await Promise.all(ctx.references.map((r) => signedUrl(context, r.asset, 3600)))).filter(Boolean);
+    if (model.async) {
+      // Video: hand the job to the provider and return; the job list and the background run finish it.
+      const { videoClient } = await import("@/lib/providers/runway-video.server");
+      const { startVideoJob } = await import("@/lib/video-runner");
+      const started = await startVideoJob({
+        job, ledger, client: videoClient(),
+        input: { prompt: composePrompt(gen.prompt, gen.brand_style), imageUrl: referenceUrls[0] ?? null, seconds: gen.count, ratio: gen.ratio ?? "landscape" },
+      });
+      return { generation: view(await entities.Generation.update(gen.id, started)) };
+    }
     const produce = async (i) => {
       const image = await generateImage(context, job, { prompt: composePrompt(gen.prompt, gen.brand_style), referenceUrls });
       const name = `${gen.prompt.slice(0, 40).replace(/[^\p{L}\p{N} -]/gu, "").trim() || "Generated image"} ${i + 1}.${image.ext}`;
@@ -228,9 +242,19 @@ export const listGenerations = createServerFn({ method: "GET" })
 
     const refreshed = await Promise.all(rows.map(async (g) => {
       if (FINAL_STATES.has(g.state) || g.state === "estimated") return g;
+      if (g.state === "running" && g.provider_task_id && getModel(g.model_id)?.async) {
+        const { advanceVideo } = await import("@/lib/video-jobs.server");
+        const moved = await advanceVideo({ context, entities, ledger, gen: g }).catch(() => g);
+        if (moved.state !== "running") return moved;
+      }
       try {
         const job = await ledger.getJob(workspace.id, email, g.ledger_job_id);
         const change = syncFromJob(g, job);
+        if (change && FINAL_STATES.has(change.state) && g.provider_task_id) {
+          // The ledger ended the job (past its deadline): stop the provider's task so it isn't paid for.
+          const { videoClient } = await import("@/lib/providers/runway-video.server");
+          await Promise.resolve().then(() => videoClient().cancel(g.provider_task_id)).catch(() => {});
+        }
         return change ? await entities.Generation.update(g.id, change) : g;
       } catch {
         return g;
@@ -241,7 +265,7 @@ export const listGenerations = createServerFn({ method: "GET" })
     const outputs = await Promise.all(outputIds.map(async (assetId) => {
       const a = await entities.Asset.get(assetId).catch(() => null);
       if (!a || a.tenant_id !== workspace.id || a.status === "deleted") return null;
-      return { id: a.id, name: a.name, preview_url: await signedUrl(context, a, 3600) };
+      return { id: a.id, name: a.name, type: a.type, preview_url: await signedUrl(context, a, 3600) };
     }));
     return { generations: refreshed.map(view), outputs: outputs.filter(Boolean) };
   });

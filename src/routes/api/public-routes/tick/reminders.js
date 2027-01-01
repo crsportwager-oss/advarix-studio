@@ -14,6 +14,8 @@ import { verifyTick } from "@/lib/tick-auth.server";
 import { runWorkspaceErasure } from "@/lib/workspace-deletion.server";
 import { runAccountErasures } from "@/lib/account-deletion.server";
 import { runTickSteps } from "@/lib/tick-run.server";
+import { runVideoSweep } from "@/lib/video-jobs.server";
+import { ledger } from "@/lib/ledger.server";
 import { serviceEntities } from "@/lib/workspace.server";
 
 const verify = ({ request }) => verifyTick({ request, secret: secrets.get("LEDGER_SHARED_SECRET") });
@@ -26,6 +28,8 @@ async function run({ context }) {
     const record = await runTickSteps({
       entities: deps.entities,
       steps: [
+        // Videos first: a finished video is saved and charged even when nobody has the page open.
+        ["videos", () => runVideoSweep({ context, entities: deps.entities, ledger })],
         ["reminders", () => runReminderSweep(deps)],
         ["escalations", () => runEscalationSweep(deps)],
         ["digests", () => runDigestSweep(deps)],

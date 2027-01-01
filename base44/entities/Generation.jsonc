@@ -35,7 +35,21 @@
     },
     "count": {
       "type": "number",
-      "description": "Number of outputs requested"
+      "description": "Number of outputs requested (for video: its length in seconds)"
+    },
+    "ratio": {
+      "type": "string",
+      "enum": ["landscape", "portrait"],
+      "description": "Video shape"
+    },
+    "provider_task_id": {
+      "type": "string",
+      "description": "The provider's task id for a job that finishes later (video)"
+    },
+    "last_checked_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When the provider was last asked about the task"
     },
     "reference_asset_ids": {
       "type": "array",

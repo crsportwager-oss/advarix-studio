@@ -10,7 +10,7 @@ export const PROMPT_MAX = 2000;
  * @returns {{code: string, message: string}[]} empty when the request may go ahead.
  * references: [{ asset, licence }], person: null or { consent } when a real person will be shown.
  */
-export function checkGenerationRequest({ model, prompt, count, brand, brandStyle = "", references = [], person = null }, now = Date.now()) {
+export function checkGenerationRequest({ model, prompt, count, brand, brandStyle = "", references = [], person = null, ratio = null }, now = Date.now()) {
   const problems = [];
   const add = (code, message) => problems.push({ code, message });
   const text = String(prompt ?? "").trim();
@@ -18,8 +18,14 @@ export function checkGenerationRequest({ model, prompt, count, brand, brandStyle
   if (!model) return [{ code: "VALIDATION_FAILED", message: "Choose what to make." }];
   if (text.length < PROMPT_MIN) add("VALIDATION_FAILED", "Describe what you want to make.");
   if (text.length > PROMPT_MAX) add("VALIDATION_FAILED", `Keep the description under ${PROMPT_MAX} characters.`);
-  if (!Number.isInteger(count) || count < 1 || count > model.maxCount) add("VALIDATION_FAILED", `You can make 1 to ${model.maxCount} at a time.`);
-  if (references.length > model.maxReferences) add("VALIDATION_FAILED", `Use up to ${model.maxReferences} reference images.`);
+  if (model.durations) {
+    if (!model.durations.includes(count)) add("VALIDATION_FAILED", `Choose a length of ${model.durations.join(" or ")} seconds.`);
+    if (!Object.hasOwn(model.ratios ?? {}, ratio ?? "")) add("VALIDATION_FAILED", "Choose landscape or portrait.");
+    if (references.length > model.maxReferences) add("VALIDATION_FAILED", "Use at most one image to start the video from.");
+  } else {
+    if (!Number.isInteger(count) || count < 1 || count > model.maxCount) add("VALIDATION_FAILED", `You can make 1 to ${model.maxCount} at a time.`);
+    if (references.length > model.maxReferences) add("VALIDATION_FAILED", `Use up to ${model.maxReferences} reference images.`);
+  }
 
   if (text.length + (brandStyle ? brandStyle.length + 2 : 0) > PROMPT_MAX && text.length <= PROMPT_MAX) add("VALIDATION_FAILED", `With the brand style added, keep the description under ${PROMPT_MAX - brandStyle.length - 2} characters.`);
   const banned = findBannedTerms([text, brandStyle], brand?.banned_terms);
