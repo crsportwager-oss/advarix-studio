@@ -1014,6 +1014,39 @@ export class CostGateway {
     });
   }
 
+  /**
+   * A payment was refunded or disputed (pricing v2.1, Section 26): take back the credits it added that
+   * haven't been used. Credits already spent stay spent. Safe to repeat.
+   */
+  async reversePayment(p: { provider: string; eventId: string; reason?: string }): Promise<{ reversed: number; used: number; found: boolean }> {
+    if (!p.provider?.trim() || !p.eventId?.trim()) throw new AdvarixError('VALIDATION_FAILED', 'provider and eventId are required.');
+    const sourceKey = `payment:${p.provider}:${p.eventId}`;
+    const found = await this.db.query('SELECT tenant_id FROM credit_lots WHERE source_key = $1 LIMIT 1', [sourceKey]);
+    if (!found.rowCount) return { reversed: 0, used: 0, found: false };
+    const tenantId = found.rows[0].tenant_id as string;
+    return withTx(this.db, async (tx) => {
+      await this.lockAccount(tx, tenantId);
+      const lots = await tx.query('SELECT id, initial, remaining FROM credit_lots WHERE source_key = $1 ORDER BY id FOR UPDATE', [sourceKey]);
+      let reversed = 0;
+      let initial = 0;
+      for (const lot of lots.rows) {
+        initial += Number(lot.initial);
+        const amount = Number(lot.remaining);
+        const key = `reverse:${sourceKey}:lot:${lot.id}`;
+        if (amount <= 0 || (await this.ledgerKeyExists(tx, key))) continue;
+        await this.post(tx, {
+          tenantId, type: 'refund', amount, key, reason: (p.reason ?? 'payment_refunded').slice(0, 60), actorId: 'system:payments',
+          correlationId: randomUUID(), paymentEventId: p.eventId, lotId: Number(lot.id),
+        });
+        reversed += amount;
+      }
+      const already = Number((await tx.query(
+        `SELECT COALESCE(sum(amount), 0) AS n FROM ledger_entries WHERE idempotency_key LIKE $1`, [`reverse:${sourceKey}:lot:%`],
+      )).rows[0].n);
+      return { reversed, used: initial - already, found: true };
+    });
+  }
+
   /** Step 1: create a cost estimate. Nothing is charged. Idempotent on (tenant, idempotency key). */
   async estimate(input: EstimateInput): Promise<Job> {
     assertPositiveInt('unitsWorstCase', input.unitsWorstCase);

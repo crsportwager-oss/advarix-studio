@@ -6,7 +6,8 @@ import { createServerFn } from "@tanstack/react-start";
 import { logActivity } from "@/lib/activity.server";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth-middleware";
-import { BILLING_ROLES } from "@/lib/billing";
+import { BILLING_ROLES, planMarginProblems } from "@/lib/billing";
+import { PRESET_PACKS, PRESET_PLANS } from "@/lib/pricing-preset";
 import { isLedgerOffline, ledger } from "@/lib/ledger.server";
 import { paymentsError, requirePlatformAdmin } from "@/lib/payments.server";
 import { CREDITABLE, LIVE, OPENING, settleSubscription as settle } from "@/lib/subscription-sync.server";
@@ -179,6 +180,7 @@ export const savePlan = createServerFn({ method: "POST" })
       monthly_price: price,
       yearly_price: price,
       features: z.record(z.union([z.boolean(), z.string().max(120)])).default({}),
+      limits: z.object({ storage_gb: z.number().int().min(0).max(100_000).nullable().optional(), seats: z.number().int().min(1).max(10_000).nullable().optional() }).partial().optional(),
       status: z.enum(["draft", "active", "retired"]),
       sort_order: z.number().int().min(0).max(1000).default(0),
     }),
@@ -188,6 +190,9 @@ export const savePlan = createServerFn({ method: "POST" })
     const problems = checkPlan(data.plan);
     if (problems.length) throw new AccessError(problems.join(" "), 400);
     if (data.plan.status === "active") {
+      // Every monthly plan must meet the margin target with all credits used, after card fees (pricing v2.1, Section 18).
+      const marginIssues = planMarginProblems(data.plan);
+      if (marginIssues.length) throw new AccessError(marginIssues.join(" "), 400);
       for (const micros of planCreditPricesMicros(data.plan)) {
         let check;
         try {
@@ -205,3 +210,29 @@ export const savePlan = createServerFn({ method: "POST" })
     const plan = data.planId ? await entities.Plan.update(data.planId, data.plan) : await entities.Plan.create(data.plan);
     return { plan: planView(plan) };
   });
+
+/**
+ * Add the pricing document's plans and credit packs as drafts (pricing v2.1, Sections 3 and 15).
+ * Skips any with a name already in use, so it's safe to press twice and never changes existing ones.
+ * Each one goes on sale only when an admin switches it on, which runs the margin checks.
+ */
+export const addPricingPreset = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .handler(async ({ context }) => {
+    const entities = requirePlatformAdmin(context);
+    const [plans, packs] = await Promise.all([entities.Plan.list("sort_order", 200), entities.CreditPack.list("sort_order", 200)]);
+    const taken = (rows) => new Set(rows.map((r) => String(r.name ?? "").trim().toLowerCase()));
+    const planNames = taken(plans);
+    const packNames = taken(packs);
+    const added = { plans: [], packs: [] };
+    for (const p of PRESET_PLANS.filter((x) => !planNames.has(x.name.toLowerCase()))) {
+      await entities.Plan.create({ ...p, status: "draft" });
+      added.plans.push(p.name);
+    }
+    for (const p of PRESET_PACKS.filter((x) => !packNames.has(x.name.toLowerCase()))) {
+      await entities.CreditPack.create({ ...p, status: "draft" });
+      added.packs.push(p.name);
+    }
+    return added;
+  });
+

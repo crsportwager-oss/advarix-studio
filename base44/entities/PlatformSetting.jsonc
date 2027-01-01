@@ -1,0 +1,34 @@
+// Access: platform admins only. Read and written through server functions that check the caller is a platform admin.
+{
+  "name": "PlatformSetting",
+  "type": "object",
+  "description": "A platform-wide setting edited by platform admins, one record per key (pricing v2.1: free credits for new accounts).",
+  "properties": {
+    "key": { "type": "string", "description": "Which setting, e.g. free_credits" },
+    "value": { "type": "object", "description": "The setting's values" },
+    "updated_by": { "type": "string", "description": "Admin who last changed it" }
+  },
+  "required": ["key", "value"],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

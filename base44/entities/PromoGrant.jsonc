@@ -1,0 +1,35 @@
+// Access: platform admins only. Written by the server when free credits are given; never shown to customers.
+{
+  "name": "PromoGrant",
+  "type": "object",
+  "description": "Free introductory credits given to one person (pricing v2.1, Section 5). Keyed by a hash of the email address, so each person gets them once, even after deleting their account.",
+  "properties": {
+    "person_hash": { "type": "string", "description": "SHA-256 of the person's normalized email address" },
+    "credits": { "type": "number", "description": "Credits given" },
+    "month": { "type": "string", "description": "UTC month given, YYYY-MM, for the monthly budget" },
+    "status": { "type": "string", "enum": ["granted", "skipped_budget"], "description": "Given, or held back because the month's budget was used" }
+  },
+  "required": ["person_hash", "credits", "month", "status"],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

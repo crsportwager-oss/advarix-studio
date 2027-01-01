@@ -45,3 +45,46 @@ export function checkProviderPurchase(record, provider) {
   if (provider.currency && provider.currency.toLowerCase() !== record.currency) return { credit: false, status: "pending", problem: "currency doesn't match" };
   return { credit: true, status: "paid" };
 }
+
+// ───────── Full-use margin with payment fees (pricing v2.1, Sections 12, 15, 18) ─────────
+
+/** Section 12: 1,000 credits are worth at most $1.00 of metered generation. */
+export const CREDIT_COST_USD = 0.001;
+/** Section 18: the starting gross margin target, with every credit used. */
+export const MARGIN_TARGET = 0.6;
+/**
+ * US card fees the pricing document uses (Section 18, v2.1): 2.9% + $0.30 a payment, plus 0.7% for
+ * recurring billing. International cards and currency conversion cost more; this is the floor.
+ */
+export const PAYMENT_FEES = { percent: 0.029, fixedUsd: 0.3, recurringPercent: 0.007 };
+
+/**
+ * Gross margin of one sale if every credit is used at its maximum cost, after payment fees:
+ * (price - fees - credits x $0.001) / price. `months` spreads a yearly charge over its months.
+ */
+export function fullUseMargin({ priceUsd, credits, recurring = false, months = 1 }) {
+  if (!(priceUsd > 0)) return -Infinity;
+  const fees = priceUsd * (PAYMENT_FEES.percent + (recurring ? PAYMENT_FEES.recurringPercent : 0)) + PAYMENT_FEES.fixedUsd;
+  const generation = credits * months * CREDIT_COST_USD;
+  return (priceUsd - fees - generation) / priceUsd;
+}
+
+/** A plain sentence when a sale misses the margin target, or null when it meets it. */
+export function marginProblem({ label, priceUsd, credits, recurring = false, months = 1, target = MARGIN_TARGET }) {
+  const m = fullUseMargin({ priceUsd, credits, recurring, months });
+  if (m >= target) return null;
+  return `${label} keeps ${Math.floor(m * 100)}% after payment fees if every credit is used, below the ${Math.round(target * 100)}% target. Raise the price or lower the credits.`;
+}
+
+/** Margin problems for a plan going on sale: its monthly price, and its yearly price spread over 12 months. */
+export function planMarginProblems(plan, target = MARGIN_TARGET) {
+  const out = [];
+  const t = plan.margin_target > 0 && plan.margin_target < 1 ? plan.margin_target : target;
+  if (plan.monthly_price > 0) out.push(marginProblem({ label: "The monthly price", priceUsd: plan.monthly_price, credits: plan.included_credits, recurring: true, target: t }));
+  if (plan.yearly_price > 0) out.push(marginProblem({ label: "The yearly price", priceUsd: plan.yearly_price, credits: plan.included_credits, recurring: true, months: 12, target: t }));
+  return out.filter(Boolean);
+}
+
+/** The margin problem for a credit pack going on sale, or null. */
+export const packMarginProblem = (pack, target = MARGIN_TARGET) =>
+  marginProblem({ label: "This pack", priceUsd: pack.price_minor / 100, credits: pack.credits, target });

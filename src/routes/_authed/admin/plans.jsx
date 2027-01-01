@@ -14,7 +14,9 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { useAuth } from "@/lib/AuthContext";
-import { formatMoney } from "@/lib/billing";
+import { formatMoney, fullUseMargin } from "@/lib/billing";
+import { MarginCell } from "@/components/studio/MarginCell";
+import { PricingPresetButton } from "@/components/studio/PricingPresetButton";
 import { savePlan } from "@/lib/plan-fns";
 import { plansAdminQuery } from "@/lib/studio-queries";
 
@@ -39,7 +41,7 @@ function PlansAdmin() {
         <PageHeader
           title="Plans"
           description="Subscription plans workspaces can choose. A plan can only go on sale if its price per credit keeps every model above its margin floor. Price changes apply to new subscriptions only."
-          actions={isAdmin && <Button onClick={() => setEditing({})}><Plus className="mr-1 h-4 w-4" /> New plan</Button>}
+          actions={isAdmin && <div className="flex flex-wrap gap-2"><PricingPresetButton /><Button onClick={() => setEditing({})}><Plus className="mr-1 h-4 w-4" /> New plan</Button></div>}
         />
         {!isAdmin ? (
           <p className="rounded-xl border border-border bg-card p-6 text-sm text-muted-foreground">Only Advarix Studio administrators can manage plans.</p>
@@ -54,6 +56,7 @@ function PlansAdmin() {
                   <th scope="col" className="px-4 py-3 text-right font-medium">Credits / month</th>
                   <th scope="col" className="px-4 py-3 text-right font-medium">Monthly</th>
                   <th scope="col" className="px-4 py-3 text-right font-medium">Yearly</th>
+                  <th scope="col" className="px-4 py-3 text-right font-medium"><abbr title="Monthly price: gross margin if every credit is used at its maximum cost, after card fees (target 60%)">Margin after fees</abbr></th>
                   <th scope="col" className="px-4 py-3 font-medium">Status</th>
                   <th scope="col" className="px-4 py-3"><span className="sr-only">Edit</span></th>
                 </tr>
@@ -65,6 +68,7 @@ function PlansAdmin() {
                     <td className="px-4 py-3 text-right">{formatCredits(p.included_credits)}</td>
                     <td className="px-4 py-3 text-right">{p.monthly_minor ? formatMoney(p.monthly_minor) : "—"}</td>
                     <td className="px-4 py-3 text-right">{p.yearly_minor ? `${formatMoney(p.yearly_minor)}${p.yearly_saving ? ` (−${p.yearly_saving}%)` : ""}` : "—"}</td>
+                    <td className="px-4 py-3 text-right">{p.monthly_minor ? <MarginCell value={fullUseMargin({ priceUsd: p.monthly_minor / 100, credits: p.included_credits, recurring: true })} /> : "—"}</td>
                     <td className="px-4 py-3"><Badge variant={p.status === "active" ? "default" : "secondary"}>{STATUS[p.status]}</Badge></td>
                     <td className="px-4 py-3 text-right"><Button size="icon" variant="ghost" aria-label={`Edit ${p.name}`} onClick={() => setEditing(p)}><Pencil className="h-4 w-4" /></Button></td>
                   </tr>
