@@ -121,7 +121,7 @@ Depending on where you live (including Canada, the European Union, the United Ki
 
 To use these rights, email customerservice@advarixtechnologies.com. We will reply within 30 days and may need to confirm your identity first. We will not treat you differently for using your rights. You may also complain to your local privacy regulator.
 
-## Deleting your data
+## Deleting your data {#data-deletion}
 
 You can delete your data, including everything we received from Meta, TikTok or Google, in either of these ways:
 

@@ -60,9 +60,15 @@ function SettingsPage() {
 
         {canManage && <WorkspaceNotifications tenantId={tenantId} />}
 
-        <MetaConnection tenantId={tenantId} />
-        <GoogleConnection tenantId={tenantId} />
-        <TikTokConnection tenantId={tenantId} />
+        <div className="space-y-6" role="group" aria-labelledby="connected-h">
+          <div id="connected-accounts">
+            <h2 id="connected-h" className="text-lg font-semibold">Connected accounts</h2>
+            <p className="mt-1 text-sm text-muted-foreground">Disconnect deletes the stored access token straight away.</p>
+          </div>
+          <MetaConnection tenantId={tenantId} />
+          <GoogleConnection tenantId={tenantId} />
+          <TikTokConnection tenantId={tenantId} />
+        </div>
 
         {data.role === "owner" && <WorkspaceDataExport tenantId={tenantId} />}
         {data.role === "owner" && <WorkspaceDeletion tenantId={tenantId} workspaceName={data.workspace.name} />}
