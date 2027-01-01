@@ -24,9 +24,10 @@ const money = (minor, currency) => {
   }
 };
 
-export function MetaSend({ tenantId, ad, ready, dirty, hasImage }) {
+export function MetaSend({ tenantId, ad, ready, dirty, hasFile }) {
   const qc = useQueryClient();
-  const q = useQuery(metaQuery(tenantId, ad?.id ?? null));
+  // While Meta is still processing a video, check every 10 seconds (the server checks at most every 5).
+  const q = useQuery({ ...metaQuery(tenantId, ad?.id ?? null), refetchInterval: (query) => (query.state.data?.publishes?.some((p) => p.status === "sending") ? 10_000 : false) });
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState({ budget: "20", countries: "CA", ok: false });
   const send = useMutation({
@@ -37,6 +38,7 @@ export function MetaSend({ tenantId, ad, ready, dirty, hasImage }) {
     onSuccess: async (r) => {
       await qc.invalidateQueries({ queryKey: ["ws", tenantId, "meta"] });
       if (r.publish.status === "paused") { setOpen(false); toast.success(`Sent to Meta, paused: ${r.publish.ad_count} ad${r.publish.ad_count === 1 ? "" : "s"}. Turn it on in Ads Manager when you're ready.`); }
+      else if (r.publish.status === "sending") { setOpen(false); toast.success(`Sent to Meta. ${r.publish.videos_processing} video${r.publish.videos_processing === 1 ? " is" : "s are"} processing; ${r.publish.videos_processing === 1 ? "its ad is" : "their ads are"} added when Meta finishes.`); }
       else toast.error(r.publish.error_message ?? "Sending to Meta failed.");
     },
     onError: (e) => toast.error(friendlyError(e)),
@@ -54,10 +56,9 @@ export function MetaSend({ tenantId, ad, ready, dirty, hasImage }) {
         </p>
       ) : canManage ? (
         <>
-          <Button size="sm" className="w-full" disabled={!ready || dirty || !hasImage} onClick={() => setOpen(true)}>
+          <Button size="sm" className="w-full" disabled={!ready || dirty || !hasFile || publishes.some((p) => p.status === "sending")} onClick={() => setOpen(true)}>
             <Send className="h-4 w-4" />Send to Meta, paused
           </Button>
-          {!hasImage && ready && <p className="text-xs text-muted-foreground">Sending takes images for now; videos are coming next.</p>}
         </>
       ) : <p className="text-xs text-muted-foreground">Owners and admins can send this ad to Meta.</p>}
 
@@ -70,7 +71,12 @@ export function MetaSend({ tenantId, ad, ready, dirty, hasImage }) {
                   {p.ads_manager_url && <a href={p.ads_manager_url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-0.5 underline">Open in Ads Manager<ExternalLink className="h-3 w-3" aria-hidden="true" /></a>}</>
               ) : p.status === "failed" ? (
                 <span className="text-destructive">Failed {formatDate(p.finished_at ?? p.created_date)}: {p.error_message}{p.cleaned_up === false ? " Part of it may still be in Ads Manager; check and delete it there." : ""}</span>
-              ) : <span>Sending…</span>}
+              ) : (
+                <span className="inline-flex items-center gap-1">
+                  <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
+                  {p.videos_processing ? `Sending: ${p.ad_count} ad${p.ad_count === 1 ? "" : "s"} made, ${p.videos_processing} video${p.videos_processing === 1 ? "" : "s"} still processing in Meta. Its ad is added when Meta finishes (usually a few minutes).` : "Sending…"}
+                </span>
+              )}
             </li>
           ))}
         </ul>
@@ -81,7 +87,7 @@ export function MetaSend({ tenantId, ad, ready, dirty, hasImage }) {
           <DialogHeader>
             <DialogTitle>Send "{ad.name}" to Meta</DialogTitle>
             <DialogDescription>
-              Studio creates a campaign, an ad set and one ad per image in {linked ? `${conn.adAccount.name}, for ${conn.page.name}` : "your ad account"}. Everything arrives <strong>paused</strong>: nothing runs or spends until you turn it on in Meta Ads Manager.
+              Studio creates a campaign, an ad set and one ad per image or video in {linked ? `${conn.adAccount.name}, for ${conn.page.name}` : "your ad account"}. Everything arrives <strong>paused</strong>: nothing runs or spends until you turn it on in Meta Ads Manager.
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4">
@@ -96,7 +102,7 @@ export function MetaSend({ tenantId, ad, ready, dirty, hasImage }) {
                 <p id="meta-countries-hint" className="text-xs text-muted-foreground">Two-letter codes, such as CA, US</p>
               </div>
             </div>
-            <p className="text-xs text-muted-foreground">Set to people 18 and over in those countries, optimised for link clicks. You can change any of it in Ads Manager before turning it on. Meta charges your ad account, not Studio credits.</p>
+            <p className="text-xs text-muted-foreground">Videos take Meta a few minutes to process; their ads are added when it finishes, and if Meta can't process one within 30 minutes the whole campaign is deleted. Set to people 18 and over in those countries, optimised for link clicks. You can change any of it in Ads Manager before turning it on. Meta charges your ad account, not Studio credits.</p>
             <label className="flex items-start gap-2 text-sm">
               <Checkbox checked={form.ok} onCheckedChange={(v) => setForm((f) => ({ ...f, ok: Boolean(v) }))} className="mt-0.5" />
               <span>This ad isn't about credit, jobs, housing, or social issues, elections or politics.</span>

@@ -261,7 +261,7 @@ function AdEditor({ tenantId, projectId, ad, creatives, bannedTerms, businessNam
                     <Download className="h-4 w-4" />Download {AD_PLATFORMS[p].short} ad sheet
                   </Button>
                 )}
-                {p === "meta" && <MetaSend tenantId={tenantId} ad={ad} ready={c.ready} dirty={dirty} hasImage={chosen.some((x) => x.type === "image" && c.placements.some((pl) => pl.assets.includes(x.id)))} />}
+                {p === "meta" && <MetaSend tenantId={tenantId} ad={ad} ready={c.ready} dirty={dirty} hasFile={c.placements.some((pl) => pl.assets.length > 0)} />}
               </section>
             );
           })}

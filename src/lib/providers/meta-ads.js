@@ -4,7 +4,9 @@
 //
 // From Meta's docs (January 2027): Graph and Marketing API v27.0. Campaigns with ad set budgets must send
 // is_adset_budget_sharing_enabled (required since v24.0). Images go to /act_{id}/adimages and are used by
-// hash in object_story_spec.link_data. Budgets are whole numbers in the currency's smallest unit.
+// hash in object_story_spec.link_data. Videos go to /act_{id}/advideos by file_url (a public https link), are
+// ready when status.video_status is "ready", and are used in object_story_spec.video_data with a thumbnail
+// image_url. Budgets are whole numbers in the currency's smallest unit.
 // VERIFY WITH A REAL ACCOUNT: targeting_automation.advantage_audience and the CTA type names.
 
 export const META = {
@@ -172,6 +174,27 @@ export function metaClient({ token, appSecret, fetchFn = fetch } = {}) {
       if (!first?.hash) throw new MetaError("technical", "Meta didn't return the uploaded image.");
       return first.hash;
     },
+    /** Meta fetches the video from a public https link (a short-lived signed link works); returns its id. */
+    async uploadVideoFromUrl(accountId, fileUrl, name) {
+      if (!/^https:\/\//.test(fileUrl ?? "")) throw new MetaError("technical", "A video couldn't be read from storage.");
+      const r = await call("POST", `${accountId}/advideos`, { file_url: fileUrl, name });
+      if (!r.id) throw new MetaError("technical", "Meta didn't return the uploaded video.");
+      return String(r.id);
+    },
+    /** "ready", "processing" or "error" (Meta's "expired" counts as an error). */
+    async videoStatus(videoId) {
+      const r = await call("GET", videoId, { fields: "status" });
+      const s = String(r.status?.video_status ?? "processing");
+      return s === "ready" ? "ready" : s === "error" || s === "expired" ? "error" : "processing";
+    },
+    /** The thumbnail Meta made for a processed video (video ads need one). */
+    async videoThumbnail(videoId) {
+      const r = await call("GET", `${videoId}/thumbnails`, { fields: "uri,is_preferred" });
+      const list = (r.data ?? []).filter((t) => /^https:\/\//.test(t.uri ?? ""));
+      const pick = list.find((t) => t.is_preferred) ?? list[0];
+      if (!pick) throw new MetaError("technical", "Meta hasn't made a thumbnail for the video yet.");
+      return pick.uri;
+    },
     remove: (objectId) => call("DELETE", objectId).catch(() => null),
   };
 }
@@ -194,13 +217,29 @@ export async function exchangeCode({ code, appId, appSecret, appUrl, fetchFn = f
   return { token: long.access_token, expiresIn: Number(long.expires_in) || 60 * 24 * 3600 };
 }
 
+const linkOf = (ad) => ad.destination_url.trim();
+const cta = (ad) => ({ type: META_CTA[ad.cta], value: { link: linkOf(ad) } });
+const adName = (ad, file) => `${String(ad.name).slice(0, 80)}: ${file}`.slice(0, 100);
+
+/** Creates one paused ad for a processed video. Returns { creative_id, ad_id }. */
+export async function createVideoAd({ client, accountId, pageId, adsetId, ad, videoId, name }) {
+  const video_data = {
+    video_id: videoId, image_url: await client.videoThumbnail(videoId), message: ad.primary_text.trim(), title: ad.headline.trim(),
+    ...(ad.description?.trim() ? { link_description: ad.description.trim() } : {}), call_to_action: cta(ad),
+  };
+  const creative = await client.call("POST", `${accountId}/adcreatives`, { name: adName(ad, name), object_story_spec: { page_id: pageId, video_data } });
+  const made = await client.call("POST", `${accountId}/ads`, { name: adName(ad, name), adset_id: adsetId, creative: { creative_id: String(creative.id) }, status: "PAUSED" });
+  return { creative_id: String(creative.id), ad_id: String(made.id) };
+}
+
 /**
- * Creates the campaign, ad set and one ad per image in Meta, all PAUSED. `images` are
+ * Creates the campaign, ad set and one ad per image in Meta, all PAUSED, and hands Meta each video's
+ * link (`videos`: [{ id, name, url }]); video ads are added by createVideoAd once Meta has processed them. `images` are
  * [{ id, name, bytes }] already checked to fit Meta. On any failure the campaign (and everything
  * under it) is deleted again, and the error is raised with `created` listing what was made.
  */
-export async function publishPaused({ client, accountId, pageId, ad, images, dailyBudgetMinor, countries, onStep = () => {} }) {
-  const created = { campaign_id: null, adset_id: null, ad_ids: [], creative_ids: [] };
+export async function publishPaused({ client, accountId, pageId, ad, images, videos = [], dailyBudgetMinor, countries, onStep = () => {} }) {
+  const created = { campaign_id: null, adset_id: null, ad_ids: [], creative_ids: [], pending_videos: [] };
   const label = String(ad.name).slice(0, 80);
   try {
     const campaign = await client.call("POST", `${accountId}/campaigns`, {
@@ -226,6 +265,11 @@ export async function publishPaused({ client, accountId, pageId, ad, images, dai
       created.creative_ids.push(String(creative.id));
       const made = await client.call("POST", `${accountId}/ads`, { name: `${label}: ${img.name}`.slice(0, 100), adset_id: created.adset_id, creative: { creative_id: String(creative.id) }, status: "PAUSED" });
       created.ad_ids.push(String(made.id));
+      await onStep(created);
+    }
+    for (const v of videos) {
+      const videoId = await client.uploadVideoFromUrl(accountId, v.url, v.name);
+      created.pending_videos.push({ asset_id: v.id, name: v.name, video_id: videoId });
       await onStep(created);
     }
     return created;
