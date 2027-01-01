@@ -26,6 +26,7 @@ export const EXPORT_TABLES = {
   licences: { entity: "Licence", label: "Licences" },
   comments: { entity: "Comment", label: "Comments" },
   tasks: { entity: "Task", label: "Tasks" },
+  ads: { entity: "Ad", label: "Ads" },
   review_links: { entity: "ReviewLink", label: "Review links", drop: ["token_hash", "token_hint", "password_salt", "password_hash", "failed_attempts", "locked_until"] },
   review_comments: { entity: "ReviewComment", label: "Outside reviewer comments" },
   teams: { entity: "Team", label: "Teams" },

@@ -3194,5 +3194,126 @@
   "ok": true,
   "leftWorkspace": false,
   "openTasks": 2
+ },
+ "listAds": {
+  "ads": [
+   {
+    "id": "ad1",
+    "name": "Spring serum launch",
+    "platforms": [
+     "meta",
+     "google"
+    ],
+    "primary_text": "Glow that lasts from morning meetings to evening plans.",
+    "headline": "Meet the serum",
+    "long_headline": "Meet the Golden Touch serum, made for every skin tone",
+    "description": "Light, fast-absorbing, fragrance free.",
+    "business_name": "Golden Touch",
+    "cta": "shop_now",
+    "destination_url": "https://goldentouch.example/serum",
+    "asset_ids": [
+     "a_sq",
+     "a_wide"
+    ],
+    "created_by_email": "owner@example.com",
+    "updated_date": "2026-12-31T19:00:00.000Z",
+    "last_exported_at": null
+   }
+  ],
+  "creatives": [
+   {
+    "id": "a_sq",
+    "name": "Serum hero.jpg",
+    "type": "image",
+    "width": 1200,
+    "height": 1200,
+    "duration_seconds": null,
+    "size_bytes": 600000,
+    "generated": false,
+    "rights": {
+     "ok": true
+    },
+    "preview_url": "https://files.example/serum.jpg"
+   },
+   {
+    "id": "a_wide",
+    "name": "Serum banner.png",
+    "type": "image",
+    "width": 1200,
+    "height": 628,
+    "duration_seconds": null,
+    "size_bytes": 700000,
+    "generated": true,
+    "rights": {
+     "ok": true
+    },
+    "preview_url": "https://files.example/banner.png"
+   },
+   {
+    "id": "a_tall",
+    "name": "Serum turning.mp4",
+    "type": "video",
+    "width": 720,
+    "height": 1280,
+    "duration_seconds": 10,
+    "size_bytes": 9000000,
+    "generated": true,
+    "rights": {
+     "ok": true
+    },
+    "preview_url": "https://files.example/turn.mp4"
+   },
+   {
+    "id": "a_press",
+    "name": "Press photo.jpg",
+    "type": "image",
+    "width": 1080,
+    "height": 1350,
+    "duration_seconds": null,
+    "size_bytes": 500000,
+    "generated": false,
+    "rights": {
+     "ok": false,
+     "reason": "No licence is recorded for this asset."
+    },
+    "preview_url": "https://files.example/press.jpg"
+   }
+  ],
+  "bannedTerms": [
+   "miracle"
+  ],
+  "businessName": "Golden Touch Cosmetics",
+  "canEdit": true
+ },
+ "saveAd": {
+  "ad": {
+   "id": "ad1",
+   "name": "Spring serum launch",
+   "platforms": [
+    "meta",
+    "google"
+   ],
+   "primary_text": "Glow that lasts from morning meetings to evening plans.",
+   "headline": "Meet the serum",
+   "long_headline": "Meet the Golden Touch serum, made for every skin tone",
+   "description": "Light, fast-absorbing, fragrance free.",
+   "business_name": "Golden Touch",
+   "cta": "shop_now",
+   "destination_url": "https://goldentouch.example/serum",
+   "asset_ids": [
+    "a_sq",
+    "a_wide"
+   ],
+   "created_by_email": "owner@example.com",
+   "updated_date": "2026-12-31T19:00:00.000Z",
+   "last_exported_at": null
+  }
+ },
+ "deleteAd": {
+  "ok": true
+ },
+ "downloadAdSheet": {
+  "filename": "Spring-serum-launch-google.csv",
+  "csv": "Field,Value\r\nPlatform,Google Ads (responsive display)\r\n"
  }
 }

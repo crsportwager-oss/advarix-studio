@@ -1,4 +1,5 @@
 import { infiniteQueryOptions, queryOptions } from "@tanstack/react-query";
+import { listAds } from "@/lib/ad-fns";
 import { getBilling, listCreditPacks } from "@/lib/billing-fns";
 import { getCreateOptions, listGenerations } from "@/lib/job-fns";
 import { getPlans, listPlansAdmin } from "@/lib/plan-fns";
@@ -73,6 +74,8 @@ export const spendingAuditQuery = (tenantId, enabled) =>
   });
 export const commentsQuery = (tenantId, projectId) =>
   queryOptions({ queryKey: ["ws", tenantId, "project", projectId, "comments"], queryFn: () => getComments({ data: { tenantId, projectId } }) });
+export const adsQuery = (tenantId, projectId) =>
+  queryOptions({ queryKey: ["ws", tenantId, "project", projectId, "ads"], queryFn: () => listAds({ data: { tenantId, projectId } }) });
 export const tasksQuery = (tenantId, projectId) =>
   queryOptions({ queryKey: ["ws", tenantId, "project", projectId, "tasks"], queryFn: () => getTasks({ data: { tenantId, projectId } }) });
 export const myWorkQuery = (tenantId) =>
