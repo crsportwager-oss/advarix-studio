@@ -6,7 +6,8 @@
 // - Meta Ads Guide: primary text 125 and headline 40 characters before text may be cut off (longer is
 //   allowed, so these are warnings; the description has no confirmed figure, so none is shown); Feed 1:1 or 4:5, Stories and Reels 9:16; 3% ratio tolerance.
 // - Google Ads, responsive display ads: headline 30, long headline 90, description 90 characters;
-//   landscape 1.91:1 (at least 600×314) and square 1:1 (at least 300×300) images, 5120 KB each.
+//   landscape 1.91:1 (at least 600×314) and square 1:1 (at least 300×300) images, 5120 KB each, within
+//   ±1% of the shape (Google's API definitions, ResponsiveDisplayAdInfo).
 // - TikTok Ads, video ads: ad text up to 100 characters, no emoji; 9:16 video at least 540×960,
 //   5 to 60 seconds, with sound.
 import { findBannedTerms } from "@/lib/brand-check";
@@ -57,8 +58,8 @@ export const AD_PLATFORMS = {
       business_name: { label: "Business name", max: 25, required: true },
     },
     placements: [
-      { id: "landscape", label: "Landscape image", shapes: ["landscape191"], types: ["image"], min: [600, 314], maxBytes: 5120 * 1024 },
-      { id: "square", label: "Square image", shapes: ["square"], types: ["image"], min: [300, 300], maxBytes: 5120 * 1024 },
+      { id: "landscape", label: "Landscape image", shapes: ["landscape191"], types: ["image"], min: [600, 314], maxBytes: 5120 * 1024, tolerance: 0.01 },
+      { id: "square", label: "Square image", shapes: ["square"], types: ["image"], min: [300, 300], maxBytes: 5120 * 1024, tolerance: 0.01 },
     ],
     // Google needs at least one landscape and one square image.
     needsAll: true,
@@ -88,19 +89,25 @@ const EMOJI = /\p{Extended_Pictographic}/u;
 const len = (s) => [...String(s ?? "").trim()].length;
 
 /** Which shape an asset is, within the tolerance; null when it's none of them or has no size. */
-export function shapeOf(asset) {
+export function shapeOf(asset, tolerance = TOLERANCE) {
   const w = Number(asset?.width), h = Number(asset?.height);
   if (!(w > 0 && h > 0)) return null;
   const r = w / h;
-  return Object.keys(SHAPES).find((k) => Math.abs(r / SHAPES[k].ratio - 1) <= TOLERANCE) ?? null;
+  return Object.keys(SHAPES).find((k) => Math.abs(r / SHAPES[k].ratio - 1) <= tolerance) ?? null;
 }
 export const shapeLabel = (k) => SHAPES[k]?.label ?? "another shape";
+const p = (t) => `within ${Math.round((t ?? TOLERANCE) * 100)}%`;
 
 /** Why an asset doesn't fit a placement, or null when it fits. */
 export function placementProblem(asset, placement) {
   if (!placement.types.includes(asset.type)) return placement.types.length === 1 ? `needs ${placement.types[0] === "image" ? "an image" : "a video"}` : "needs an image or video";
-  const shape = shapeOf(asset);
-  if (!shape) return asset.width ? "isn't a shape this placement takes" : "its size isn't known";
+  const shape = shapeOf(asset, placement.tolerance);
+  if (!shape) {
+    if (!asset.width) return "its size isn't known";
+    // Close to a shape, but outside this platform's stricter tolerance.
+    const near = shapeOf(asset);
+    return near && placement.shapes.includes(near) ? `isn't exactly ${shapeLabel(near)} (${p(placement.tolerance)} allowed)` : "isn't a shape this placement takes";
+  }
   if (!placement.shapes.includes(shape)) return `is ${shapeLabel(shape)}, needs ${placement.shapes.map(shapeLabel).join(" or ")}`;
   if (placement.min && (asset.width < placement.min[0] || asset.height < placement.min[1])) return `is ${asset.width}×${asset.height}, needs at least ${placement.min[0]}×${placement.min[1]}`;
   if (placement.maxBytes && asset.size_bytes > placement.maxBytes) return `is over ${Math.round(placement.maxBytes / 1024 / 1024)} MB`;

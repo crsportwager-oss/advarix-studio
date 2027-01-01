@@ -5,6 +5,7 @@
 //   3. checks the caller's workspace membership and role before reading or changing anything,
 //   4. only then uses the service role, scoped to that workspace.
 import { createServerFn } from "@tanstack/react-start";
+import { disconnectGoogleOf } from "@/lib/google-publishing";
 import { disconnectMetaOf } from "@/lib/meta-publishing";
 import { emailSender, sendNotifications } from "@/lib/notify.server";
 import { z } from "zod";
@@ -407,6 +408,7 @@ export const removeMember = createServerFn({ method: "POST" })
     await entities.Membership.update(target.id, { status: "revoked" });
     // A Meta connection made with their sign-in stops being used once they've left.
     const metaDisconnected = await disconnectMetaOf(entities, workspace.id, target.user_email);
+    const googleDisconnected = await disconnectGoogleOf(entities, workspace.id, target.user_email);
     // Their open tasks stay assigned (nothing is changed for them); the remover is told so they can reassign.
     const openTasks = target.status === "active"
       ? openTasksFor(await entities.Task.filter({ tenant_id: workspace.id, assignee_email: normalizeEmail(target.user_email) }, "-created_date", 500), target.user_email)
@@ -415,7 +417,7 @@ export const removeMember = createServerFn({ method: "POST" })
       await syncLedger(() => ledger.syncMember(workspace.id, normalizeEmail(target.user_email), target.role, "revoked", target.team_id ?? null));
     }
     await logActivity({ context, entities, tenantId: workspace.id, action: isSelf ? "member.leave" : "member.remove", target: { type: "member", id: target.id, name: isSelf ? null : normalizeEmail(target.user_email) }, detail: { role: target.role, was: target.status } });
-    return { ok: true, leftWorkspace: isSelf, openTasks, metaDisconnected };
+    return { ok: true, leftWorkspace: isSelf, openTasks, metaDisconnected, googleDisconnected };
   });
 
 // ───────────────────────────── credits ─────────────────────────────

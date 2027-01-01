@@ -37,7 +37,7 @@ Voice is built and tested against a stand-in for ElevenLabs, with no paid calls.
 
 How it works: the script is the words spoken, up to 2,000 characters, priced per 100 characters (worked out on the server). The brand kit's banned words are checked in the script. A voice-over comes back in seconds, so it runs like an image: approve, record, save the MP3 to the project's assets, and charge. A refusal or failure charges nothing. **Only stock voices are offered.** Cloned voices (a real person's voice) are hidden until a consent check against that person's Rights record is built, because cloning needs their consent for voice use.
 
-## Ad builder (available) and publishing (planned)
+## Ad builder (available) and publishing (Meta and Google Ads built, TikTok planned)
 
 Each project has an **Ads** tab. An ad has a name, platforms, copy, a call to action, an https destination and up to 10 of the project's images and videos. Studio checks it live against each platform's rules (`src/lib/ad-specs.js`), and checks again on the server before a sheet is downloaded:
 
@@ -47,7 +47,7 @@ Each project has an **Ads** tab. An ad has a name, platforms, copy, a call to ac
 | Google Ads (responsive display) | Headline 30, long headline 90, description 90, business name 25 (hard limits) | At least one 1.91:1 image (600×314 or larger) and one 1:1 image (300×300 or larger), 5 MB each |
 | TikTok | Ad text up to 100 characters, no emoji | 9:16 video, 540×960 or larger, 5 to 60 seconds, with sound (sound can't be checked automatically, so it's a reminder) |
 
-Shapes allow 3% tolerance. Before anything leaves Studio:
+Shapes allow 3% tolerance, except Google Ads images, which Google holds to 1%. Before anything leaves Studio:
 - an uploaded file needs a licence that allows commercial use
 - a generated file showing a person needs that person's consent for advertising
 - the brand kit's banned words are refused
@@ -84,12 +84,34 @@ Long-lived tokens last about 60 days; Settings warns a week ahead and offers **C
 
 The connection uses the Meta sign-in of the person who made it, so it's **disconnected automatically** when that person is removed from the workspace, leaves, or deletes their account. The remover is told, and an owner or admin can connect again. A send interrupted part-way (the server stopped mid-send) is settled by the background run after 40 minutes: what it made is deleted if possible, and the record says so. An ad can't be deleted while it's still being sent. After a sign-in, Settings shows only fixed messages for a short code in the address, never text taken from the address.
 
+### Sending to Google Ads (built, waiting for the developer token)
+
+An owner or admin connects the workspace's Google account in **Settings → Google Ads account**, then chooses the Google Ads account. Accounts the Google account reaches directly are listed, and so are the accounts one level under any manager account it reaches. Manager accounts themselves can't run ads, so they aren't listed. From an ad that passes the Google checks, **Send to Google Ads, paused** asks for:
+- a daily budget
+- the most to pay per click (bidding is manual CPC)
+- countries
+- the declaration Google requires on every campaign: that the ad isn't political advertising aimed at the EU
+
+Studio then makes one all-or-nothing request: the images, a budget, a **paused** Display campaign targeting those countries, an ad group and one responsive display ad. If Google refuses any part, nothing is created, and the reason is shown. If Google's answer is lost (a timeout), Studio says it can't tell whether the campaign was made, rather than sending again. A send still under way after 10 minutes was interrupted, and the background run records that.
+
+The connection stores an encrypted refresh token and uses the Google sign-in of the person who made it. Like Meta, it's disconnected when that person is removed, leaves or deletes their account. **Disconnect** also asks Google to revoke it.
+
+Setup:
+1. **Developer token:** in a Google Ads manager account, open Admin → API Center and apply. A new token has **Test Account Access**, which only works with Google Ads test accounts. Apply for **Basic Access** before real accounts can be used.
+2. **OAuth client:** in Google Cloud, enable the Google Ads API, set up the OAuth consent screen, and create a **Web application** OAuth client. Add `<APP_URL>/api/public-routes/google-ads/callback` as an authorised redirect URI. While the consent screen is in "Testing", Google ends sign-ins after 7 days, so publish it before real use.
+3. Store the secrets: `base44 secrets set GOOGLE_ADS_DEVELOPER_TOKEN`, `GOOGLE_ADS_CLIENT_ID`, `GOOGLE_ADS_CLIENT_SECRET` and `GOOGLE_ADS_TOKEN_KEY` (a long random value, for example from `openssl rand -base64 48`; changing it later means reconnecting). `APP_URL` must be set.
+4. Connect a **test account**, send one ad, and check it in Google Ads. The request follows Google's published API definitions for v26 and Google's own Python examples. It hasn't yet been tried against a real account: see the VERIFY line at the top of `src/lib/providers/google-ads.js`.
+
+Google Ads has no link that opens one campaign without Google's internal ids, so the history links to the campaigns page and names the account number to switch to.
+
 ## Setup status
 
-The platform admin's **Setup status** page (`/admin/setup`) lists video, voice and Meta as optional items. While unset they show as "Optional, not set up" and don't count against the total. A key too short to be real shows as needing fixing. For Meta, the page:
+The platform admin's **Setup status** page (`/admin/setup`) lists video, voice, Meta and Google Ads as optional items. While unset they show as "Optional, not set up" and don't count against the total. A key too short to be real shows as needing fixing. For Meta, the page:
 - checks all three secrets and APP_URL
 - asks Meta whether the app ID and secret belong together (with an app access token, sent only to Meta)
 - once that passes, shows how many workspaces are connected, expired or expiring within a week, and how many sends failed in the last 7 days; any failed send needs attention
+
+For Google Ads it checks the four secrets and APP_URL, and counts connected workspaces and failed sends. Google can only confirm the secrets when someone connects.
 
 ## Rules every new provider follows (Section 11)
 
@@ -103,6 +125,7 @@ The platform admin's **Setup status** page (`/admin/setup`) lists video, voice a
 
 - Video: [Sora, Veo and Runway compared](https://www.forasoft.com/blog/article/text-to-video-api-comparison), [Sora discontinued and Veo pricing](https://dev.to/skilaai/google-just-made-ai-video-50-cheaper-openai-killed-sora-heres-the-new-pricing-math-1ag4), [video API pricing 2026](https://apiframe.ai/blog/ai-video-api-pricing-2026), [official per-second rates](https://invideo.io/blog/ai-video-model-pricing)
 - Voice: [text-to-speech APIs 2026](https://deepgram.com/learn/best-text-to-speech-apis-2026), [ElevenLabs vs Google](https://elevenlabs.io/blog/elevenlabs-vs-google-tts), [OpenAI TTS alternatives](https://elevenlabs.io/blog/openai-tts-alternatives)
+- Google Ads: [API definitions, v26](https://github.com/googleapis/googleapis/tree/master/google/ads/googleads/v26), [official Python examples](https://github.com/googleads/google-ads-python/tree/main/examples)
 - Ads: [Meta Marketing API](https://developers.facebook.com/docs/marketing-api), [TikTok API for Business](https://ads.tiktok.com/help/article/marketing-api?lang=en), [advertising APIs 2026](https://unified.to/blog/13_advertising_apis_to_integrate_with_in_2026_google_ads_meta_ads_tiktok_ads_and_unified_advertising_apis)
 
 Most of these sources are vendor blogs or aggregators, and their prices disagree, so check each vendor's own pricing page before signing up.

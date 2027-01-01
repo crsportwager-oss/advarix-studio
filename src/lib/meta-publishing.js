@@ -136,7 +136,7 @@ export async function sendAdToMeta({ entities, workspaceId, ad, chosen, bannedTe
   const dailyBudgetMinor = toMinorUnits(input.dailyBudget, conn.currency);
 
   const recent = await entities.AdPublish.filter({ tenant_id: workspaceId, ad_id: ad.id, status: "sending" }, "-created_date", 5);
-  if (recent.some((p) => now - Date.parse(p.created_date ?? 0) < SEND_LOCK_MINUTES * 60_000)) throw new MetaError("setup", "This ad is already being sent. Wait a moment, then check its history.");
+  if (recent.some((p) => (p.platform ?? "meta") === "meta" && now - Date.parse(p.created_date ?? 0) < SEND_LOCK_MINUTES * 60_000)) throw new MetaError("setup", "This ad is already being sent. Wait a moment, then check its history.");
 
   const publish = await entities.AdPublish.create({
     tenant_id: workspaceId, project_id: ad.project_id, ad_id: ad.id, platform: "meta", status: "sending", ad_account_id: conn.ad_account_id,

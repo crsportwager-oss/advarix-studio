@@ -5,21 +5,23 @@
 {
   "name": "AdAccountConnection",
   "type": "object",
-  "description": "A workspace's connection to an ad platform (Meta): the chosen ad account and Page, and the encrypted token",
+  "description": "A workspace's connection to an ad platform (Meta or Google Ads): the chosen ad account (and Meta Page), and the encrypted token",
   "properties": {
     "tenant_id": {
       "type": "string",
       "description": "Workspace this record belongs to. Every server query must filter by this."
     },
-    "platform": { "type": "string", "enum": ["meta"], "description": "Ad platform" },
+    "platform": { "type": "string", "enum": ["meta", "google"], "description": "Ad platform" },
     "status": { "type": "string", "enum": ["pending", "connected", "disconnected"], "default": "pending", "description": "pending: a sign-in was started" },
-    "token_encrypted": { "type": "string", "description": "Encrypted access token; empty once disconnected" },
+    "token_encrypted": { "type": "string", "description": "Encrypted token (Meta: access token; Google: refresh token); empty once disconnected" },
     "token_expires_at": { "type": "string", "format": "date-time", "description": "When the token stops working" },
     "oauth_nonce_hash": { "type": "string", "description": "SHA-256 of the one-time value in the sign-in being made; cleared once used" },
     "oauth_nonce_expires_at": { "type": "string", "format": "date-time", "description": "When that sign-in stops being accepted" },
     "provider_user_id": { "type": "string", "description": "Meta id of the person who connected (reconnecting as them keeps the choices)" },
     "provider_user_name": { "type": "string", "description": "Name of the Meta account that connected" },
-    "ad_account_id": { "type": "string", "description": "Chosen ad account (act_…)" },
+    "ad_account_id": { "type": "string", "description": "Chosen ad account (Meta: act_…; Google: the account number, digits only)" },
+    "login_customer_id": { "type": "string", "description": "Google Ads: the account used to reach the chosen one (itself, or its manager account)" },
+    "ad_account_test": { "type": "boolean", "description": "Google Ads: whether the chosen account is a test account" },
     "ad_account_name": { "type": "string", "description": "Its name" },
     "currency": { "type": "string", "description": "The ad account's currency" },
     "page_id": { "type": "string", "description": "Chosen Facebook Page" },

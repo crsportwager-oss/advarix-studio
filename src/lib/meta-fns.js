@@ -24,7 +24,7 @@ export const getMetaConnection = createServerFn({ method: "GET" })
   .handler(async ({ data, context }) => {
     const { entities, workspace, membership } = await requireWorkspaceRole(context, data.tenantId);
     const conn = await metaConnectionOf(entities, workspace.id);
-    let publishes = data.adId ? (await entities.AdPublish.filter({ tenant_id: workspace.id, ad_id: data.adId }, "-created_date", 10)).filter((p) => p.tenant_id === workspace.id) : [];
+    let publishes = data.adId ? (await entities.AdPublish.filter({ tenant_id: workspace.id, ad_id: data.adId, platform: "meta" }, "-created_date", 10)).filter((p) => p.tenant_id === workspace.id) : [];
     // Videos still processing in Meta: check on them while someone is looking.
     if (publishes.some((p) => p.status === "sending")) {
       const { advanceSends } = await import("@/lib/meta-sweep.server");
