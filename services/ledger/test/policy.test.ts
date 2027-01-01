@@ -12,7 +12,7 @@ import { handleUnsubscribe } from '../../../src/lib/unsubscribe-page.server.js';
 type Rec = Record<string, any>;
 const APP = 'https://studio.example.com';
 const at = (iso: string) => Date.parse(iso);
-const ALL_ON = { mention: true, assignment: true, reply: true, review_feedback: true, due_reminder: true, escalation: true };
+const ALL_ON = { mention: true, assignment: true, reply: true, review_feedback: true, ad_connection: true, due_reminder: true, escalation: true };
 
 function world(policy: Rec | null = null) {
   const tables: Record<string, Map<string, Rec>> = { Workspace: new Map(), Membership: new Map(), EmailNotification: new Map(), PushSubscription: new Map(), InboxItem: new Map() };
@@ -110,7 +110,7 @@ describe('team overview', () => {
       { user_email: 'c@x.com', email_delivery: 'instant', email_prefs: ALL_ON },
     ];
     const o = N.policyOverview(members, [{ user_email: 'b@x.com' }, { user_email: 'b@x.com' }, { user_email: 'gone@x.com' }], policy);
-    expect(o).toEqual({ members: 3, usingDefaults: 1, delivery: { instant: 1, daily: 1, weekly: 1 }, emailOff: { mention: 1, assignment: 0, reply: 1, review_feedback: 0, due_reminder: 0, escalation: 0 }, quietHours: 0, withPush: 1 });
+    expect(o).toEqual({ members: 3, usingDefaults: 1, delivery: { instant: 1, daily: 1, weekly: 1 }, emailOff: { mention: 1, assignment: 0, reply: 1, review_feedback: 0, ad_connection: 0, due_reminder: 0, escalation: 0 }, quietHours: 0, withPush: 1 });
     expect(JSON.stringify(o)).not.toContain('@');
   });
 });

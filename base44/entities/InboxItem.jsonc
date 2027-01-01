@@ -20,7 +20,9 @@
         "assignment",
         "reply",
         "review_feedback",
-        "due_reminder"
+        "due_reminder",
+        "escalation",
+        "ad_connection"
       ],
       "description": "What happened"
     },

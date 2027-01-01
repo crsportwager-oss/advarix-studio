@@ -24,7 +24,7 @@ export const GOOGLE_CONNECT_ERRORS = {
 export const googleConnectionOf = async (entities, workspaceId) =>
   (await entities.AdAccountConnection.filter({ tenant_id: workspaceId, platform: "google" }, "-created_date", 5)).find((c) => c.tenant_id === workspaceId) ?? null;
 
-const CLEARED = { status: "disconnected", token_encrypted: "", token_expires_at: null, oauth_nonce_hash: "", oauth_nonce_expires_at: null, auth_failed_at: null };
+const CLEARED = { status: "disconnected", token_encrypted: "", token_expires_at: null, oauth_nonce_hash: "", oauth_nonce_expires_at: null, auth_failed_at: null, auth_notice_at: null };
 
 /** Disconnects the workspace's Google Ads connection if this person made it (they left or were removed). */
 export async function disconnectGoogleOf(entities, workspaceId, email) {
@@ -65,7 +65,7 @@ export async function completeGoogleConnect({ entities, state, code, settings, i
     // Reconnecting as the same Google account keeps the chosen Google Ads account.
     const samePerson = Boolean(subject) && conn.provider_user_id === subject;
     await entities.AdAccountConnection.update(conn.id, {
-      status: "connected", auth_failed_at: null, token_encrypted: await encryptToken(refreshToken, settings.tokenKey), token_expires_at: null,
+      status: "connected", auth_failed_at: null, auth_notice_at: null, token_encrypted: await encryptToken(refreshToken, settings.tokenKey), token_expires_at: null,
       provider_user_id: subject || null, provider_user_name: null, connected_by_email: s.email, connected_at: new Date(now).toISOString(),
       ...(samePerson ? {} : { ad_account_id: "", ad_account_name: "", currency: "", login_customer_id: "", ad_account_test: false }),
     });
