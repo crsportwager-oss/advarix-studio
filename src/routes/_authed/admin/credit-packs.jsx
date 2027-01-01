@@ -12,8 +12,10 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { useAuth } from "@/lib/AuthContext";
-import { formatMoney, fullUseMargin } from "@/lib/billing";
+import { useStaff } from "@/lib/useStaff";
+import { MARGIN_TARGET, formatMoney, fullUseMargin } from "@/lib/billing";
+import { packLiveChanges } from "@/lib/live-change";
+import { LiveChangeReview } from "@/components/studio/LiveChangeReview";
 import { FreeCreditsSettings } from "@/components/studio/FreeCreditsSettings";
 import { MarginCell } from "@/components/studio/MarginCell";
 import { PricingPresetButton } from "@/components/studio/PricingPresetButton";
@@ -25,11 +27,12 @@ export const Route = createFileRoute("/_authed/admin/credit-packs")({
   component: CreditPacksAdmin,
 });
 
+const PACK_FIELD_LABELS = { status: "Status", price_minor: "Price", currency: "Currency", credits: "Credits" };
 const STATUS = { draft: "Draft", active: "On sale", retired: "Retired" };
 
 function CreditPacksAdmin() {
-  const { user } = useAuth();
-  const isAdmin = user?.role === "admin";
+  const { can, pending: staffPending } = useStaff();
+  const isAdmin = can("pricing.view");
   const { data, error, isPending, refetch } = useQuery({ ...creditPacksAdminQuery, enabled: isAdmin });
   const [editing, setEditing] = useState(null);
 
@@ -46,8 +49,8 @@ function CreditPacksAdmin() {
           description="What workspaces can buy. A pack can only go on sale if its price per credit keeps every model above its margin floor."
           actions={isAdmin && <div className="flex flex-wrap gap-2"><PricingPresetButton /><Button onClick={() => setEditing({})}><Plus className="mr-1 h-4 w-4" /> New pack</Button></div>}
         />
-        {!isAdmin ? (
-          <p className="rounded-xl border border-border bg-card p-6 text-sm text-muted-foreground">Only Advarix Studio administrators can manage credit packs.</p>
+        {staffPending ? <Loading /> : !isAdmin ? (
+          <p className="rounded-xl border border-border bg-card p-6 text-sm text-muted-foreground">Only Advarix Studio administrators and finance staff can manage credit packs.</p>
         ) : isPending ? <Loading /> : error ? <ErrorState error={error} onRetry={refetch} /> : data.packs.length === 0 ? (
           <EmptyState icon={Plus} title="No credit packs yet" description="Create the packs workspaces can buy. Set the price from confirmed costs; drafts aren't shown to anyone." action={<Button onClick={() => setEditing({})}>New pack</Button>} />
         ) : (
@@ -96,8 +99,12 @@ function PackDialog({ pack, onClose }) {
   const queryClient = useQueryClient();
   const credits = Number(form.credits);
   const priceMinor = Math.round(Number(form.price) * 100);
+  const [reviewing, setReviewing] = useState(false);
+  const next = { name: form.name, description: form.description, credits, price_minor: priceMinor, currency: "usd", status: form.status, sort_order: Number(form.sort_order) || 0 };
+  const changes = packLiveChanges(pack.id ? pack : null, next);
+  const margin = credits > 0 && priceMinor > 0 ? fullUseMargin({ priceUsd: priceMinor / 100, credits }) : null;
   const save = useMutation({
-    mutationFn: () => saveCreditPack({ data: { packId: pack.id, pack: { name: form.name, description: form.description, credits, price_minor: priceMinor, currency: "usd", status: form.status, sort_order: Number(form.sort_order) || 0 } } }),
+    mutationFn: () => saveCreditPack({ data: { packId: pack.id, pack: next, confirmed: changes.length > 0 } }),
     onSuccess: async () => { await queryClient.invalidateQueries({ queryKey: ["admin", "credit-packs"] }); toast.success("Pack saved"); onClose(); },
     onError: (e) => toast.error(friendlyError(e)),
   });
@@ -106,18 +113,27 @@ function PackDialog({ pack, onClose }) {
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="sm:max-w-lg">
-        <form onSubmit={(e) => { e.preventDefault(); if (valid) save.mutate(); }}>
+        <form onSubmit={(e) => { e.preventDefault(); if (!valid) return; if (changes.length && !reviewing) setReviewing(true); else save.mutate(); }}>
           <DialogHeader>
             <DialogTitle>{pack.id ? "Edit pack" : "New pack"}</DialogTitle>
             <DialogDescription>Changes apply to new purchases only. Past purchases keep what was paid.</DialogDescription>
           </DialogHeader>
+          {reviewing ? (
+            <LiveChangeReview
+              changes={changes}
+              labels={PACK_FIELD_LABELS}
+              format={(f, v) => (v == null ? "—" : f === "price_minor" ? formatMoney(v, "usd") : f === "status" ? STATUS[v] : f === "credits" ? formatCredits(v) : String(v).toUpperCase())}
+              warning={margin != null && margin < MARGIN_TARGET ? `Margin after fees would be ${Math.floor(margin * 100)}%, below the ${Math.round(MARGIN_TARGET * 100)}% target: it can't go on sale like this.` : null}
+              note="Past purchases keep what was paid."
+            />
+          ) : (
           <div className="mt-6 space-y-4">
             <div className="space-y-2"><Label htmlFor="pk-name">Name</Label><Input id="pk-name" maxLength={80} value={form.name} onChange={(e) => set("name")(e.target.value)} /></div>
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2"><Label htmlFor="pk-credits">Credits</Label><Input id="pk-credits" type="number" min={1} step={1} value={form.credits} onChange={(e) => set("credits")(e.target.value)} /></div>
               <div className="space-y-2"><Label htmlFor="pk-price">Price (USD)</Label><Input id="pk-price" type="number" min={0.5} step={0.01} value={form.price} onChange={(e) => set("price")(e.target.value)} /></div>
             </div>
-            {valid && <p className="text-xs text-muted-foreground">${(priceMinor / 100 / credits).toFixed(4)} per credit.</p>}
+            {valid && <p className="text-xs text-muted-foreground">${(priceMinor / 100 / credits).toFixed(4)} per credit. Margin after fees if every credit is used: <MarginCell value={margin} /> (target {Math.round(MARGIN_TARGET * 100)}%).</p>}
             <div className="space-y-2"><Label htmlFor="pk-desc">Description</Label><Input id="pk-desc" maxLength={300} value={form.description} onChange={(e) => set("description")(e.target.value)} /></div>
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
@@ -130,9 +146,10 @@ function PackDialog({ pack, onClose }) {
               <div className="space-y-2"><Label htmlFor="pk-order">Display order</Label><Input id="pk-order" type="number" min={0} step={1} value={form.sort_order} onChange={(e) => set("sort_order")(e.target.value)} /></div>
             </div>
           </div>
+          )}
           <DialogFooter className="mt-6">
-            <Button type="button" variant="ghost" onClick={onClose}>Cancel</Button>
-            <Button type="submit" disabled={!valid || save.isPending}>{save.isPending ? "Saving…" : "Save pack"}</Button>
+            {reviewing ? <Button type="button" variant="ghost" onClick={() => setReviewing(false)}>Back</Button> : <Button type="button" variant="ghost" onClick={onClose}>Cancel</Button>}
+            <Button type="submit" disabled={!valid || save.isPending}>{save.isPending ? "Saving…" : reviewing ? "Confirm change" : changes.length ? "Review change" : "Save pack"}</Button>
           </DialogFooter>
         </form>
       </DialogContent>

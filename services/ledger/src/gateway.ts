@@ -438,6 +438,20 @@ export class CostGateway {
     return r.rows.map((x) => ({ kind: x.kind, remaining: Number(x.remaining), expires_at: x.expires_at ? new Date(x.expires_at).toISOString() : null }));
   }
 
+  /** Credits charged per project since a date, net of restores (Section 24: project expenses). */
+  async projectSpend(p: { tenantId: string; actorId: string; since: string | Date }): Promise<Array<{ project_id: string; credits: number; jobs: number }>> {
+    await this.requireRole(this.db, p.tenantId, p.actorId, 'credits.view');
+    const since = new Date(p.since);
+    if (Number.isNaN(since.getTime())) throw new AdvarixError('VALIDATION_FAILED', 'since must be a date.');
+    const r = await this.db.query(
+      `SELECT project_id, COALESCE(sum(consumed_credits - restored_credits), 0) AS credits, count(*) FILTER (WHERE consumed_credits > 0) AS jobs
+         FROM jobs WHERE tenant_id = $1 AND created_at >= $2 GROUP BY project_id
+       HAVING sum(consumed_credits - restored_credits) > 0 ORDER BY credits DESC LIMIT 50`,
+      [p.tenantId, since],
+    );
+    return r.rows.map((x) => ({ project_id: x.project_id, credits: Number(x.credits), jobs: Number(x.jobs) }));
+  }
+
   /** Accounts whose lots or holds don't add up to the stored balance (should always be empty). */
   async verifyLots(): Promise<Array<{ tenant_id: string; available: number; lots: number; reserved: number; held: number }>> {
     const r = await this.db.query(
@@ -785,6 +799,12 @@ export class CostGateway {
     return r.rows.map(toRegistryEntry);
   }
 
+  /** Price changes set to start later, soonest first (Section 23: scheduled pricing changes). */
+  async listScheduled(): Promise<RegistryEntry[]> {
+    const r = await this.db.query('SELECT * FROM cost_config WHERE effective_from > $1 ORDER BY effective_from ASC, id ASC LIMIT 200', [this.clock()]);
+    return r.rows.map(toRegistryEntry);
+  }
+
   /** Every past and scheduled entry for one model, newest first (Section 21 history, Section 23 review). */
   async priceHistory(p: { providerModelId: string; limit?: number }): Promise<RegistryEntry[]> {
     const r = await this.db.query(
@@ -798,7 +818,7 @@ export class CostGateway {
    * Roll a model back to an earlier entry (Section 23): the old entry is copied as a new one, so the
    * history keeps both. Jobs already approved keep their price. The margin floor is checked again.
    */
-  async rollbackPrice(p: { entryId: number; lowestCreditPriceMicros: number; actorId: string }): Promise<{ id: number; creditsPerUnit: number; floorCreditsPerUnit: number }> {
+  async rollbackPrice(p: { entryId: number; lowestCreditPriceMicros: number; actorId: string; effectiveFrom?: string | Date }): Promise<{ id: number; creditsPerUnit: number; floorCreditsPerUnit: number }> {
     const r = await this.db.query('SELECT * FROM cost_config WHERE id = $1', [p.entryId]);
     if (!r.rowCount) throw new AdvarixError('NOT_FOUND', 'That price entry does not exist.');
     const e = toRegistryEntry(r.rows[0]);
@@ -808,7 +828,7 @@ export class CostGateway {
       accessRoute: e.access_route, options: e.options, allowance: e.allowance, marginTarget: e.margin_target, minCredits: e.min_credits,
       extras: e.extras, commercialUse: e.commercial_use, planIds: e.plan_ids, status: e.status, sourceUrl: e.source_url,
       verifiedAt: e.verified_at, retiresAt: e.retires_at, replacementModelId: e.replacement_model_id, note: e.note,
-      actorId: p.actorId, rollbackOf: e.id,
+      actorId: p.actorId, rollbackOf: e.id, effectiveFrom: p.effectiveFrom,
     });
   }
 

@@ -20,11 +20,12 @@ export const PERSON_CLEAR = [
   ["CreditPurchase", "buyer_email"], ["Subscription", "buyer_email"], ["Subscription", "canceled_by"],
   ["ActivityEvent", "actor_email", { actor_name: DELETED_USER }],
   ["ActivityEvent", "target_name", DELETED_USER],
+  ["AdminAudit", "actor_email"],
 ];
 /** Records that belong to the person: deleted. Membership last, because it lists their workspaces. */
 export const PERSON_DELETE = [
   ["InboxItem", "user_email"], ["PushSubscription", "user_email"], ["EmailNotification", "recipient_email"],
-  ["ReviewComment", "member_email"], ["Membership", "user_email"],
+  ["ReviewComment", "member_email"], ["PlatformStaff", "email"], ["Membership", "user_email"],
 ];
 
 /**

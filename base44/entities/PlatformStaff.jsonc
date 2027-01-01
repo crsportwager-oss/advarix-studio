@@ -1,0 +1,34 @@
+// Access: platform admins only. Read through server functions that check the caller's staff role.
+{
+  "name": "PlatformStaff",
+  "type": "object",
+  "description": "A person with a limited Advarix Studio staff role (pricing v2.1, Section 23). Full administrators are the Base44 app's admins.",
+  "properties": {
+    "email": { "type": "string", "description": "Staff member's normalized email address" },
+    "role": { "type": "string", "enum": ["support", "finance"], "description": "support: support requests. finance: prices, plans, packs and free credits" },
+    "added_by": { "type": "string", "description": "Administrator who added them" }
+  },
+  "required": ["email", "role"],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

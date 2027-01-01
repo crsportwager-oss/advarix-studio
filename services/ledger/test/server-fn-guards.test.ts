@@ -21,8 +21,9 @@ const SELF_SCOPED: Record<string, string> = {
   'support-fns.js:replyToMySupport': 'only a request whose requester is the signed-in email',
   'support-fns.js:closeMySupport': 'only a request whose requester is the signed-in email',
   'account-deletion-fns.js:deleteMyAccount': 'deletes the signed-in account and erases records found by its own email',
+  'staff-fns.js:getMyStaffRole': "returns only the signed-in person's own staff role",
 };
-const ROLE_CHECK = /requireWorkspaceRole\(|requirePlatformAdmin\(/;
+const ROLE_CHECK = /requireWorkspaceRole\(|requirePlatformAdmin\(|requireStaff\(/;
 
 const fns = walk(SRC).flatMap((file) => {
   const s = readFileSync(file, 'utf8');

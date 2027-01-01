@@ -50,3 +50,7 @@
 | 2027-01-01 | **A refunded pack loses its unused credits; spent credits stay spent** | Section 26. Found by a daily check of the provider, since Base44 sends no refund events. Disputes aren't reported by Base44 |
 | 2027-01-01 | **Stripe renewals come straight from Stripe, signed; Studio never calls Stripe** | Owner chose a Stripe webhook over switching to Base44 Payments. Only the endpoint's signing secret is stored. Events only move the paid-through date forward and ignore late status events; plans are matched by Stripe subscription ID or by checkout metadata that agrees with the record |
 | 2027-01-01 | **The background run credits due plan months** | Before this, credits waited for someone to open the Plan page |
+| 2027-01-01 | **Staff roles: Base44 admins are administrators; finance and support are added in Studio and checked on every server action** | Section 23, v2.1. Two-step sign-in can't be checked per person from the server, so it's switched on app-wide in Base44 |
+| 2027-01-01 | **Live price changes need a review and a second confirmation, enforced by the server** | Section 23, v2.1: model prices, plans and packs on sale, or putting one on sale |
+| 2027-01-01 | **Model prices can be scheduled and rolled back; a scheduled change is cancelled by scheduling the current price at the same time** | Section 23. Keeps the price table append-only |
+| 2027-01-01 | **The Credits page shows credits by type and expiry, the plan and next payment, a "what can I make" calculator, storage and spend by project** | Section 24 |

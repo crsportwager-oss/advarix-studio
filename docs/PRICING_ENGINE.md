@@ -39,9 +39,42 @@ The owner's pricing document (version 2.0 with the 2.1 review, 31 December 2026)
 - **What Base44's payments module can't do**, so isn't built: prorated upgrades (there's no proration or amount-change call; an upgrade starts a new subscription and the old one ends once the new payment clears), showing disputes (not reported), and confirming Stripe renewals, which Stripe now reports directly (below).
 - **Stripe renewals.** `/api/public-routes/stripe/webhook` accepts signed `invoice.paid` and subscription update and delete events, moves the paid-through date forward, credits the month, and ends cancelled plans. The background run also credits due months every 15 minutes. Setup and test steps: `docs/STRIPE_RENEWALS_SETUP.md`.
 
+## Phase 3 (done): control centre and customer billing summary (Sections 23, 24)
+
+- **Staff roles.** Administrators are the Base44 app's admins. Admin overview > *Staff* gives other people a narrower role:
+  - **Finance:** model prices, plans, packs and free credits.
+  - **Support:** the support inbox.
+
+  Every server action checks the role (`requireStaff`), not just the screen. Deleting an account removes its staff role and its name from the admin history.
+- **Two-step sign-in for staff.** Studio already has the two-step sign-in screens, but Base44 tells the app whether a person uses it only during sign-in. So Studio can't require it person by person. Switch it on for the whole app in the Base44 dashboard (owner checklist).
+- **Model prices (Admin > Model prices).** Every offered model with:
+  - its provider cost, credits per unit, and margin at the lowest price a customer pays per credit
+  - whether it's on, and when the price was last checked
+
+  Changing a price:
+  - shows the margin and the fewest credits that keep the target **before saving**, with a warning below target
+  - can use the standard formula or a set number of credits
+  - switches a model on or off, records the provider's pricing page, a "checked today" date, a retirement date and a note
+  - applies **now or from a future date**
+
+  Scheduled changes show on the table. The history lists every price; any earlier one can be brought back, and a scheduled change can be cancelled. Both add a new entry, so nothing is lost. Retiring, retired and unchecked prices are listed at the top.
+- **Second confirmation.** Changing a price, credit amount or on/off state of anything customers can buy (a model price, a plan or pack on sale, or putting one on sale) opens a review of before and after, with a margin warning, and must be confirmed. The server refuses the change without that confirmation. Plan and pack dialogs also show the margin after fees as you type.
+- **Admin history.** Price, plan, pack, free credit and staff changes are recorded with who made them and their role. The latest are on the Model prices page. Prices are also in the ledger's own audit log.
+- **Customer billing summary (Credits page).**
+  - credits by type: plan credits with how many expire and when, free credits, and bought credits, which never expire
+  - the current plan, next credits and next payment (or end date), with a link to upgrade, downgrade or cancel
+  - what the available credits can make, per format, at today's prices
+  - storage used against the plan's allowance
+  - credits spent this month by project
+
+  Purchases and the credit history were already there.
+- **Not built, and why:**
+  - promotional offers and discount codes: Base44 checkout has a discount option, but its terms and where to offer it are owner decisions
+  - customer profitability and platform spending limits: Phase 4 (Section 28)
+  - keeping existing customers' prices: already true for plans and packs, since subscribers keep what they signed up for, and approved jobs keep their price
+
 ## Next phases
 
-3. Control centre and billing dashboard (Sections 23, 24): registry screens, scheduled changes, projected margin before saving, second confirmation, roles; credits by type and expiry for customers, with a cost calculator.
 4. Failure protection, profitability analytics and alerts (Sections 27, 28).
 5. Annual plans, app store billing, competitor monitoring (Sections 16, 26, 29).
 

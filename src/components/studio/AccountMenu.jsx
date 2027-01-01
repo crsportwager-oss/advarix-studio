@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { BadgeCheck, Coins, LayoutGrid, LogOut, ListChecks, ShieldAlert, ShieldCheck, UserRound, LifeBuoy, Inbox, Gauge } from "lucide-react";
+import { BadgeCheck, Coins, LayoutGrid, LogOut, ListChecks, ShieldAlert, ShieldCheck, UserRound, LifeBuoy, Inbox, Gauge, Tags } from "lucide-react";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import {
   DropdownMenu,
@@ -10,9 +10,11 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useAuth } from "@/lib/AuthContext";
+import { useStaff } from "@/lib/useStaff";
 
 export function AccountMenu() {
   const { user, logout } = useAuth();
+  const { can } = useStaff();
   const label = user?.full_name || user?.email || "Account";
   const initials = label.split(/[\s@.]+/).filter(Boolean).slice(0, 2).map((s) => s[0]?.toUpperCase()).join("");
   return (
@@ -49,42 +51,49 @@ export function AccountMenu() {
             <LifeBuoy className="mr-2 h-4 w-4" /> Help and support
           </Link>
         </DropdownMenuItem>
-        {user?.role === "admin" && (
+        {can("admin.only") && (
           <DropdownMenuItem asChild>
             <Link to="/admin">
               <Gauge className="mr-2 h-4 w-4" /> Admin overview
             </Link>
           </DropdownMenuItem>
         )}
-        {user?.role === "admin" && (
+        {can("pricing.view") && (
           <DropdownMenuItem asChild>
             <Link to="/admin/credit-packs">
               <Coins className="mr-2 h-4 w-4" /> Credit packs (admin)
             </Link>
           </DropdownMenuItem>
         )}
-        {user?.role === "admin" && (
+        {can("pricing.view") && (
+          <DropdownMenuItem asChild>
+            <Link to="/admin/pricing">
+              <Tags className="mr-2 h-4 w-4" /> Model prices (admin)
+            </Link>
+          </DropdownMenuItem>
+        )}
+        {can("pricing.view") && (
           <DropdownMenuItem asChild>
             <Link to="/admin/plans">
               <BadgeCheck className="mr-2 h-4 w-4" /> Plans (admin)
             </Link>
           </DropdownMenuItem>
         )}
-        {user?.role === "admin" && (
+        {can("admin.only") && (
           <DropdownMenuItem asChild>
             <Link to="/admin/safety">
               <ShieldAlert className="mr-2 h-4 w-4" /> Safety (admin)
             </Link>
           </DropdownMenuItem>
         )}
-        {user?.role === "admin" && (
+        {can("admin.only") && (
           <DropdownMenuItem asChild>
             <Link to="/admin/setup">
               <ListChecks className="mr-2 h-4 w-4" /> Setup status (admin)
             </Link>
           </DropdownMenuItem>
         )}
-        {user?.role === "admin" && (
+        {can("support.view") && (
           <DropdownMenuItem asChild>
             <Link to="/admin/support">
               <Inbox className="mr-2 h-4 w-4" /> Support inbox (admin)

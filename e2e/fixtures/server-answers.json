@@ -3707,5 +3707,289 @@
       "Agency (volume price)",
       "Max (volume price)"
     ]
+  },
+  "getMyStaffRole": {
+    "role": "admin",
+    "can": {
+      "support.view": true,
+      "pricing.view": true,
+      "pricing.edit": true,
+      "admin.only": true
+    }
+  },
+  "getPricingCentre": {
+    "connected": true,
+    "lowestMicros": 3330,
+    "canEdit": true,
+    "alerts": [
+      {
+        "provider_model_id": "base44.generate-image",
+        "kind": "unverified",
+        "date": null,
+        "replacement_model_id": null
+      }
+    ],
+    "models": [
+      {
+        "id": "base44.generate-image",
+        "label": "Image",
+        "kind": "image",
+        "unit": "image",
+        "unit_label": "image",
+        "current": {
+          "id": 41,
+          "provider_model_id": "base44.generate-image",
+          "unit": "image",
+          "credits_per_unit": 50,
+          "cost_micros": 40000,
+          "effective_from": "2026-12-20T00:00:00.000Z",
+          "provider": "Base44",
+          "model_name": "Image generation",
+          "access_route": "base44",
+          "allowance": 0.2,
+          "margin_target": 0.6,
+          "min_credits": 0,
+          "status": "active",
+          "source_url": "https://docs.base44.com/pricing",
+          "verified_at": null,
+          "retires_at": null,
+          "replacement_model_id": null,
+          "note": null
+        },
+        "margin": 0.7598,
+        "floor": 31,
+        "below_target": false,
+        "scheduled": []
+      },
+      {
+        "id": "runway.video",
+        "label": "Video",
+        "kind": "video",
+        "unit": "second",
+        "unit_label": "second",
+        "current": {
+          "id": 42,
+          "provider_model_id": "runway.video",
+          "unit": "second",
+          "credits_per_unit": 144,
+          "cost_micros": 120000,
+          "effective_from": "2026-12-20T00:00:00.000Z",
+          "provider": "Runway",
+          "model_name": "Gen-4.5",
+          "access_route": "runway",
+          "allowance": 0.2,
+          "margin_target": 0.6,
+          "min_credits": 0,
+          "status": "active",
+          "source_url": "https://runwayml.com/pricing",
+          "verified_at": "2026-12-28T00:00:00.000Z",
+          "retires_at": null,
+          "replacement_model_id": null,
+          "note": null
+        },
+        "margin": 0.7498,
+        "floor": 91,
+        "below_target": false,
+        "scheduled": [
+          {
+            "id": 45,
+            "provider_model_id": "runway.video",
+            "unit": "second",
+            "credits_per_unit": 150,
+            "cost_micros": 120000,
+            "effective_from": "2027-02-01T00:00:00.000Z",
+            "provider": "Runway",
+            "model_name": "Gen-4.5",
+            "access_route": "runway",
+            "allowance": 0.2,
+            "margin_target": 0.6,
+            "min_credits": 0,
+            "status": "active",
+            "source_url": "https://runwayml.com/pricing",
+            "verified_at": "2026-12-28T00:00:00.000Z",
+            "retires_at": null,
+            "replacement_model_id": null,
+            "note": null
+          }
+        ]
+      },
+      {
+        "id": "elevenlabs.voice",
+        "label": "Voice",
+        "kind": "voice",
+        "unit": "100_characters",
+        "unit_label": "100 characters",
+        "current": null,
+        "margin": null,
+        "floor": null,
+        "below_target": false,
+        "scheduled": []
+      }
+    ]
+  },
+  "getModelPriceHistory": {
+    "entries": [
+      {
+        "id": 41,
+        "provider_model_id": "base44.generate-image",
+        "unit": "image",
+        "credits_per_unit": 50,
+        "cost_micros": 40000,
+        "effective_from": "2026-12-20T00:00:00.000Z",
+        "provider": "Base44",
+        "model_name": "Image generation",
+        "access_route": "base44",
+        "allowance": 0.2,
+        "margin_target": 0.6,
+        "min_credits": 0,
+        "status": "active",
+        "source_url": "https://docs.base44.com/pricing",
+        "verified_at": null,
+        "retires_at": null,
+        "replacement_model_id": null,
+        "note": null
+      },
+      {
+        "id": 30,
+        "provider_model_id": "base44.generate-image",
+        "unit": "image",
+        "credits_per_unit": 40,
+        "cost_micros": 40000,
+        "effective_from": "2026-12-01T00:00:00.000Z",
+        "provider": "Base44",
+        "model_name": "Image generation",
+        "access_route": "base44",
+        "allowance": 0.2,
+        "margin_target": 0.6,
+        "min_credits": 0,
+        "status": "active",
+        "source_url": "https://docs.base44.com/pricing",
+        "verified_at": null,
+        "retires_at": null,
+        "replacement_model_id": null,
+        "note": "Launch price"
+      }
+    ]
+  },
+  "saveModelPrice": {
+    "id": 50,
+    "credits": 60,
+    "floor": 31
+  },
+  "rollbackModelPrice": {
+    "id": 51,
+    "credits": 40
+  },
+  "listAdminAudit": {
+    "events": [
+      {
+        "id": "a1",
+        "action": "price.set",
+        "target": "base44.generate-image",
+        "detail": {},
+        "actor_email": "fin@example.com",
+        "actor_role": "finance",
+        "created_date": "2026-12-31T10:00:00.000Z"
+      },
+      {
+        "id": "a2",
+        "action": "pack.update",
+        "target": "Starter",
+        "detail": {},
+        "actor_email": "owner@example.com",
+        "actor_role": "admin",
+        "created_date": "2026-12-30T10:00:00.000Z"
+      }
+    ]
+  },
+  "listStaff": {
+    "staff": [
+      {
+        "id": "st1",
+        "email": "help@example.com",
+        "role": "support",
+        "added_by": "owner@example.com",
+        "created_date": "2026-12-29T10:00:00.000Z"
+      }
+    ]
+  },
+  "addStaff": {
+    "id": "st2",
+    "email": "fin@example.com",
+    "role": "finance"
+  },
+  "removeStaff": {
+    "ok": true
+  },
+  "getCreditDetails": {
+    "credits": {
+      "plan": {
+        "total": 1200,
+        "expires_at": "2027-01-22T00:00:00.000Z",
+        "expiring": 1200
+      },
+      "free": {
+        "total": 100,
+        "expires_at": null,
+        "expiring": 0
+      },
+      "bought": 940
+    },
+    "plan": {
+      "name": "Creator",
+      "interval": "month",
+      "amount_minor": 2000,
+      "status": "active",
+      "next_credits_at": "2027-01-22T00:00:00.000Z",
+      "renews_at": "2027-01-22T00:00:00.000Z",
+      "ends_at": null,
+      "monthly_credits": 1500
+    },
+    "storage": {
+      "bytes": 3435973837,
+      "limit_bytes": 21474836480,
+      "percent": 16
+    },
+    "calculator": [
+      {
+        "id": "base44.generate-image",
+        "label": "Image",
+        "unit_label": "image",
+        "credits_per_unit": 50,
+        "count": 44
+      },
+      {
+        "id": "runway.video",
+        "label": "Video",
+        "unit_label": "second",
+        "credits_per_unit": 144,
+        "count": 15
+      }
+    ],
+    "projects": [
+      {
+        "project_id": "p1",
+        "credits": 640,
+        "jobs": 14,
+        "name": "Spring glow launch"
+      },
+      {
+        "project_id": "p2",
+        "credits": 150,
+        "jobs": 3,
+        "name": "Lip oil reels"
+      }
+    ],
+    "month_start": "2027-01-01T00:00:00.000Z"
+  },
+  "saveCreditPack": {
+    "pack": {
+      "id": "k1"
+    }
+  },
+  "savePlan": {
+    "plan": {
+      "id": "p1"
+    }
   }
 }
