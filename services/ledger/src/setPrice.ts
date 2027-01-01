@@ -6,7 +6,8 @@
  *
  * --direct-cost-usd           what one unit costs us, from the provider's confirmed pricing
  * --lowest-credit-price-usd   the least any customer pays for one credit (cheapest plan or pack)
- * --margin                    optional margin target, default 0.7
+ * --credits                   optional: omit to use the standard formula, cost x 1.2 x 1,000, rounded up
+ * --margin                    optional margin target, default 0.6
  *
  * Refuses prices below the margin floor. Approved jobs keep the price they were approved at.
  */
@@ -29,13 +30,13 @@ export async function main(argv: string[]): Promise<string> {
       'direct-cost-usd': { type: 'string' }, 'lowest-credit-price-usd': { type: 'string' }, margin: { type: 'string' },
     },
   });
-  for (const k of ['model', 'unit', 'credits', 'direct-cost-usd', 'lowest-credit-price-usd'] as const) {
+  for (const k of ['model', 'unit', 'direct-cost-usd', 'lowest-credit-price-usd'] as const) {
     if (!v[k]) throw new Error(`--${k} is required`);
   }
   const db = createPool();
   try {
     const r = await new CostGateway(db).setPrice({
-      providerModelId: v.model!, unit: v.unit!, creditsPerUnit: Number(v.credits),
+      providerModelId: v.model!, unit: v.unit!, creditsPerUnit: v.credits ? Number(v.credits) : undefined,
       directCostMicrosPerUnit: toMicros(v['direct-cost-usd']!, 'direct-cost-usd'),
       lowestCreditPriceMicros: toMicros(v['lowest-credit-price-usd']!, 'lowest-credit-price-usd'),
       marginTarget: v.margin ? Number(v.margin) : undefined,

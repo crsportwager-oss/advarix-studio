@@ -85,6 +85,13 @@ describe('subscription sync', () => {
     r = await settleSubscription(w.context, w.entities, ws, r, at('2027-03-15T00:00:00Z'), { ledgerApi });
     expect(r.credited_months).toBe(3);
     expect(await balance()).toBe(300);
+    // Plan credits don't roll over (pricing v2.1, Section 25): each month's expire at that month's end.
+    // Month 2 (10 Feb to 10 Mar) was credited late, on 15 Mar, so it gets 7 days rather than none.
+    expect(await gw.listLots({ tenantId: T, actorId: `${T}-owner` })).toEqual([
+      { kind: 'subscription', remaining: 100, expires_at: '2027-02-10T00:00:00.000Z' },
+      { kind: 'subscription', remaining: 100, expires_at: '2027-03-22T00:00:00.000Z' },
+      { kind: 'subscription', remaining: 100, expires_at: '2027-04-10T00:00:00.000Z' },
+    ]);
     r = await settleSubscription(w.context, w.entities, ws, { ...r, credited_months: 1 }, at('2027-03-15T00:00:00Z'), { ledgerApi });
     expect(await balance()).toBe(300); // a stale record can't add months twice: the ledger records each once
   });

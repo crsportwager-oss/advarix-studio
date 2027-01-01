@@ -93,13 +93,21 @@ describe('Appendix C — cost gateway', () => {
     expect(await ledgerTypes(job.id)).toEqual(['reserve', 'consume', 'release']);
   });
 
-  it('C4: a cost above the reserve is never silently charged and needs an overrun approval', async () => {
+  it('C4 (v2.1): a cost above the approved charge is absorbed by Studio and logged, never charged', async () => {
     const t = 't-c4';
     await seedTenant(db, t, 100);
     const job = await runningJob(t, 2); // reserves 20
-    const err = await expectCode(gw.complete(job.id, { unitsUsed: 3 }), 'OVERRUN_APPROVAL_REQUIRED');
-    expect(err.charged).toBe(false);
-    expect((await gw.getBalance(t, `${t}-owner`)).available).toBe(80);
+    const done = await gw.complete(job.id, { unitsUsed: 3 }); // used 30
+    expect(done).toMatchObject({ state: 'succeeded', consumed_credits: 20, absorbed_credits: 10 });
+    expect(await gw.getBalance(t, `${t}-owner`)).toEqual({ tenant_id: t, available: 80, reserved: 0 });
+    const logged = await db.query("SELECT detail FROM audit_events WHERE action = 'job.cost_absorbed' AND target_id = $1", [job.id]);
+    expect(logged.rows[0].detail).toEqual({ used: 30, approved: 20, absorbed: 10 });
+  });
+
+  it('C4: an approved overrun raises the approved charge before the job finishes', async () => {
+    const t = 't-c4b';
+    await seedTenant(db, t, 100);
+    const job = await runningJob(t, 2); // reserves 20
     await gw.approveOverrun(job.id, { amount: 10, reason: 'extra frame', requestedBy: `${t}-editor`, approverId: `${t}-owner` });
     const done = await gw.complete(job.id, { unitsUsed: 3 });
     expect(done.consumed_credits).toBe(30);
@@ -251,7 +259,11 @@ describe('Appendix C — cost gateway', () => {
     expect(done.consumed_credits).toBe(2 * PRICE);
     const next = await estimateFor(t, 1);
     expect(next.approved_credits_per_unit).toBe(PRICE * 3); // new jobs get the new price
-    await db.query('DELETE FROM cost_config WHERE credits_per_unit = $1', [PRICE * 3]);
+    // Prices are append-only: put the old price back with a newer entry.
+    await db.query(
+      `INSERT INTO cost_config (provider_model_id, unit, credits_per_unit, direct_cost_micros_per_unit, effective_from) VALUES ($1,'image',$2,3000, now())`,
+      [MODEL, PRICE],
+    );
   });
 
   it('C17: an open circuit breaker blocks new reservations for that provider', async () => {
@@ -401,5 +413,11 @@ describe('Workspace sync and credit history (used by the app UI)', () => {
     expect(entries.map((e) => e.type)).toEqual(['release', 'consume', 'reserve', 'grant']);
     expect(entries[1]).toMatchObject({ amount: 10, provider_model_id: MODEL, job_state: 'succeeded' });
     await expectCode(gw.listEntries({ tenantId: t, actorId: 'stranger' }), 'FORBIDDEN');
+  });
+});
+
+describe('credit lots stay in step with balances (Section 25)', () => {
+  it('after every scenario above, each account equals its lots and open holds', async () => {
+    expect(await gw.verifyLots()).toEqual([]);
   });
 });
