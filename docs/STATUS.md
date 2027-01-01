@@ -147,4 +147,4 @@ Plans and subscriptions, how they work:
 
 A first real image job on the live app charged exactly 6 credits (2027-01-01). Next: decide refund terms and tax; finish the Stripe launch tests (`docs/STRIPE_LAUNCH_TESTS.md`: all nine passed in test mode on 2027-01-01; the Profit page check remains); then live mode.
 
-Meta App Review kit ready (`docs/META_APP_REVIEW.md`, 2027-01-01): checklist, permission texts, reviewer account, test instructions and a recording script. Business verified (2027-01-01); waiting on the app going Public, the reviewer account, the recording and the submission.
+Meta App Review kit ready (`docs/META_APP_REVIEW.md`, 2027-01-01): checklist, permission texts, reviewer account, test instructions and a recording script. Business verified and the app is Public (2027-01-01); waiting on the reviewer account, the recording and the submission.
