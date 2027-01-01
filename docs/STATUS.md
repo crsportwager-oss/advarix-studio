@@ -146,3 +146,5 @@ Plans and subscriptions, how they work:
 - Upgrades start the new plan straight away and end the old one only after the new payment clears. Cheaper plans or periods wait until the current plan ends. Cancelling takes effect at the end of the paid period. There are no free trials (Section 42 requires trial abuse protection first).
 
 A first real image job on the live app charged exactly 6 credits (2027-01-01). Next: decide refund terms and tax; finish the Stripe launch tests (`docs/STRIPE_LAUNCH_TESTS.md`: all nine passed in test mode on 2027-01-01; the Profit page check remains); then live mode.
+
+Meta App Review kit ready (`docs/META_APP_REVIEW.md`, 2027-01-01): checklist, permission texts, reviewer account, test instructions and a recording script. Waiting on business verification, the app going Public, and the submission.
