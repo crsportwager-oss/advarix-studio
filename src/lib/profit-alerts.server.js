@@ -9,24 +9,28 @@ import { buildProfitReport, dueAlerts, profitAlertEmail } from "@/lib/profitabil
 import { MODELS } from "@/lib/models";
 
 export const PROFIT_ALERTS_KEY = "profit_alerts_sent";
+export const PROFIT_CHECK_MINUTES = 60; // the figures cover a whole day, so once an hour is enough
 
-export async function runProfitAlerts({ entities, send, appUrl, addresses = alertAddresses(secrets.get("ADMIN_ALERT_EMAILS")), now = Date.now() }) {
+export async function runProfitAlerts({ entities, send, appUrl, addresses = alertAddresses(secrets.get("ADMIN_ALERT_EMAILS")), now = Date.now(), load = loadProfitInputs }) {
   if (!addresses.length) return { alerts: 0, emails: 0, off: true };
+  // Reading every payment record and the ledger report is heavy: do it at most once an hour.
+  const [row] = await entities.PlatformSetting.filter({ key: PROFIT_ALERTS_KEY }, "-updated_date", 1);
+  const saved = row?.value?.sent ? row.value : { sent: row?.value ?? {} };
+  if (saved.checked_at && now - Date.parse(saved.checked_at) < PROFIT_CHECK_MINUTES * 60_000) return { alerts: 0, emails: 0, skipped: true };
+  const store = async (value) => (row ? entities.PlatformSetting.update(row.id, { value }) : entities.PlatformSetting.create({ key: PROFIT_ALERTS_KEY, value }));
   let inputs;
   try {
-    inputs = await loadProfitInputs(entities, { since: new Date(now - 86_400_000).toISOString(), until: new Date(now).toISOString() });
+    inputs = await load(entities, { since: new Date(now - 86_400_000).toISOString(), until: new Date(now).toISOString() });
   } catch (error) {
     if (isLedgerOffline(error)) return { alerts: 0, emails: 0, off: true };
     throw error;
   }
   const names = { models: Object.fromEntries(MODELS.map((m) => [m.id, m.label])) };
   const { alerts } = buildProfitReport({ ...inputs, names, now });
-  const [row] = await entities.PlatformSetting.filter({ key: PROFIT_ALERTS_KEY }, "-updated_date", 1);
-  const { due, sent } = dueAlerts(alerts, row?.value ?? {}, now);
+  const { due, sent } = dueAlerts(alerts, saved.sent, now);
+  // Saved before emailing: a repeated run must not email twice even if sending fails part-way.
+  await store({ sent, checked_at: new Date(now).toISOString() });
   if (!due.length) return { alerts: alerts.length, emails: 0 };
-  // Mark as sent first: a repeated run must not email twice even if saving fails afterwards.
-  if (row) await entities.PlatformSetting.update(row.id, { value: sent });
-  else await entities.PlatformSetting.create({ key: PROFIT_ALERTS_KEY, value: sent });
   const email = profitAlertEmail(due, { appUrl });
   let emails = 0;
   for (const to of addresses) {

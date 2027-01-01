@@ -20,13 +20,19 @@ export const PERSON_CLEAR = [
   ["CreditPurchase", "buyer_email"], ["Subscription", "buyer_email"], ["Subscription", "canceled_by"],
   ["ActivityEvent", "actor_email", { actor_name: DELETED_USER }],
   ["ActivityEvent", "target_name", DELETED_USER],
-  ["AdminAudit", "actor_email"], ["Competitor", "updated_by"],
 ];
 /** Records that belong to the person: deleted. Membership last, because it lists their workspaces. */
 export const PERSON_DELETE = [
   ["InboxItem", "user_email"], ["PushSubscription", "user_email"], ["EmailNotification", "recipient_email"],
-  ["ReviewComment", "member_email"], ["PlatformStaff", "email"], ["Membership", "user_email"],
+  ["ReviewComment", "member_email"], ["Membership", "user_email"],
 ];
+/**
+ * Platform-wide records (no workspace): erased by email alone, whether or not the person belonged to a
+ * workspace. Their staff role goes; their email is cleared from the admin history (as the person who made
+ * a change, or as the staff member a change was about) and from competitor records they edited.
+ */
+export const PERSON_GLOBAL_DELETE = [["PlatformStaff", "email"]];
+export const PERSON_GLOBAL_CLEAR = [["PlatformStaff", "added_by"], ["AdminAudit", "actor_email"], ["AdminAudit", "target"], ["Competitor", "updated_by"]];
 
 /**
  * Workspaces that would be left without an owner. memberships: the person's; ownersByTenant: active owner

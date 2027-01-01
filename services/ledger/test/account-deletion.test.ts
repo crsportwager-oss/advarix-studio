@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 // @ts-expect-error plain JavaScript module from the Base44 app
-import { DELETED_USER, PERSON_CLEAR, PERSON_DELETE, accountBlockers, emailConfirms } from '../../../src/lib/account-deletion.js';
+import { DELETED_USER, PERSON_CLEAR, PERSON_DELETE, PERSON_GLOBAL_CLEAR, PERSON_GLOBAL_DELETE, accountBlockers, emailConfirms } from '../../../src/lib/account-deletion.js';
 // @ts-expect-error plain JavaScript module from the Base44 app
 import { eraseAccount, runAccountErasures } from '../../../src/lib/account-deletion.server.js';
 
@@ -56,6 +56,13 @@ function seed(): Record<string, Rec[]> {
     PushSubscription: [{ id: 'p1', tenant_id: B, user_email: ME }],
     CreditPurchase: [{ id: 'cp1', tenant_id: A, buyer_email: ME, credits: 500 }],
     ConsentRecord: [{ id: 'cr1', tenant_id: A, recorded_by: ME, subject_name: 'Model' }],
+    // Platform-wide: no tenant_id.
+    PlatformStaff: [{ id: 'ps1', email: ME, role: 'finance' }, { id: 'ps2', email: OTHER, role: 'support', added_by: ME }],
+    AdminAudit: [
+      { id: 'aa1', action: 'price.set', target: 'base44.generate-image', actor_email: ME, actor_role: 'finance' },
+      { id: 'aa2', action: 'staff.add', target: ME, actor_email: OTHER, actor_role: 'admin' },
+    ],
+    Competitor: [{ id: 'co1', name: 'Alpha', status: 'active', updated_by: ME }],
   };
 }
 const marker = { id: 'd1', user_email: ME, user_name: 'Lee', tenant_ids: [A, B], requested_at: '2027-01-01T00:00:00Z', account_removed: true };
@@ -72,7 +79,7 @@ describe('account deletion rules', () => {
     expect(accountBlockers({ email: ME, memberships, workspaces, ownersByTenant: { [A]: [ME], [B]: [ME, OTHER], ws_c: [ME] } })).toEqual([{ tenantId: A, name: 'A' }]);
   });
   it('names only fields that exist on the entities', () => {
-    for (const [entity, field] of [...PERSON_CLEAR, ...PERSON_DELETE]) {
+    for (const [entity, field] of [...PERSON_CLEAR, ...PERSON_DELETE, ...PERSON_GLOBAL_CLEAR, ...PERSON_GLOBAL_DELETE]) {
       expect(readFileSync(`../../base44/entities/${entity}.jsonc`, 'utf8'), `${entity}.${field}`).toContain(`"${field}"`);
     }
   });
@@ -102,6 +109,17 @@ describe('erasing an account', () => {
     expect(store.Task[0]).toMatchObject({ assignee_email: null, created_by_email: OTHER });
     expect(store.PushSubscription).toEqual([]);
     expect(store.Workspace.find((w: Rec) => w.id === B)!.deletion_requested_by).toBeNull();
+    // Platform-wide records, which have no workspace: their staff role goes, their email is cleared.
+    expect(store.PlatformStaff).toEqual([{ id: 'ps2', email: OTHER, role: 'support', added_by: null }]);
+    expect(store.AdminAudit.find((r: Rec) => r.id === 'aa1')).toMatchObject({ actor_email: null, target: 'base44.generate-image' });
+    expect(store.AdminAudit.find((r: Rec) => r.id === 'aa2')).toMatchObject({ actor_email: OTHER, target: null });
+    expect(store.Competitor[0]).toMatchObject({ name: 'Alpha', updated_by: null });
+  });
+
+  it('erases platform-wide records of a person with no workspace', async () => {
+    const { store, entities } = fakeEntities({ PlatformStaff: [{ id: 'ps1', email: ME, role: 'support' }], AdminAudit: [{ id: 'aa1', action: 'staff.add', target: ME, actor_email: OTHER }] });
+    expect(await eraseAccount({ entities, marker: { ...marker, tenant_ids: [] }, ledgerOn: false })).toBe(true);
+    expect(JSON.stringify(store)).not.toContain(ME);
   });
 
   it('waits for the ledger and keeps the marker until it can finish', async () => {

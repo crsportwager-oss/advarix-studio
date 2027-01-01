@@ -17,7 +17,7 @@ import { PRESET_PACKS, PRESET_PLANS } from '../../../src/lib/pricing-preset.js';
 // @ts-expect-error plain JavaScript module from the Base44 app
 import { creditCalculator, groupLots, monthStart, storageUse } from '../../../src/lib/credit-summary.js';
 // @ts-expect-error plain JavaScript module from the Base44 app
-import { PERSON_CLEAR, PERSON_DELETE } from '../../../src/lib/account-deletion.js';
+import { PERSON_GLOBAL_CLEAR, PERSON_GLOBAL_DELETE } from '../../../src/lib/account-deletion.js';
 
 type Rec = Record<string, any>;
 let db: Db;
@@ -58,8 +58,9 @@ describe('staff roles (Section 23)', () => {
   });
 
   it("erases a deleted account's staff role and its name in the admin history", () => {
-    expect(PERSON_DELETE).toContainEqual(['PlatformStaff', 'email']);
-    expect(PERSON_CLEAR).toContainEqual(['AdminAudit', 'actor_email']);
+    expect(PERSON_GLOBAL_DELETE).toContainEqual(['PlatformStaff', 'email']);
+    expect(PERSON_GLOBAL_CLEAR).toContainEqual(['AdminAudit', 'actor_email']);
+    expect(PERSON_GLOBAL_CLEAR).toContainEqual(['AdminAudit', 'target']);
   });
 });
 

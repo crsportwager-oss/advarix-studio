@@ -11,7 +11,7 @@ import { PRESET_PLANS } from '../../../src/lib/pricing-preset.js';
 // @ts-expect-error plain JavaScript module from the Base44 app
 import { checkCompetitor, DOCUMENT_COMPETITORS, freshness, median, recommendations } from '../../../src/lib/competitors.js';
 // @ts-expect-error plain JavaScript module from the Base44 app
-import { PERSON_CLEAR } from '../../../src/lib/account-deletion.js';
+import { PERSON_GLOBAL_CLEAR } from '../../../src/lib/account-deletion.js';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Rec = any;
@@ -126,6 +126,6 @@ describe('competitor monitoring (Section 29)', () => {
   });
 
   it("clears a deleted staff member's email from competitor records", () => {
-    expect(PERSON_CLEAR).toContainEqual(['Competitor', 'updated_by']);
+    expect(PERSON_GLOBAL_CLEAR).toContainEqual(['Competitor', 'updated_by']);
   });
 });
