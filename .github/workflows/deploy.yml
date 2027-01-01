@@ -1,0 +1,70 @@
+name: Deploy to Base44
+
+# Deploys the Studio app (data tables and site) to Base44 after CI passes on main, or when run by hand
+# from the Actions tab. It does nothing until the repository has the BASE44_API_KEY secret and the
+# BASE44_APP_ID variable (docs/BASE44_SETUP.md, "Deploy from GitHub"). The credit ledger deploys
+# separately, from its container host (docs/DEPLOY.md).
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: base44-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy app to Base44
+    # Only after a green CI run of a push to main (never for pull requests from forks), or by hand.
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+    runs-on: ubuntu-latest
+    environment: production
+    env:
+      BASE44_API_KEY: ${{ secrets.BASE44_API_KEY }}
+      BASE44_APP_ID: ${{ vars.BASE44_APP_ID }}
+    steps:
+      - name: Check the deploy settings
+        id: settings
+        run: |
+          if [ -z "$BASE44_API_KEY" ] || [ -z "$BASE44_APP_ID" ]; then
+            echo "::notice::Not deploying: add the BASE44_API_KEY secret and the BASE44_APP_ID variable (docs/BASE44_SETUP.md, Deploy from GitHub)."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          elif [ "${BASE44_API_KEY#b44k_}" = "$BASE44_API_KEY" ]; then
+            echo "::error::BASE44_API_KEY must be a Base44 workspace API key (it starts with b44k_)."
+            exit 1
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@v4
+        if: steps.settings.outputs.ready == 'true'
+        with:
+          # The exact commit CI tested, not whatever main is by now.
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+      - uses: actions/setup-node@v4
+        if: steps.settings.outputs.ready == 'true'
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install
+        if: steps.settings.outputs.ready == 'true'
+        run: npm ci
+      - name: Check the data tables
+        if: steps.settings.outputs.ready == 'true'
+        run: node scripts/validate-entities.mjs
+      - name: Build and deploy
+        if: steps.settings.outputs.ready == 'true'
+        # The Base44 CLI version is pinned so a new release can't change a deploy without a code change.
+        # Full-stack apps deploy by the commit they were built from.
+        run: npx --yes base44@0.3.17 deploy --yes --build --git-hash "${{ github.event.workflow_run.head_sha || github.sha }}"
+      - name: Summary
+        if: steps.settings.outputs.ready == 'true'
+        run: echo "Deployed commit ${{ github.event.workflow_run.head_sha || github.sha }} to Base44 app $BASE44_APP_ID." >> "$GITHUB_STEP_SUMMARY"
