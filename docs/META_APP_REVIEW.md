@@ -9,8 +9,8 @@ Meta's forms and menu names change from time to time. If a field below isn't whe
 | # | Item | Where | Status |
 |---|---|---|---|
 | 1 | **Business verification** (official business documents) | App dashboard, or Meta Business Suite → Security Centre | **Done (2027-01-01)** |
-| 2 | **Make the Studio app Public** in Base44, so reviewers can open the privacy policy and sign in | Base44 dashboard, or `npx base44 visibility public` | Owner |
-| 3 | **Privacy Policy URL:** `<APP_URL>/privacy` | App settings → Basic | Page is live; needs item 2 |
+| 2 | **Make the Studio app Public** in Base44, so reviewers can open the privacy policy and sign in | Base44 dashboard, or `npx base44 visibility public` | **Done (2027-01-01)**: /privacy opens signed out |
+| 3 | **Privacy Policy URL:** `<APP_URL>/privacy` | App settings → Basic | Page is public |
 | 4 | **User data deletion:** choose **Data deletion callback URL**, enter `<APP_URL>/api/public-routes/meta/deletion` | App settings → Basic | Tested on the live app, 2027-01-01 |
 | 5 | **Terms of Service URL:** leave it blank if Meta marks it optional. Don't point it at Studio's terms page until the terms are written: that page currently says it isn't published | App settings → Basic | Terms not written |
 | 6 | **App icon** (1024 × 1024), **category** (Business and pages, or the nearest), **contact email** | App settings → Basic | Owner |
