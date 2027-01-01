@@ -37,7 +37,7 @@ export const getProfitReport = createServerFn({ method: "GET" })
     const built = buildProfitReport({ ...inputs, names: { tenants, projects, models } });
     const breakers = await soft(ledger.breakers(50));
     const paused = (breakers?.breakers ?? []).filter((b) => b.scope === "provider_model" && b.state === "open").map((b) => b.scopeId);
-    return { offline: false, period: data.period, report: built, settings: inputs.settings, paused, canEdit: staff.role !== "support" };
+    return { offline: false, period: data.period, report: built, settings: inputs.settings, paused, partial: inputs.partial, canEdit: staff.role !== "support" };
   });
 
 const amount = z.number().min(0).max(10_000_000);

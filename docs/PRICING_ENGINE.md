@@ -45,7 +45,7 @@ The owner's pricing document (version 2.0 with the 2.1 review, 31 December 2026)
   - **Finance:** model prices, plans, packs and free credits.
   - **Support:** the support inbox.
 
-  Every server action checks the role (`requireStaff`), not just the screen. Deleting an account removes its staff role and its name from the admin history.
+  Every server action checks the role (`requireStaff`), not just the screen. Deleting an account removes its staff role, and its email from the admin history (as the person who made a change or the staff member it was about), from staff records it added and from competitor records it edited. These records belong to no workspace, so they are erased by email even for someone with no workspace.
 - **Two-step sign-in for staff.** Studio already has the two-step sign-in screens, but Base44 tells the app whether a person uses it only during sign-in. So Studio can't require it person by person. Switch it on for the whole app in the Base44 dashboard (owner checklist).
 - **Model prices (Admin > Model prices).** Every offered model with:
   - its provider cost, credits per unit, and margin at the lowest price a customer pays per credit
@@ -96,7 +96,7 @@ The owner's pricing document (version 2.0 with the 2.1 review, 31 December 2026)
   - below the margin target (60% unless changed): overall, per model, and workspaces costing more than they pay
   - failed jobs costing more than 5% of provider spend
 
-  They show on the report and are emailed once a day to ADMIN_ALERT_EMAILS, from the last 24 hours. Staff can change the thresholds and enter monthly running costs (hosting, storage, email) under *Alert settings*.
+  They show on the report and are emailed once a day to ADMIN_ALERT_EMAILS, from the last 24 hours. The background run checks them at most once an hour, because it reads every payment record. If there are more than 5,000 plan or pack payments, the report says its revenue is incomplete. Staff can change the thresholds and enter monthly running costs (hosting, storage, email) under *Alert settings*.
 - **Emergency stop:** *Pause* on a model refuses new jobs at once (customers are told it's paused and that they weren't charged); approved jobs finish. It uses the existing safety switch for that model, so it also shows on the Safety page. Pausing, resuming and settings changes are in the admin history.
 - **Limits:**
   - revenue is worked out from Studio's own payment records, not read from Stripe

@@ -143,6 +143,7 @@ function Report({ data, onPause }) {
           <Tile label="Running costs" value={money(t.infraUsd)} hint={settings.infraMonthlyUsd ? `${money(settings.infraMonthlyUsd)} a month, set in Alert settings` : "Not set: add them in Alert settings"} />
           <Tile label="Credits customers hold" value={formatCredits(t.liabilityCredits)} hint={t.liabilityUsd != null ? `At least ${money(t.liabilityUsd)} of work owed` : "Work Studio still owes"} />
         </div>
+        {data.partial && <p className="mt-2 text-xs text-destructive">There are more than 5,000 plan or pack payments, so revenue here is incomplete until the report is updated to read them all.</p>}
         {t.otherCurrency > 0 && <p className="mt-2 text-xs text-muted-foreground">{t.otherCurrency} payment{t.otherCurrency === 1 ? " is" : "s are"} in another currency and left out of these totals.</p>}
       </Section>
 

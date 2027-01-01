@@ -14,6 +14,8 @@ test("admins add the pricing document's drafts, see margins after fees, and set 
   await free.getByLabel("Expire after (days)").fill("90");
   await free.getByRole("button", { name: "Save free credits" }).click();
   await expect(page.getByText("Free credits saved")).toBeVisible();
+  // Let the toasts finish fading in: axe reads half-faded text as low contrast.
+  await page.waitForFunction(() => [...document.querySelectorAll("[data-sonner-toast]")].every((t) => getComputedStyle(t).opacity === "1"));
   expect((await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]).analyze()).violations).toEqual([]);
   await free.scrollIntoViewIfNeeded();
   await page.screenshot({ path: "test-results/admin-free-credits.png", fullPage: true });

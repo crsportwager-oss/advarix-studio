@@ -232,3 +232,37 @@ describe('profitability report (Section 28)', () => {
     expect(email.text).toContain('https://studio.example.com/admin/profit');
   });
 });
+
+describe('profit alert emails (Section 28)', () => {
+  it('checks at most once an hour and emails each alert once a day', async () => {
+    // @ts-expect-error plain JavaScript module from the Base44 app
+    const { runProfitAlerts } = await import('../../../src/lib/profit-alerts.server.js');
+    const settings: Rec[] = [];
+    const entities = {
+      PlatformSetting: {
+        filter: async (q: Rec) => settings.filter((s) => s.key === q.key),
+        create: async (d: Rec) => { const r = { id: `s${settings.length}`, ...d }; settings.push(r); return r; },
+        update: async (id: string, d: Rec) => Object.assign(settings.find((s) => s.id === id)!, d),
+      },
+    };
+    const report = {
+      since: '2027-01-01T00:00:00.000Z', until: '2027-01-02T00:00:00.000Z', as_of: '2027-01-02T00:00:00.000Z',
+      models: [{ provider_model_id: 'm', unit: 'image', delivered: 10, failed_technical: 0, failed_policy: 0, cancelled: 0, units: 100, credits: 1000, restored: 0, absorbed: 0, cost_micros: 3_000_000, failed_cost_micros: 0 }],
+      tenants: [], projects: [], failures: [], liabilities: { purchased: 0, subscription: 0, promotional: 0, reserved: 0 },
+    };
+    let loads = 0;
+    const load = async () => { loads += 1; return { report, subscriptions: [], purchases: [], creditPriceMicros: 1000, settings: {} }; };
+    const sent: Rec[] = [];
+    const send = async (m: Rec) => { sent.push(m); };
+    const t0 = Date.parse('2027-01-02T00:00:00Z');
+    const run = (now: number) => runProfitAlerts({ entities, send, appUrl: 'https://studio.example.com', addresses: ['ops@example.com'], now, load });
+    // $1 of credits against $3 of cost: the model is below target.
+    expect(await run(t0)).toEqual({ alerts: 1, emails: 1 });
+    expect(sent[0].subject).toBe('Profit alert: 1 issue');
+    expect(await run(t0 + 15 * 60_000)).toMatchObject({ skipped: true });
+    expect(loads).toBe(1);
+    expect(await run(t0 + 61 * 60_000)).toEqual({ alerts: 1, emails: 0 }); // checked again, already emailed today
+    expect(loads).toBe(2);
+    expect(await runProfitAlerts({ entities, send, addresses: [], load })).toMatchObject({ off: true });
+  });
+});

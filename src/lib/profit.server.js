@@ -22,6 +22,8 @@ export async function loadProfitInputs(entities, { since, until }) {
     entities.CreditPack.list("sort_order", 200),
     profitSettings(entities),
   ]);
-  return { report, subscriptions, purchases, creditPriceMicros: lowestCreditPriceMicros(plans, packs), settings };
+  // Each list is read up to 5,000 records; past that the revenue figures would be incomplete.
+  const partial = subscriptions.length >= 5000 || purchases.length >= 5000;
+  return { report, subscriptions, purchases, creditPriceMicros: lowestCreditPriceMicros(plans, packs), settings, partial };
 }
 

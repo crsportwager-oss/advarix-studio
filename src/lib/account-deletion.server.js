@@ -1,7 +1,7 @@
 // Erases a deleted account's data from every workspace it belonged to. Resumable: an AccountDeletion
 // record stays until everything is done, and the 15-minute tick retries it. Logs counts only.
 import { secrets } from "base44:runtime";
-import { DELETED_USER, PERSON_CLEAR, PERSON_DELETE } from "@/lib/account-deletion";
+import { DELETED_USER, PERSON_CLEAR, PERSON_DELETE, PERSON_GLOBAL_CLEAR, PERSON_GLOBAL_DELETE } from "@/lib/account-deletion";
 import { ledger } from "@/lib/ledger.server";
 
 const PAGE = 100;
@@ -81,6 +81,19 @@ export async function eraseAccount({ entities, marker, ledgerApi = ledger, ledge
       const r = await entities[entity].deleteMany({ tenant_id: tenantId, [field]: email });
       counts.deleted += Number(r?.deleted ?? 0);
     }
+  }
+  // Platform-wide records, by email alone (they have no workspace).
+  for (const [entity, field] of PERSON_GLOBAL_CLEAR) {
+    await each(entities[entity], { [field]: email }, async (r) => {
+      await entities[entity].update(r.id, { [field]: null });
+      counts.cleared += 1;
+    });
+  }
+  for (const [entity, field] of PERSON_GLOBAL_DELETE) {
+    counts.deleted += Number((await entities[entity].deleteMany({ [field]: email }))?.deleted ?? 0);
+  }
+  for (const [entity, field] of [...PERSON_GLOBAL_CLEAR, ...PERSON_GLOBAL_DELETE]) {
+    if ((await entities[entity].filter({ [field]: email }, "created_date", 1)).length) throw new Error(`${entity}.${field} not clear`);
   }
   // Their support requests (they belong to the person, not a workspace).
   counts.deleted += Number((await entities.SupportRequest.deleteMany({ requester_email: email }))?.deleted ?? 0);

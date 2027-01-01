@@ -60,3 +60,5 @@
 | 2027-01-01 | **Yearly prices have their own on/off switch, credits and margin target, and start off; older plans with a yearly price keep selling it** | Section 16. The document's yearly prices are in the drafts, switched off, with a thin-margin warning |
 | 2027-01-01 | **Yearly refunds count months already credited as used and suggest the rest pro rata; whether to refund is the owner's terms** | Section 16 |
 | 2027-01-01 | **Competitor prices are entered by staff with a source, method and check date; Studio only suggests reviews, which staff approve or dismiss** | Section 29. No logos; nothing changes prices automatically |
+| 2027-01-01 | **Review pass: platform-wide records (staff roles, admin history, competitors) are erased by email, outside the per-workspace loop** | They have no workspace, so the earlier per-workspace erase never reached them |
+| 2027-01-01 | **Profit alerts are checked at most hourly** | Each check reads every payment record; the figures cover a day |
