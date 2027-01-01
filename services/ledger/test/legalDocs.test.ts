@@ -85,3 +85,43 @@ describe('legal documents', () => {
     expect(src('src/routes/privacy-policy.jsx')).toMatch(/redirect\(\{ to: "\/privacy"/);
   });
 });
+
+describe('starter drafts', () => {
+  const dir = '../../src/content/legal/drafts';
+  it('has a draft for every document except privacy, each marked as AI-generated and not legal advice', () => {
+    for (const d of LEGAL_DOCUMENTS.filter((x: { key: string }) => x.key !== 'privacy')) {
+      const raw = readFileSync(`${dir}/${d.key}.md`, 'utf8');
+      expect(raw.split('\n')[0], d.key).toMatch(/^<!-- AI-generated .*Not (legal advice|a contract and not legal advice|tax or legal advice)/);
+      expect(raw, d.key).not.toMatch(/origin:\s*internal/);
+    }
+  });
+  it('keeps the brief\'s required commitments in the drafts', () => {
+    const terms = readFileSync(`${dir}/terms.md`, 'utf8');
+    const sections = [...terms.matchAll(/^## (\d+)\. /gm)].map((m) => Number(m[1]));
+    expect(sections).toEqual(Array.from({ length: 32 }, (_, i) => i + 1));
+    expect(terms).toMatch(/don't promise that any Output is unique, accurate, free of errors, or free of third-party rights/);
+    expect(terms).toMatch(/\*\*do not apply\*\* to: fraud/);
+    expect(terms).toMatch(/not automatically subject to it/);
+    expect(terms).toMatch(/Paying for development work does not by itself transfer any Advarix Technology/);
+    const refunds = readFileSync(`${dir}/refunds.md`, 'utf8');
+    expect(refunds).toMatch(/doesn't remove any cooling-off, cancellation or refund right/);
+    expect(refunds).toMatch(/5–10 business days/);
+    expect(refunds).toMatch(/completed\*\* only once the payment processor confirms it/);
+    expect(refunds).not.toMatch(/deposits? (are|is) non-refundable/i);
+    const tax = readFileSync(`${dir}/tax.md`, 'utf8');
+    expect(tax).toMatch(/gross receipts tax on businesses: that is a tax on Advarix, \*\*not a sales tax charged to customers\*\*/);
+    expect(tax).toMatch(/We don't charge a state or provincial tax just because you live there/);
+  });
+  it('renders every draft safely, with tables and linkable sections', async () => {
+    // @ts-expect-error plain JavaScript module from the Base44 app
+    const { renderLegalText } = await import('../../../src/lib/legal-pages.js');
+    for (const d of LEGAL_DOCUMENTS.filter((x: { key: string }) => x.key !== 'privacy')) {
+      const html = renderLegalText(readFileSync(`${dir}/${d.key}.md`, 'utf8'));
+      expect(html, d.key).toMatch(/^<h1>/);
+      expect(html, d.key).not.toMatch(/<!--|<script/);
+    }
+    const refunds = renderLegalText(readFileSync(`${dir}/refunds.md`, 'utf8'));
+    expect(refunds).toContain('<div class="legal-table">');
+    expect(refunds).toContain('<h2 id="request">How to request a refund</h2>');
+  });
+});

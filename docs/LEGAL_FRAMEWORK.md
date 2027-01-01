@@ -15,7 +15,7 @@ The plan and status for the owner's "Master legal, refund, tax and terms of serv
 | # | Phase | Status |
 |---|---|---|
 | 5 | Legal document version control and the Legal Review dashboard | **Built** (this file's first PR) |
-| 3, 4 | Drafts: Terms of Service, Refund, Tax, Cookie and Acceptable Use policies; outlines for the five contract templates; privacy policy review notes | Next |
+| 3, 4 | Drafts: Terms of Service, Refund, Tax, Cookie and Acceptable Use policies; outlines for the five contract templates; privacy policy review notes | **Built**: starter drafts in `src/content/legal/drafts/`, loaded from the dashboard; notes in `docs/PRIVACY_REVIEW_NOTES.md` |
 | 1 | Refund requests: customers ask, administrators decide, refunds go through the payment processor, completed only when it confirms | Planned |
 | 2 | Tax settings, registrations, product classes, transaction tax records and exports | Planned |
 | 6, 7 | Acceptance records at sign-up and purchase, re-acceptance prompts, checkout disclosures and links | Planned |
@@ -34,3 +34,18 @@ Admin > **Legal review** (`/admin/legal`), administrators only.
 - **Reviewer addresses:** `/api/public-routes/legal/privacy` and `/terms` also show the published text, so they work while the app is Private.
 
 **Check on the live app:** the first time a document is published, open its page in a private (signed-out) window. Published text is read with the visitor's own client, relying on `LegalPublication`'s "anyone may read" rule. If the page still says "isn't published", tell the developer: Base44 may not apply that rule to signed-out visitors.
+
+## Phases 3 and 4: the drafts
+
+Each public document and contract template has a starter draft, offered on its dashboard page as **Start from the starter draft**. They're AI-generated, marked as such on every version, and never published by themselves.
+
+- **Terms of Service:** all 32 sections from the brief, including the split between Advarix and customer intellectual property, custom deliverables decided by the signed agreement, AI provisions (no promise outputs are unique, accurate or free of third-party rights), a liability cap that doesn't exclude fraud or wilful misconduct and doesn't apply automatically to signed contracts, and Delaware law subject to mandatory consumer rights.
+- **Refund and Cancellation Policy:** the brief's rules for subscriptions (14-day window with the owner's credit rule, renewals, cancellation), custom development (no unconditional non-refundable deposit), credits and AI services (when credits are consumed, expiry, remedies), errors and unauthorised charges, the request process and the 5–10 business day target.
+- **Tax Policy:** tax depends on the product, location, customer type and registration; Canada (GST, HST, PST, QST), the US (nexus; Delaware has no sales tax and its gross receipts tax is not a customer tax) and international VAT/GST.
+- **Cookie Policy:** built from a check of the code: what's strictly necessary, preferences, and Base44's analytics, with the analytics setting left as an owner decision.
+- **AI Services and Acceptable Use Policy:** rules grounded in Studio's real checks.
+- **SaaS agreement, development agreement, MSA, NDA, DPA:** outlines for counsel to draft from.
+
+Every **[decision]** and **[confirm]** in a draft needs the owner's answer or a fact check before it goes to counsel. The privacy policy isn't redrafted: `docs/PRIVACY_REVIEW_NOTES.md` lists where it differs from what the app does.
+
+**Owner decision needed now:** Base44's analytics setting for the live app (Base44 dashboard): **off** (simplest; no banner needed) or **consent-based** (needs a cookie banner, not built yet). It's currently Base44's default, which tracks page views without asking.
