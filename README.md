@@ -16,6 +16,10 @@ The full specification is in [`ADVARIX_STUDIO_MASTER_PROMPT.md`](ADVARIX_STUDIO_
 | `docs/` | Architecture, data model, decisions, status, blockers, owner checklist |
 | `scripts/validate-entities.mjs` | Checks entity schemas: Base44 format, tenant isolation and access rules |
 
+## Set it up
+
+Step by step: [`docs/BASE44_SETUP.md`](docs/BASE44_SETUP.md) (the Base44 app and the ledger), then [`docs/STRIPE_LAUNCH_TESTS.md`](docs/STRIPE_LAUNCH_TESTS.md).
+
 ## Run the tests
 
 You need Node.js 22 and a PostgreSQL 16 database you can wipe (the tests drop and recreate its `public` schema).

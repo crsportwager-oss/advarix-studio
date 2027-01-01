@@ -15,7 +15,7 @@ This repository is **not yet connected to a Base44 app**. The facts below marked
 | App config | `base44/config.jsonc` (install, build, serve commands, output folder) |
 | Server functions | `src/lib/server-fns.js` with `createServerFn`; each is a public HTTP endpoint, so it must use `requireUser`, validate input with zod, and check membership |
 | Server routes | `src/routes/api/*.js`; routes for callers without a Base44 login (webhooks) go under `src/routes/api/public-routes/` with `verifyCaller` |
-| Secrets | `base44 secrets set NAME`; read in server code with `import { secrets } from "base44:runtime"` → `secrets.get("NAME")`. **Never** `process.env`, never `import.meta.env.VITE_*` |
+| Secrets | Stored in the app's Secrets in the Base44 dashboard, or `base44 secrets set --env-file <file>` (the CLI takes `KEY=VALUE`, not a bare name); read in server code with `import { secrets } from "base44:runtime"` → `secrets.get("NAME")`. **Never** `process.env`, never `import.meta.env.VITE_*` |
 | Service role | `context.getBase44().asServiceRole` bypasses all access rules: only after `requireUser` plus a membership/role check, or in a signed webhook |
 | Managed files | `src/server.js`, `src/lib/error-capture*.js`: never edit, move or delete. `src/routeTree.gen.ts`: generated, never commit |
 | AI | Base44 AI gateway via TanStack AI (`gatewayModel(context.getBase44())`), billed to the app's AI credits. Every AI call must be signed-in, validated and bounded |
@@ -47,7 +47,7 @@ If Base44 is confirmed to support rules based on record fields (for example matc
 | Capability | Needed for | Status |
 |---|---|---|
 | Server runtime and outbound fetch | Calling the ledger | **Verified**: workerd, `fetch`, Web Crypto |
-| Secrets | Ledger URL and shared secret | **Verified**: `base44 secrets set` + `secrets.get` |
+| Secrets | Ledger URL and shared secret | **Verified**: Base44 Secrets + `secrets.get` |
 | Entity access rules | Tenant isolation | **Verified** (admin-only and open forms); field-based rules **unverified** |
 | Entity transactions, unique constraints, atomic updates | Ledger (Sections 11, 14) | Unverified — **ledger placed in PostgreSQL**, so not on the critical path |
 | Signed webhooks for callers without a login | Payments, provider callbacks | **Verified**: `src/routes/api/public-routes/` + `verifyCaller` |

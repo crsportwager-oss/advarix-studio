@@ -2,7 +2,7 @@
 // Follows the Base44 TanStack Start conventions (AGENTS.md): plain JavaScript, secrets read with
 // `secrets.get()` from "base44:runtime" (never process.env), Web Crypto (available in workerd).
 //
-// Required Base44 secrets — set with `base44 secrets set NAME`, never commit values:
+// Required Base44 secrets — add them in Base44's Secrets (docs/BASE44_SETUP.md), never commit values:
 //   LEDGER_URL            e.g. https://ledger.example.com
 //   LEDGER_SHARED_SECRET  at least 32 random characters, same value as the ledger service
 //

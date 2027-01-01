@@ -10,7 +10,7 @@ const item = (id, label, status, detail, fix, unlocks, optional = false) => ({ i
 
 /** Stripe renewal events: only needed when Base44 payments uses Stripe (Blockers #18). */
 export function stripeItem(s) {
-  const fix = "Follow docs/STRIPE_RENEWALS_SETUP.md: add the endpoint <APP_URL>/api/public-routes/stripe/webhook in Stripe, then run: base44 secrets set STRIPE_WEBHOOK_SECRET";
+  const fix = "Follow docs/STRIPE_RENEWALS_SETUP.md: add the endpoint <APP_URL>/api/public-routes/stripe/webhook in Stripe, then add STRIPE_WEBHOOK_SECRET in Base44's Secrets";
   const unlocks = "Plan credits for each month after the first, with Stripe";
   if (s.secret === "missing") return item("stripe_renewals", "Stripe renewals", "off", "Off. Only needed if Base44 payments uses Stripe: without it, plan months after the first aren't credited.", fix, unlocks, true);
   if (s.secret === "invalid") return item("stripe_renewals", "Stripe renewals", "problem", "STRIPE_WEBHOOK_SECRET should be the endpoint's signing secret, starting with whsec_.", fix, unlocks, true);
@@ -42,10 +42,10 @@ export function setupChecklist(f, now = Date.now()) {
   const out = [];
   out.push(item("ledger_url", "Credit ledger address", !f.ledgerUrl.set ? "missing" : f.ledgerUrl.https ? "ok" : "problem",
     !f.ledgerUrl.set ? "LEDGER_URL isn't set." : f.ledgerUrl.https ? "LEDGER_URL is set." : "LEDGER_URL must start with https://.",
-    "Deploy the ledger (services/ledger has a Dockerfile), then run: base44 secrets set LEDGER_URL", "Credits, billing, budgets, image generation"));
+    "Deploy the ledger (services/ledger has a Dockerfile), then add LEDGER_URL (its https address) in Base44's Secrets", "Credits, billing, budgets, image generation"));
   out.push(item("ledger_secret", "Shared secret", f.secretLength === 0 ? "missing" : f.secretLength >= 32 ? "ok" : "problem",
     f.secretLength === 0 ? "LEDGER_SHARED_SECRET isn't set." : f.secretLength >= 32 ? "LEDGER_SHARED_SECRET is set." : "LEDGER_SHARED_SECRET is shorter than 32 characters.",
-    "Make 32+ random characters, set the same value on the ledger host and with: base44 secrets set LEDGER_SHARED_SECRET", "Every call between the app and the ledger"));
+    "Make 32+ random characters, set the same value on the ledger host and as LEDGER_SHARED_SECRET in Base44's Secrets", "Every call between the app and the ledger"));
   const h = f.health;
   out.push(item("ledger_health", "Ledger answering", !f.ledgerUrl.set || !f.ledgerUrl.https ? "waiting" : !h?.reached ? "problem" : h.database !== "ok" ? "problem" : h.schema !== LEDGER_SCHEMA ? "problem" : "ok",
     !f.ledgerUrl.set || !f.ledgerUrl.https ? "Waits for the ledger address."
@@ -60,7 +60,7 @@ export function setupChecklist(f, now = Date.now()) {
     "Set LEDGER_SHARED_SECRET to the same value in Base44 and on the ledger host.", "Everything paid"));
   out.push(item("app_url", "App address", !f.appUrl.set ? "missing" : f.appUrl.valid ? "ok" : "problem",
     !f.appUrl.set ? "APP_URL isn't set." : f.appUrl.valid ? "APP_URL is set." : "APP_URL must be the app's https address.",
-    "Run: base44 secrets set APP_URL (the app's https address), and set the same APP_URL on the ledger host so it can wake the app every 15 minutes.",
+    "Add APP_URL (the app's https address) in Base44's Secrets, and set the same APP_URL on the ledger host so it can wake the app every 15 minutes.",
     "Links in emails, reminders, escalations, summary emails, safety alerts"));
   const tick = tickHealth(f.tickRuns ?? [], now);
   const tickReady = f.appUrl.valid && f.health?.reached && f.signed === "ok";
@@ -76,16 +76,16 @@ export function setupChecklist(f, now = Date.now()) {
     "Confirm what one generation costs (per image, per video second, per 100 characters of voice), then run npm run set-price in services/ledger (see Blocker 14 and docs/PROVIDERS.md).", "Image, video and voice generation"));
   out.push(item("push", "Push notification keys", f.push === "ok" ? "ok" : f.push === "invalid" ? "problem" : "missing",
     f.push === "ok" ? "Push keys are set and valid." : f.push === "invalid" ? "Push keys are set but don't work together, or no contact address is set." : "VAPID_PUBLIC_KEY and VAPID_PRIVATE_KEY aren't set.",
-    "Run npm run vapid-keys on your computer, then base44 secrets set VAPID_PUBLIC_KEY and VAPID_PRIVATE_KEY (and APP_URL).", "Push notifications on phones and browsers"));
+    "Run npm run vapid-keys on your computer, then add VAPID_PUBLIC_KEY and VAPID_PRIVATE_KEY (and APP_URL) in Base44's Secrets.", "Push notifications on phones and browsers"));
   out.push(item("alerts", "Safety alert emails", f.alertEmails > 0 ? "ok" : "missing",
     f.alertEmails > 0 ? `${f.alertEmails} ${f.alertEmails === 1 ? "address gets" : "addresses get"} safety alerts.` : "ADMIN_ALERT_EMAILS isn't set.",
-    "Run: base44 secrets set ADMIN_ALERT_EMAILS (addresses of registered users, comma separated).", "Emails when an AI model or workspace is paused automatically"));
+    "Add ADMIN_ALERT_EMAILS (addresses of registered users, comma separated) in Base44's Secrets.", "Emails when an AI model or workspace is paused automatically"));
   const mk = f.moderationKeyLength ?? 0;
   out.push(item("moderation", "Image safety check", mk === 0 ? "missing" : mk >= 20 ? "ok" : "problem",
     mk === 0 ? "OPENAI_MODERATION_KEY isn't set, so uploaded and generated images aren't checked."
       : mk < 20 ? "OPENAI_MODERATION_KEY is shorter than a real key."
       : f.csamModeration ? "Images and requests are checked, including OpenAI's CSAM image check." : "Images and requests are checked. OpenAI's CSAM image check is off until OpenAI approves it (then set OPENAI_CSAM_MODERATION to on).",
-    "Make an API key in your OpenAI account, then run: base44 secrets set OPENAI_MODERATION_KEY (see docs/PROVIDERS.md). Needed before launch.",
+    "Make an API key in your OpenAI account, then add OPENAI_MODERATION_KEY in Base44's Secrets (see docs/PROVIDERS.md). Needed before launch.",
     "Checking every uploaded and generated image, and each request, for sexual content (Section 30)"));
   out.push(item("payments", "Payments", f.payments === "ok" ? "ok" : "missing",
     f.payments === "ok" ? "Base44 payments answers." : "Base44 payments isn't connected, or didn't answer.",
@@ -100,9 +100,9 @@ export function setupChecklist(f, now = Date.now()) {
 
   // Optional formats and integrations: "Not set up" is fine; only a broken setup needs fixing.
   out.push(keyItem("video_key", "Video (Runway)", f.runwayKeyLength ?? 0, "RUNWAY_API_KEY",
-    "Make a key in your Runway developer account, then run: base44 secrets set RUNWAY_API_KEY (see docs/PROVIDERS.md).", "Video in each project's Create tab"));
+    "Make a key in your Runway developer account, then add RUNWAY_API_KEY in Base44's Secrets (see docs/PROVIDERS.md).", "Video in each project's Create tab"));
   out.push(keyItem("voice_key", "Voice (ElevenLabs)", f.elevenLabsKeyLength ?? 0, "ELEVENLABS_API_KEY",
-    "Make a key on an ElevenLabs plan that allows commercial use, then run: base44 secrets set ELEVENLABS_API_KEY (see docs/PROVIDERS.md).", "Voice-overs in each project's Create tab"));
+    "Make a key on an ElevenLabs plan that allows commercial use, then add ELEVENLABS_API_KEY in Base44's Secrets (see docs/PROVIDERS.md).", "Voice-overs in each project's Create tab"));
   const m = f.meta ?? {};
   const anyMeta = m.appIdSet || m.secretLength > 0 || m.tokenKeyLength > 0;
   const metaProblems = [
@@ -119,8 +119,8 @@ export function setupChecklist(f, now = Date.now()) {
       : m.appCheck === "error" ? "Meta didn't answer the check. Try again in a moment."
       : "Meta accepted the app ID and secret. Workspaces can connect in Settings.",
     metaProblems.length || !anyMeta
-      ? "Create a Business app at developers.facebook.com with Facebook Login for Business and the Marketing API, add <APP_URL>/api/public-routes/meta/callback as a redirect address, then run: base44 secrets set META_APP_ID, META_APP_SECRET and META_TOKEN_KEY (see docs/PROVIDERS.md)."
-      : "Copy the App ID and App Secret again from the app's Basic settings at developers.facebook.com, and set both with base44 secrets set.",
+      ? "Create a Business app at developers.facebook.com with Facebook Login for Business and the Marketing API, add <APP_URL>/api/public-routes/meta/callback as a redirect address, then add META_APP_ID, META_APP_SECRET and META_TOKEN_KEY in Base44's Secrets (see docs/PROVIDERS.md)."
+      : "Copy the App ID and App Secret again from the app's Basic settings at developers.facebook.com, and update both in Base44's Secrets.",
     "Sending ads to Meta, paused, from each project's Ads tab", true));
   if (metaStatus === "ok") {
     const bits = [`${m.connected ?? 0} workspace${m.connected === 1 ? "" : "s"} connected`];
@@ -146,7 +146,7 @@ export function setupChecklist(f, now = Date.now()) {
       : googleProblems.length ? `${googleProblems.join("; ")}.`
       : `Settings are in place. ${g.connected ?? 0} workspace${g.connected === 1 ? "" : "s"} connected, ${g.failedSends7d ?? 0} failed send${g.failedSends7d === 1 ? "" : "s"} in the last 7 days. Google can only confirm the settings when someone connects.`,
     googleProblems.length || !anyGoogle
-      ? "Apply for a developer token in a Google Ads manager account's API Center, create a Web OAuth client in Google Cloud with <APP_URL>/api/public-routes/google-ads/callback as a redirect address, then run: base44 secrets set GOOGLE_ADS_DEVELOPER_TOKEN, GOOGLE_ADS_CLIENT_ID, GOOGLE_ADS_CLIENT_SECRET and GOOGLE_ADS_TOKEN_KEY (step by step in docs/GOOGLE_ADS_SETUP.md)."
+      ? "Apply for a developer token in a Google Ads manager account's API Center, create a Web OAuth client in Google Cloud with <APP_URL>/api/public-routes/google-ads/callback as a redirect address, then add GOOGLE_ADS_DEVELOPER_TOKEN, GOOGLE_ADS_CLIENT_ID, GOOGLE_ADS_CLIENT_SECRET and GOOGLE_ADS_TOKEN_KEY in Base44's Secrets (step by step in docs/GOOGLE_ADS_SETUP.md)."
       : "Open the app's server logs in Base44 and look for \"google publish failed\". Until the developer token has Basic Access, only Google Ads test accounts work.",
     "Sending ads to Google Ads, paused, from each project's Ads tab", true));
   const t = f.tiktok ?? {};
@@ -163,7 +163,7 @@ export function setupChecklist(f, now = Date.now()) {
       : tiktokProblems.length ? `${tiktokProblems.join("; ")}.`
       : `Settings are in place. ${t.connected ?? 0} workspace${t.connected === 1 ? "" : "s"} connected, ${t.failedUploads7d ?? 0} failed upload${t.failedUploads7d === 1 ? "" : "s"} in the last 7 days. TikTok can only confirm the settings when someone connects.`,
     tiktokProblems.length || !anyTikTok
-      ? "Create an app in the TikTok API for Business developer portal with <APP_URL>/api/public-routes/tiktok/callback as its redirect address, then run: base44 secrets set TIKTOK_APP_ID, TIKTOK_APP_SECRET and TIKTOK_TOKEN_KEY (step by step in docs/TIKTOK_SETUP.md)."
+      ? "Create an app in the TikTok API for Business developer portal with <APP_URL>/api/public-routes/tiktok/callback as its redirect address, then add TIKTOK_APP_ID, TIKTOK_APP_SECRET and TIKTOK_TOKEN_KEY in Base44's Secrets (step by step in docs/TIKTOK_SETUP.md)."
       : "Open the app's server logs in Base44 and look for \"tiktok upload failed\" or \"tiktok connect failed\".",
     "Uploading ad videos and the name shown on them to TikTok from each project's Ads tab", true));
   return out;

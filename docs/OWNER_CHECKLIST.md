@@ -1,18 +1,18 @@
 # What I need from you (Appendix E)
 
-Items marked **Needed first** block the next wave. Never paste a secret into chat or a commit. For the Base44 app, set it with `base44 secrets set NAME` (or the Base44 dashboard); for the ledger host, use its secret store.
+Items marked **Needed first** block the next wave. Never paste a secret into chat or a commit. For the Base44 app, add it in Base44's Secrets (`docs/BASE44_SETUP.md`, *Storing secrets*); for the ledger host, use its secret store.
 
 | # | Item | Needed first? | Secret names |
 |---|---|---|---|
 | 1 | ~~GitHub write access for Claude~~ **Done:** code is at `crsportwager-oss/advarix-studio` | — | — |
-| 2 | **Base44 app** connected to `crsportwager-oss/advarix-studio` (and a staging app, if your plan allows) | **Needed first** | `LEDGER_URL`, `LEDGER_SHARED_SECRET` (set with `base44 secrets set`) |
+| 2 | **Base44 app** connected to `crsportwager-oss/advarix-studio`, step by step in `docs/BASE44_SETUP.md` (and a staging app, if your plan allows) | **Needed first** | `LEDGER_URL`, `LEDGER_SHARED_SECRET` (in Base44's Secrets) |
 | 3 | **Ledger hosting**: a US-region container host and managed PostgreSQL 16. Follow `docs/DEPLOY.md`: deploy `services/ledger/Dockerfile`, then open **Setup status** in the app's account menu to confirm everything connects. Turn on daily backups, then run the restore drill once (`npm run restore-drill`, see DEPLOY.md "Backups and the restore drill") and monthly after that | **Needed first** | `DATABASE_URL`, `LEDGER_SHARED_SECRET`, `APP_URL` (the app's https address, so the ledger can wake the app for due-date reminders) |
 | 4 | Payment provider account (for example Stripe) with test keys, and Connect for the marketplace | Wave 2 | Payments go through Base44's payments module, so no Stripe API key is needed. With Stripe, set `STRIPE_WEBHOOK_SECRET` for renewals (`docs/STRIPE_RENEWALS_SETUP.md`) |
 | 5 | AI provider accounts and keys for your first image, video, voice and music providers, with confirmed commercial terms | Wave 3 | One per provider |
 | 6 | Object storage and CDN (if Base44 storage isn't enough) | Wave 1 | Bucket credentials |
 | 7 | Worker hosting and queue | Wave 3 | — |
 | 8 | Error tracking and logging accounts | Wave 3 | DSN / token |
-| 9 | Email: notifications now use Base44's built-in email. Set the app's public address so emails can link back to it. To email people who don't use the app yet (invitations), add a custom email domain on a paid Base44 plan | Before launch | `APP_URL` (the app's https address, not secret; set with `base44 secrets set APP_URL`) |
+| 9 | Email: notifications now use Base44's built-in email. Set the app's public address so emails can link back to it. To email people who don't use the app yet (invitations), add a custom email domain on a paid Base44 plan | Before launch | `APP_URL` (the app's https address, not secret; set with `APP_URL` in Base44's Secrets) |
 | 10 | Production domain and DNS access | Before launch | — |
 | 11 | Legal documents and legal review sign-off | Before launch | — |
 | 12 | Final brand files: logo, colours, fonts; name spelled **Advarix** | Wave 4 | — |
@@ -27,4 +27,4 @@ Items marked **Needed first** block the next wave. Never paste a secret into cha
 | 21 | Yearly prices (Admin > Plans > each plan > Yearly billing): choose a smaller discount, fewer yearly credits or a lower yearly target, then switch *Sell the yearly price* on. They stay off until you do (pricing document, Section 16) | Only if you want yearly plans at launch | Nothing to store |
 | 22 | Competitors (Admin > Competitors): add the document's five, fill in their current public prices from their pricing pages, and tick "checked today". Use only pages whose terms allow it; no logos | Before relying on the suggestions | Nothing to store |
 | 23 | Launch tests in real services, step by step in `docs/STRIPE_LAUNCH_TESTS.md` (`docs/LAUNCH_VALIDATION.md` lists why): buy each plan and a pack in Stripe test mode, send Stripe's test webhook events, run one renewal with a test clock, upgrade and move to a cheaper plan, and run the ledger restore drill on the deployed database | Before launch | Nothing to store |
-| 24 | Image safety check: make an OpenAI API key and run `base44 secrets set OPENAI_MODERATION_KEY`. Apply to OpenAI for its CSAM image model and, once approved, set `OPENAI_CSAM_MODERATION` to `on`. Name OpenAI in the privacy policy (`docs/PROVIDERS.md`) | Before launch | OPENAI_MODERATION_KEY, OPENAI_CSAM_MODERATION |
+| 24 | Image safety check: make an OpenAI API key and add it as `OPENAI_MODERATION_KEY` in Base44's Secrets. Apply to OpenAI for its CSAM image model and, once approved, set `OPENAI_CSAM_MODERATION` to `on`. Name OpenAI in the privacy policy (`docs/PROVIDERS.md`) | Before launch | OPENAI_MODERATION_KEY, OPENAI_CSAM_MODERATION |

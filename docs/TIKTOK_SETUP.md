@@ -56,15 +56,11 @@ Allow about 30 minutes of your time, plus TikTok's review of the app, which can 
 1. When the app is approved, open it in **My Apps**. Copy the **App ID** (digits only) and the **Secret**.
 
    **Never paste the Secret into a chat, an email or a document.** Anyone who has it can act as your app.
-2. On your computer, in the Studio project folder, run each command below. Paste the value when asked:
+2. Store each value in Base44's Secrets, under exactly these names:
 
-   ```bash
-   base44 secrets set TIKTOK_APP_ID
-   ```
+   Add `TIKTOK_APP_ID` in Base44's Secrets (how: `docs/BASE44_SETUP.md`, *Storing secrets*).
 
-   ```bash
-   base44 secrets set TIKTOK_APP_SECRET
-   ```
+   Add `TIKTOK_APP_SECRET` in Base44's Secrets (how: `docs/BASE44_SETUP.md`, *Storing secrets*).
 
 3. `TIKTOK_TOKEN_KEY` is a key you make yourself. Studio uses it to lock up each workspace's TikTok sign-in before storing it. Make a long random one:
 
@@ -72,11 +68,9 @@ Allow about 30 minutes of your time, plus TikTok's review of the app, which can 
    openssl rand -base64 48
    ```
 
-   Then store it (paste the output when asked):
+   Then store the output:
 
-   ```bash
-   base44 secrets set TIKTOK_TOKEN_KEY
-   ```
+   Add `TIKTOK_TOKEN_KEY` in Base44's Secrets (how: `docs/BASE44_SETUP.md`, *Storing secrets*).
 
    Keep it only in Base44. If it's ever changed, every workspace has to connect TikTok again.
 

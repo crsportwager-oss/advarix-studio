@@ -72,19 +72,13 @@ Test accounts behave like real ones, but their ads never run and nothing is char
 
 ## Part 4: Store the four secrets in Base44
 
-On your computer, in the Studio project folder, run each command below. Paste the value when asked:
+Store each value in Base44's Secrets, under exactly these names:
 
-```bash
-base44 secrets set GOOGLE_ADS_DEVELOPER_TOKEN
-```
+Add `GOOGLE_ADS_DEVELOPER_TOKEN` in Base44's Secrets (how: `docs/BASE44_SETUP.md`, *Storing secrets*).
 
-```bash
-base44 secrets set GOOGLE_ADS_CLIENT_ID
-```
+Add `GOOGLE_ADS_CLIENT_ID` in Base44's Secrets (how: `docs/BASE44_SETUP.md`, *Storing secrets*).
 
-```bash
-base44 secrets set GOOGLE_ADS_CLIENT_SECRET
-```
+Add `GOOGLE_ADS_CLIENT_SECRET` in Base44's Secrets (how: `docs/BASE44_SETUP.md`, *Storing secrets*).
 
 `GOOGLE_ADS_TOKEN_KEY` is a key you make yourself. Studio uses it to lock up each workspace's Google sign-in before storing it. Make a long random one:
 
@@ -92,11 +86,9 @@ base44 secrets set GOOGLE_ADS_CLIENT_SECRET
 openssl rand -base64 48
 ```
 
-Then store it (paste the output when asked):
+Then store the output:
 
-```bash
-base44 secrets set GOOGLE_ADS_TOKEN_KEY
-```
+Add `GOOGLE_ADS_TOKEN_KEY` in Base44's Secrets (how: `docs/BASE44_SETUP.md`, *Storing secrets*).
 
 Keep it only in Base44. If it's ever changed, every workspace has to connect Google Ads again.
 
