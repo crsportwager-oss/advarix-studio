@@ -17,6 +17,7 @@ import { consentStatus, licenceStatus } from "@/lib/rights";
 import { isEvidence, signedUrl, storeUpload } from "@/lib/uploads.server";
 import { AccessError, CAN, getOwned, normalizeEmail, requireWorkspaceRole } from "@/lib/workspace.server";
 import { ScreenError, screenText } from "@/lib/moderation";
+import { finalRenderStillAllowed, panelRequest } from "@/lib/storyboard.server";
 import { moderation } from "@/lib/moderation.server";
 
 const id = z.string().min(1).max(100);
@@ -49,6 +50,7 @@ const view = (g) => ({
   error_message: g.error_message ?? null, requested_by: g.requested_by, approved_by: g.approved_by ?? null,
   created_date: g.created_date, finished_at: g.finished_at ?? null,
   kind: getModel(g.model_id)?.kind ?? "image", ratio: g.ratio ?? null, voice_name: g.voice_name ?? null,
+  storyboard_id: g.storyboard_id ?? null, panel_id: g.panel_id ?? null, panel_stage: g.panel_stage ?? null, skip_approval: Boolean(g.skip_approval),
 });
 
 /** What can be made in this project, at what price, and with which references and consents. */
@@ -120,13 +122,27 @@ export const estimateGeneration = createServerFn({ method: "POST" })
     presetId: z.string().max(40).nullable().default(null),
     ratio: z.enum(["landscape", "portrait"]).nullable().default(null),
     voiceId: z.string().max(100).nullable().default(null),
+    // A storyboard panel's preview or final render: the server builds the request from the stored panel.
+    panel: z.object({
+      storyboardId: id,
+      panelId: z.string().min(1).max(40),
+      stage: z.enum(["preview", "final"]),
+      skipApproval: z.boolean().default(false),
+    }).nullable().default(null),
     idempotencyKey: z.string().uuid(),
   }))
-  .handler(async ({ data, context }) => {
-    const { entities, workspace } = await requireWorkspaceRole(context, data.tenantId, CAN.edit);
-    const project = await getOwned(entities, "Project", data.projectId, workspace.id);
-    const existing = await entities.Generation.filter({ tenant_id: workspace.id, idempotency_key: data.idempotencyKey }, "-created_date", 1);
+  .handler(async ({ data: input, context }) => {
+    const { entities, workspace } = await requireWorkspaceRole(context, input.tenantId, CAN.edit);
+    const project = await getOwned(entities, "Project", input.projectId, workspace.id);
+    const existing = await entities.Generation.filter({ tenant_id: workspace.id, idempotency_key: input.idempotencyKey }, "-created_date", 1);
     if (existing[0]) return { generation: view(existing[0]) };
+    let data = input;
+    let link = {};
+    if (input.panel) {
+      const req = await panelRequest({ entities, workspace, project, ...input.panel });
+      data = { ...input, modelId: req.modelId, prompt: req.prompt, count: req.count, ratio: req.ratio, referenceAssetIds: req.referenceAssetIds, consentId: null, presetId: null, voiceId: null };
+      link = req.link;
+    }
 
     const found = getModel(data.modelId);
     const model = found && CREATE_KINDS.has(found.kind) ? found : null;
@@ -161,7 +177,7 @@ export const estimateGeneration = createServerFn({ method: "POST" })
     });
     const generation = await entities.Generation.create({
       tenant_id: workspace.id, project_id: project.id, ledger_job_id: job.id, idempotency_key: data.idempotencyKey,
-      model_id: model.id, prompt: data.prompt.trim(), brand_style: brandStyle, ...(data.presetId ? { preset_id: data.presetId, preset_text: presetText } : {}), count, ...(ratio ? { ratio } : {}), ...(voice ? { voice_id: voice.id, voice_name: voice.name } : {}), reference_asset_ids: refs, consent_id: data.consentId,
+      model_id: model.id, prompt: data.prompt.trim(), brand_style: brandStyle, ...(data.presetId ? { preset_id: data.presetId, preset_text: presetText } : {}), count, ...(ratio ? { ratio } : {}), ...(voice ? { voice_id: voice.id, voice_name: voice.name } : {}), reference_asset_ids: refs, consent_id: data.consentId, ...link,
       state: job.state, estimated_credits: job.worst_case_credits, output_asset_ids: [], requested_by: email,
     });
     return { generation: view(generation), pricePerUnit: job.approved_credits_per_unit };
@@ -186,6 +202,12 @@ export const approveGeneration = createServerFn({ method: "POST" })
     const ctx = await loadRequestContext(entities, workspace, project, { referenceAssetIds: gen.reference_asset_ids ?? [], consentId: gen.consent_id ?? null });
 
     const problems = checkGenerationRequest({ model, prompt: gen.prompt, count: gen.count, brandStyle: gen.brand_style ?? "", presetId: gen.preset_id ?? null, presetText: gen.preset_text ?? "", ratio: gen.ratio ?? null, voiceId: gen.voice_id ?? null, ...ctx });
+    // A storyboard panel's video may start only while the panel is approved and unchanged, unless the
+    // member chose to skip approval for this render (Section 22).
+    if (gen.panel_stage === "final") {
+      const why = await finalRenderStillAllowed(entities, workspace, gen);
+      if (why) problems.push({ code: "VALIDATION_FAILED", message: why });
+    }
     if (problems.length) {
       const job = await ledger.cancel(gen.ledger_job_id, email).catch(() => null);
       await entities.Generation.update(gen.id, { state: job?.state ?? "cancelled", error_code: problems[0].code, error_message: problems.map((p) => p.message).join(" "), finished_at: new Date().toISOString() });
@@ -205,7 +227,7 @@ export const approveGeneration = createServerFn({ method: "POST" })
       throw error;
     }
     await entities.Generation.update(gen.id, { state: "queued", approved_by: email });
-    await logActivity({ context, entities, tenantId: workspace.id, action: "generation.approve", target: { type: "project", id: project.id, name: project.name }, detail: { model: model.id, count: gen.count, worst_case_credits: job.worst_case_credits } });
+    await logActivity({ context, entities, tenantId: workspace.id, action: "generation.approve", target: { type: "project", id: project.id, name: project.name }, detail: { model: model.id, count: gen.count, worst_case_credits: job.worst_case_credits, ...(gen.panel_id ? { storyboard_panel: gen.panel_id, stage: gen.panel_stage, skipped_approval: Boolean(gen.skip_approval) } : {}) } });
     job = await ledger.running(job.id);
     await entities.Generation.update(gen.id, { state: "running" });
 

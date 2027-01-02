@@ -5259,5 +5259,229 @@
   },
   "deleteScript": {
     "ok": true
+  },
+  "getStoryboards": {
+    "storyboards": [
+      {
+        "id": "sb1",
+        "title": "Copper bottle launch",
+        "ratio": "landscape",
+        "script_id": "sc1",
+        "script_version": 2,
+        "panels": 3,
+        "approved": 1,
+        "seconds": 20,
+        "updated_date": "2027-01-02T11:00:00.000Z"
+      }
+    ],
+    "scripts": [
+      {
+        "id": "sc1",
+        "title": "Copper bottle launch",
+        "current_version": 2
+      }
+    ],
+    "canRun": true,
+    "canApprove": true
+  },
+  "getStoryboard": {
+    "storyboard": {
+      "id": "sb1",
+      "title": "Copper bottle launch",
+      "ratio": "landscape",
+      "script_id": "sc1",
+      "script_version": 2,
+      "panels": [
+        {
+          "id": "p1",
+          "scene_id": "s1",
+          "line_ids": [
+            "l1",
+            "l2"
+          ],
+          "heading": "Kitchen, morning",
+          "description": "A copper bottle sits on a marble counter as sunlight moves across it.",
+          "characters": "",
+          "character_asset_ids": [],
+          "camera": "Slow push-in, eye level",
+          "lighting": "Warm morning sun",
+          "environment": "Bright Toronto loft kitchen",
+          "dialogue": "Every sip keeps the Black dollar home.",
+          "duration_seconds": 5,
+          "revision": 2,
+          "approved_revision": 2,
+          "approved": true,
+          "preview": {
+            "generation_id": "g10",
+            "asset_id": "a1",
+            "revision": 2,
+            "skipped_approval": false,
+            "name": "Kitchen preview.png",
+            "type": "image",
+            "url": "https://example.com/p1.png",
+            "licensed": false,
+            "stale": false
+          },
+          "final": null,
+          "jobs": []
+        },
+        {
+          "id": "p2",
+          "scene_id": "s2",
+          "line_ids": [
+            "l3"
+          ],
+          "heading": "Street",
+          "description": "Ama stops a friend on a busy street and points at the bottle.",
+          "characters": "Ama, late 20s, white hoodie",
+          "character_asset_ids": [],
+          "camera": "",
+          "lighting": "",
+          "environment": "",
+          "dialogue": "Ama: Where did you get that bottle?",
+          "duration_seconds": 10,
+          "revision": 1,
+          "approved_revision": null,
+          "approved": false,
+          "preview": null,
+          "final": null,
+          "jobs": []
+        },
+        {
+          "id": "p3",
+          "scene_id": "s3",
+          "line_ids": [
+            "l4"
+          ],
+          "heading": "End card",
+          "description": "The bottle in seven colours on a plain background.",
+          "characters": "",
+          "character_asset_ids": [],
+          "camera": "",
+          "lighting": "",
+          "environment": "",
+          "dialogue": "[On screen] Shop at afroconnect.ca",
+          "duration_seconds": 5,
+          "revision": 1,
+          "approved_revision": null,
+          "approved": false,
+          "preview": null,
+          "final": null,
+          "jobs": []
+        }
+      ],
+      "approved": 1,
+      "seconds": 20,
+      "updated_date": "2027-01-02T11:00:00.000Z"
+    },
+    "script": {
+      "id": "sc1",
+      "title": "Copper bottle launch",
+      "current_version": 3,
+      "used_version": 2,
+      "missing": {
+        "p1": [],
+        "p2": [],
+        "p3": [
+          "l4"
+        ]
+      }
+    },
+    "prices": {
+      "preview": 6,
+      "finalPerSecond": 144
+    },
+    "videoOn": true,
+    "balance": {
+      "available": 5000,
+      "reserved": 0
+    },
+    "billing": "connected",
+    "references": [
+      {
+        "id": "ref1",
+        "name": "Ama headshot.jpg",
+        "url": "https://example.com/ama.jpg",
+        "usable": true
+      },
+      {
+        "id": "ref2",
+        "name": "Unlicensed.jpg",
+        "url": "https://example.com/x.jpg",
+        "usable": false
+      }
+    ],
+    "canRun": true,
+    "canApprove": true
+  },
+  "createStoryboard": {
+    "storyboard": {
+      "id": "sb1",
+      "title": "Copper bottle launch",
+      "ratio": "landscape",
+      "script_id": "sc1",
+      "script_version": 2,
+      "panels": 3,
+      "approved": 1,
+      "seconds": 20,
+      "updated_date": "2027-01-02T11:00:00.000Z"
+    }
+  },
+  "savePanel": {
+    "panel": {
+      "id": "p2",
+      "scene_id": "s2",
+      "line_ids": [
+        "l3"
+      ],
+      "heading": "Street",
+      "description": "Ama stops a friend on a busy street and points at the bottle.",
+      "characters": "Ama, late 20s, white hoodie",
+      "character_asset_ids": [],
+      "camera": "",
+      "lighting": "",
+      "environment": "",
+      "dialogue": "Ama: Where did you get that bottle?",
+      "duration_seconds": 10,
+      "revision": 1,
+      "approved_revision": null,
+      "approved": false,
+      "preview": null,
+      "final": null,
+      "jobs": []
+    }
+  },
+  "movePanelFn": {
+    "order": [
+      "p2",
+      "p1",
+      "p3"
+    ]
+  },
+  "deletePanel": {
+    "ok": true
+  },
+  "setPanelApproval": {
+    "approved": true
+  },
+  "deleteStoryboard": {
+    "ok": true
+  },
+  "approveGeneration": {
+    "generation": {
+      "id": "g3",
+      "prompt": "x",
+      "count": 1,
+      "state": "succeeded",
+      "output_asset_ids": [
+        "a9"
+      ],
+      "estimated_credits": 6,
+      "charged_credits": 6,
+      "requested_by": "owner@example.com",
+      "created_date": "2026-12-31T20:52:54.410Z",
+      "brand_style": "Brand style: Soft natural light, warm neutral backgrounds. Use the brand colour palette #D4AF37, #1A1A1A.",
+      "reference_asset_ids": []
+    }
   }
 }

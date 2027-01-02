@@ -3,6 +3,7 @@ import { listAds } from "@/lib/ad-fns";
 import { getBilling, listCreditPacks } from "@/lib/billing-fns";
 import { getCreateOptions, listGenerations } from "@/lib/job-fns";
 import { getScript, getScriptsOverview } from "@/lib/script-fns";
+import { getStoryboard, getStoryboards } from "@/lib/storyboard-fns";
 import { getPlans, listPlansAdmin } from "@/lib/plan-fns";
 import { getBudgets } from "@/lib/budget-fns";
 import { getReview, listReviews } from "@/lib/review-fns";
@@ -102,3 +103,13 @@ export const scriptsQuery = (tenantId, projectId) =>
   queryOptions({ queryKey: ["ws", tenantId, "scripts", projectId], queryFn: () => getScriptsOverview({ data: { tenantId, projectId } }) });
 export const scriptQuery = (tenantId, scriptId, number = null) =>
   queryOptions({ queryKey: ["ws", tenantId, "scripts", "one", scriptId, number], queryFn: () => getScript({ data: { tenantId, scriptId, number } }) });
+// Storyboard tab (Section 22).
+export const storyboardsQuery = (tenantId, projectId) =>
+  queryOptions({ queryKey: ["ws", tenantId, "storyboards", projectId], queryFn: () => getStoryboards({ data: { tenantId, projectId } }) });
+export const storyboardQuery = (tenantId, storyboardId) =>
+  queryOptions({
+    queryKey: ["ws", tenantId, "storyboards", "one", storyboardId],
+    queryFn: () => getStoryboard({ data: { tenantId, storyboardId } }),
+    // While a panel's video is being made, check every 10 seconds; each check also moves the job forward.
+    refetchInterval: (q) => ((q.state.data?.storyboard.panels ?? []).some((p) => p.jobs.some((j) => j.stage === "final" && j.state === "running")) ? 10_000 : false),
+  });

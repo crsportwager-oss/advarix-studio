@@ -1,0 +1,65 @@
+// Access: platform admins only. Workspace members reach this data through server functions
+// that check their membership and role first (see docs/BASE44_LAYOUT.md, "Access rules").
+{
+  "name": "Storyboard",
+  "type": "object",
+  "description": "A storyboard in a project (Section 22): ordered panels, each one shot, with its preview and final render made as generations",
+  "properties": {
+    "tenant_id": {
+      "type": "string",
+      "description": "Workspace this record belongs to. Every server query must filter by this."
+    },
+    "project_id": {
+      "type": "string",
+      "description": "Project the storyboard is for"
+    },
+    "title": {
+      "type": "string",
+      "description": "Storyboard title"
+    },
+    "script_id": {
+      "type": "string",
+      "description": "Script it was made from, if any"
+    },
+    "script_version": {
+      "type": "number",
+      "description": "The script version the panels were made from"
+    },
+    "ratio": {
+      "type": "string",
+      "description": "Shape of the final video renders",
+      "enum": [
+        "landscape",
+        "portrait"
+      ]
+    },
+    "panels": {
+      "type": "array",
+      "description": "Panels in shot order: { id, scene_id, line_ids, heading, description, characters, character_asset_ids, camera, lighting, environment, dialogue, duration_seconds, revision, approved_revision }",
+      "items": {
+        "type": "object"
+      }
+    },
+    "created_by": {
+      "type": "string",
+      "description": "Email of the member who made it"
+    },
+    "updated_by": {
+      "type": "string",
+      "description": "Email of the member who changed it last"
+    }
+  },
+  "required": [
+    "tenant_id",
+    "project_id",
+    "title",
+    "ratio",
+    "panels"
+  ],
+  "rls": {
+    "create": { "user_condition": { "role": "admin" } },
+    "read": { "user_condition": { "role": "admin" } },
+    "update": { "user_condition": { "role": "admin" } },
+    "delete": { "user_condition": { "role": "admin" } }
+  }
+}
