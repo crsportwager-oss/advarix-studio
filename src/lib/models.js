@@ -91,6 +91,38 @@ export const MODELS = [
     launched: false,
   },
   {
+    id: "elevenlabs.transcribe",
+    kind: "transcription",
+    label: "Transcription",
+    description: "Transcribes a video or recording with who's speaking and how sure it is of each word.",
+    // Priced per started minute of the recording.
+    unit: "minute",
+    unitLabel: "minute of recording",
+    maxCount: 60,
+    maxReferences: 0,
+    capabilities: { presets: false, ratios: false, resolution: false, seed: false, exportFormats: [] },
+    provider: "ElevenLabs API",
+    termsVerified: false,
+    // Uses ELEVENLABS_API_KEY. Needs a price; set launched after the owner's first real transcription.
+    launched: false,
+  },
+  {
+    id: "base44.translate",
+    kind: "translation",
+    label: "Translation",
+    description: "Translates subtitles and dubbing scripts, keeping brand terms as written and flagging unsure lines.",
+    // Priced per started 1,000 characters of original text.
+    unit: "1000_characters",
+    unitLabel: "1,000 characters",
+    maxCount: 300,
+    maxReferences: 0,
+    capabilities: { presets: false, ratios: false, resolution: false, seed: false, exportFormats: [] },
+    provider: "Base44 AI gateway (automatic model)",
+    termsVerified: false,
+    // Used in the Languages tab. Runs once the ledger has a price for it; set launched after a real job.
+    launched: false,
+  },
+  {
     id: "base44.script",
     kind: "script",
     label: "Script",

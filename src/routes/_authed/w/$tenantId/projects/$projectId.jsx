@@ -13,6 +13,7 @@ import { ScriptsPanel } from "@/components/studio/ScriptsPanel";
 import { ShortsPanel } from "@/components/studio/ShortsPanel";
 import { AudioPanel } from "@/components/studio/AudioPanel";
 import { MusicPanel } from "@/components/studio/MusicPanel";
+import { LocalizePanel } from "@/components/studio/LocalizePanel";
 import { StoryboardPanel } from "@/components/studio/StoryboardPanel";
 import { CommentsPanel } from "@/components/studio/CommentsPanel";
 import { TasksPanel } from "@/components/studio/TasksPanel";
@@ -30,7 +31,7 @@ const CREATE_ICONS = { image: ImageIcon, video: Clapperboard, voice: Mic };
 
 export const Route = createFileRoute("/_authed/w/$tenantId/projects/$projectId")({
   head: () => ({ meta: [{ title: "Project · Advarix Studio" }] }),
-  validateSearch: z.object({ tab: z.enum(["details", "brief", "create", "scripts", "storyboard", "shorts", "audio", "music", "assets", "ads", "review", "comments", "tasks"]).catch("details").default("details"), character: z.string().max(100).optional().catch(undefined) }),
+  validateSearch: z.object({ tab: z.enum(["details", "brief", "create", "scripts", "storyboard", "shorts", "audio", "music", "languages", "assets", "ads", "review", "comments", "tasks"]).catch("details").default("details"), character: z.string().max(100).optional().catch(undefined) }),
   component: ProjectPage,
 });
 
@@ -93,6 +94,7 @@ function ProjectPage() {
           <TabsTrigger value="shorts">Shorts</TabsTrigger>
           <TabsTrigger value="audio">Audio</TabsTrigger>
           <TabsTrigger value="music">Music</TabsTrigger>
+          <TabsTrigger value="languages">Languages</TabsTrigger>
           <TabsTrigger value="assets">Assets</TabsTrigger>
           <TabsTrigger value="ads">Ads</TabsTrigger>
           <TabsTrigger value="review">Review</TabsTrigger>
@@ -140,6 +142,7 @@ function ProjectPage() {
         <TabsContent value="shorts"><ShortsPanel tenantId={tenantId} projectId={projectId} /></TabsContent>
         <TabsContent value="audio"><AudioPanel tenantId={tenantId} projectId={projectId} /></TabsContent>
         <TabsContent value="music"><MusicPanel tenantId={tenantId} projectId={projectId} /></TabsContent>
+        <TabsContent value="languages"><LocalizePanel tenantId={tenantId} projectId={projectId} /></TabsContent>
         <TabsContent value="assets"><AssetLibrary tenantId={tenantId} projectId={projectId} /></TabsContent>
         <TabsContent value="ads"><AdsPanel tenantId={tenantId} projectId={projectId} /></TabsContent>
         <TabsContent value="review"><ReviewPanel tenantId={tenantId} projectId={projectId} /></TabsContent>
