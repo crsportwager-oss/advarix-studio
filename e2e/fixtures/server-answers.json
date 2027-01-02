@@ -6027,5 +6027,401 @@
       "threshold": 25,
       "maxCorrections": 1
     }
+  },
+  "getInfluencers": {
+    "influencers": [
+      {
+        "id": "inf1",
+        "name": "Nia Nova",
+        "character_id": "ch1",
+        "character_name": "Ama",
+        "character_problems": [],
+        "real_person": false,
+        "project_id": "proj_1",
+        "bio": "Toronto-based, upbeat, into markets and natural skincare.",
+        "lifestyle": "Weekend markets, Caribbean food, gym at 7am.",
+        "content_pillars": [
+          "Markets",
+          "Skincare",
+          "Toronto"
+        ],
+        "disclosure_label": "AI-generated: Nia Nova is a virtual influencer, not a real person.",
+        "status": "active",
+        "products": [
+          {
+            "id": "pr1",
+            "name": "Shea Butter Bar",
+            "brand_id": "b1",
+            "brand_name": "Golden Touch",
+            "owner_name": "Golden Touch Cosmetics",
+            "relationship": "partner",
+            "evidence_asset_id": "ev1",
+            "evidence_name": "gt-authorization.pdf",
+            "authorized_at": "2027-01-01T10:00:00.000Z",
+            "expires_at": null,
+            "problems": []
+          }
+        ],
+        "posts": [
+          {
+            "id": "post3",
+            "date": "2027-02-02",
+            "platform": "facebook",
+            "kind": "lifestyle",
+            "brief": "Nia browsing a Saturday market",
+            "caption": "Black History Month kickoff.",
+            "product_id": null,
+            "claim_ids": [],
+            "asset_ids": [
+              "g1"
+            ],
+            "status": "draft",
+            "approved_at": null,
+            "images": [
+              {
+                "asset_id": "g1",
+                "name": "market.png",
+                "url": "https://example.com/market.png",
+                "drift": 14,
+                "check_state": "passed"
+              }
+            ],
+            "export_caption": "AI-generated: Nia Nova is a virtual influencer, not a real person.\n\nBlack History Month kickoff.",
+            "problems": []
+          },
+          {
+            "id": "post2",
+            "date": "2027-01-16",
+            "platform": "tiktok",
+            "kind": "product",
+            "brief": "Unboxing the shea bar",
+            "caption": "I've been using this bar every day.",
+            "product_id": "pr1",
+            "claim_ids": [],
+            "asset_ids": [
+              "g2"
+            ],
+            "status": "draft",
+            "approved_at": null,
+            "images": [
+              {
+                "asset_id": "g2",
+                "name": "shea.png",
+                "url": "https://example.com/shea.png",
+                "drift": 14,
+                "check_state": "passed"
+              }
+            ],
+            "export_caption": "Ad · Paid partnership with Golden Touch Cosmetics. AI-generated: Nia Nova is a virtual influencer, not a real person.\n\nI've been using this bar every day.",
+            "problems": [
+              "\"I've been using\" has the influencer claim personal experience of the product. A virtual influencer hasn't used it, so that would be a fabricated endorsement; describe the product instead."
+            ]
+          },
+          {
+            "id": "post1",
+            "date": "2027-01-09",
+            "platform": "instagram",
+            "kind": "lifestyle",
+            "brief": "Nia browsing a Saturday market",
+            "caption": "Saturday at Kensington Market.",
+            "product_id": null,
+            "claim_ids": [],
+            "asset_ids": [
+              "g1"
+            ],
+            "status": "approved",
+            "approved_at": "2027-01-02T10:00:00.000Z",
+            "images": [
+              {
+                "asset_id": "g1",
+                "name": "market.png",
+                "url": "https://example.com/market.png",
+                "drift": 14,
+                "check_state": "passed"
+              }
+            ],
+            "export_caption": "AI-generated: Nia Nova is a virtual influencer, not a real person.\n\nSaturday at Kensington Market.",
+            "problems": []
+          }
+        ],
+        "updated_date": "2027-01-02T10:00:00.000Z"
+      },
+      {
+        "id": "inf2",
+        "name": "Kofi Bold",
+        "character_id": "ch2",
+        "character_name": "Kofi",
+        "character_problems": [
+          "Kofi Boateng has withdrawn consent."
+        ],
+        "real_person": true,
+        "project_id": "proj_1",
+        "bio": "",
+        "lifestyle": "",
+        "content_pillars": [],
+        "disclosure_label": "AI-generated: Kofi Bold is a virtual influencer, not a real person.",
+        "status": "active",
+        "products": [],
+        "posts": [],
+        "updated_date": "2027-01-01T10:00:00.000Z"
+      }
+    ],
+    "characters": [
+      {
+        "id": "ch1",
+        "name": "Ama",
+        "real_person": false
+      },
+      {
+        "id": "ch2",
+        "name": "Kofi",
+        "real_person": true
+      }
+    ],
+    "projects": [
+      {
+        "id": "proj_1",
+        "name": "Spring launch"
+      }
+    ],
+    "brands": [
+      {
+        "id": "b1",
+        "name": "Golden Touch"
+      }
+    ],
+    "claims": [
+      {
+        "id": "cl1",
+        "brand_id": "b1",
+        "claim_text": "Made with 100% cold-pressed shea butter.",
+        "evidence": 1,
+        "expires_at": null,
+        "usable": true
+      }
+    ],
+    "images": [
+      {
+        "id": "g1",
+        "name": "market.png",
+        "character_id": "ch1",
+        "url": "https://example.com/market.png"
+      },
+      {
+        "id": "g2",
+        "name": "shea.png",
+        "character_id": "ch1",
+        "url": "https://example.com/shea.png"
+      }
+    ],
+    "canEdit": true,
+    "canReview": true,
+    "canApproveClaims": true
+  },
+  "saveInfluencer": {
+    "influencer": {
+      "id": "inf1",
+      "name": "Nia Nova",
+      "character_id": "ch1",
+      "character_name": "Ama",
+      "character_problems": [],
+      "real_person": false,
+      "project_id": "proj_1",
+      "bio": "Toronto-based, upbeat, into markets and natural skincare.",
+      "lifestyle": "Weekend markets, Caribbean food, gym at 7am.",
+      "content_pillars": [
+        "Markets",
+        "Skincare",
+        "Toronto"
+      ],
+      "disclosure_label": "AI-generated: Nia Nova is a virtual influencer, not a real person.",
+      "status": "active",
+      "products": [
+        {
+          "id": "pr1",
+          "name": "Shea Butter Bar",
+          "brand_id": "b1",
+          "brand_name": "Golden Touch",
+          "owner_name": "Golden Touch Cosmetics",
+          "relationship": "partner",
+          "evidence_asset_id": "ev1",
+          "evidence_name": "gt-authorization.pdf",
+          "authorized_at": "2027-01-01T10:00:00.000Z",
+          "expires_at": null,
+          "problems": []
+        }
+      ],
+      "posts": [
+        {
+          "id": "post3",
+          "date": "2027-02-02",
+          "platform": "facebook",
+          "kind": "lifestyle",
+          "brief": "Nia browsing a Saturday market",
+          "caption": "Black History Month kickoff.",
+          "product_id": null,
+          "claim_ids": [],
+          "asset_ids": [
+            "g1"
+          ],
+          "status": "draft",
+          "approved_at": null,
+          "images": [
+            {
+              "asset_id": "g1",
+              "name": "market.png",
+              "url": "https://example.com/market.png",
+              "drift": 14,
+              "check_state": "passed"
+            }
+          ],
+          "export_caption": "AI-generated: Nia Nova is a virtual influencer, not a real person.\n\nBlack History Month kickoff.",
+          "problems": []
+        },
+        {
+          "id": "post2",
+          "date": "2027-01-16",
+          "platform": "tiktok",
+          "kind": "product",
+          "brief": "Unboxing the shea bar",
+          "caption": "I've been using this bar every day.",
+          "product_id": "pr1",
+          "claim_ids": [],
+          "asset_ids": [
+            "g2"
+          ],
+          "status": "draft",
+          "approved_at": null,
+          "images": [
+            {
+              "asset_id": "g2",
+              "name": "shea.png",
+              "url": "https://example.com/shea.png",
+              "drift": 14,
+              "check_state": "passed"
+            }
+          ],
+          "export_caption": "Ad · Paid partnership with Golden Touch Cosmetics. AI-generated: Nia Nova is a virtual influencer, not a real person.\n\nI've been using this bar every day.",
+          "problems": [
+            "\"I've been using\" has the influencer claim personal experience of the product. A virtual influencer hasn't used it, so that would be a fabricated endorsement; describe the product instead."
+          ]
+        },
+        {
+          "id": "post1",
+          "date": "2027-01-09",
+          "platform": "instagram",
+          "kind": "lifestyle",
+          "brief": "Nia browsing a Saturday market",
+          "caption": "Saturday at Kensington Market.",
+          "product_id": null,
+          "claim_ids": [],
+          "asset_ids": [
+            "g1"
+          ],
+          "status": "approved",
+          "approved_at": "2027-01-02T10:00:00.000Z",
+          "images": [
+            {
+              "asset_id": "g1",
+              "name": "market.png",
+              "url": "https://example.com/market.png",
+              "drift": 14,
+              "check_state": "passed"
+            }
+          ],
+          "export_caption": "AI-generated: Nia Nova is a virtual influencer, not a real person.\n\nSaturday at Kensington Market.",
+          "problems": []
+        }
+      ],
+      "updated_date": "2027-01-02T10:00:00.000Z"
+    }
+  },
+  "setInfluencerArchived": {
+    "ok": true
+  },
+  "savePost": {
+    "post": {
+      "id": "post2",
+      "date": "2027-01-16",
+      "platform": "tiktok",
+      "kind": "product",
+      "brief": "Unboxing the shea bar",
+      "caption": "I've been using this bar every day.",
+      "product_id": "pr1",
+      "claim_ids": [],
+      "asset_ids": [
+        "g2"
+      ],
+      "status": "draft",
+      "approved_at": null,
+      "images": [
+        {
+          "asset_id": "g2",
+          "name": "shea.png",
+          "url": "https://example.com/shea.png",
+          "drift": 14,
+          "check_state": "passed"
+        }
+      ],
+      "export_caption": "Ad · Paid partnership with Golden Touch Cosmetics. AI-generated: Nia Nova is a virtual influencer, not a real person.\n\nI've been using this bar every day.",
+      "problems": [
+        "\"I've been using\" has the influencer claim personal experience of the product. A virtual influencer hasn't used it, so that would be a fabricated endorsement; describe the product instead."
+      ]
+    }
+  },
+  "deletePost": {
+    "ok": true
+  },
+  "reviewPost": {
+    "post": {
+      "id": "post3",
+      "date": "2027-02-02",
+      "platform": "facebook",
+      "kind": "lifestyle",
+      "brief": "Nia browsing a Saturday market",
+      "caption": "Black History Month kickoff.",
+      "product_id": null,
+      "claim_ids": [],
+      "asset_ids": [
+        "g1"
+      ],
+      "status": "approved",
+      "approved_at": null,
+      "images": [
+        {
+          "asset_id": "g1",
+          "name": "market.png",
+          "url": "https://example.com/market.png",
+          "drift": 14,
+          "check_state": "passed"
+        }
+      ],
+      "export_caption": "AI-generated: Nia Nova is a virtual influencer, not a real person.\n\nBlack History Month kickoff.",
+      "problems": []
+    }
+  },
+  "exportInfluencerPost": {
+    "name": "market-disclosed.png",
+    "mime": "image/png",
+    "base64": "iVBORw0KGgoAAAANSUhEUgAAAEAAAAAwCAIAAAAuKetIAAADMGlUWHRYTUw6Y29tLmFkb2JlLnhtcAAAAAAAPD94cGFja2V0IGJlZ2luPSLvu78iIGlkPSJXNU0wTXBDZWhpSHpyZVN6TlRjemtjOWQiPz4KPHg6eG1wbWV0YSB4bWxuczp4PSJhZG9iZTpuczptZXRhLyI+CjxyZGY6UkRGIHhtbG5zOnJkZj0iaHR0cDovL3d3dy53My5vcmcvMTk5OS8wMi8yMi1yZGYtc3ludGF4LW5zIyI+CjxyZGY6RGVzY3JpcHRpb24gcmRmOmFib3V0PSIiIHhtbG5zOklwdGM0eG1wRXh0PSJodHRwOi8vaXB0Yy5vcmcvc3RkL0lwdGM0eG1wRXh0LzIwMDgtMDItMjkvIiB4bWxuczpkYz0iaHR0cDovL3B1cmwub3JnL2RjL2VsZW1lbnRzLzEuMS8iIHhtbG5zOnhtcD0iaHR0cDovL25zLmFkb2JlLmNvbS94YXAvMS4wLyIKICBJcHRjNHhtcEV4dDpEaWdpdGFsU291cmNlVHlwZT0iaHR0cDovL2N2LmlwdGMub3JnL25ld3Njb2Rlcy9kaWdpdGFsc291cmNldHlwZS90cmFpbmVkQWxnb3JpdGhtaWNNZWRpYSIgeG1wOkNyZWF0b3JUb29sPSJBZHZhcml4IFN0dWRpbyI+CjxkYzpkZXNjcmlwdGlvbj48cmRmOkFsdD48cmRmOmxpIHhtbDpsYW5nPSJ4LWRlZmF1bHQiPkFJLWdlbmVyYXRlZDogTmlhIE5vdmEgaXMgYSB2aXJ0dWFsIGluZmx1ZW5jZXIsIG5vdCBhIHJlYWwgcGVyc29uLjwvcmRmOmxpPjwvcmRmOkFsdD48L2RjOmRlc2NyaXB0aW9uPgo8ZGM6dGl0bGU+PHJkZjpBbHQ+PHJkZjpsaSB4bWw6bGFuZz0ieC1kZWZhdWx0Ij5OaWEgTm92YSDCtyBJbnN0YWdyYW08L3JkZjpsaT48L3JkZjpBbHQ+PC9kYzp0aXRsZT4KPC9yZGY6RGVzY3JpcHRpb24+CjwvcmRmOlJERj4KPC94OnhtcG1ldGE+Cjw/eHBhY2tldCBlbmQ9InciPz7r6qXlAAAAU0lEQVR4nO3PQQ3AIADAQMAUsjGDoIngcVnSU9DOe/b4s6UDXjWgNaA1oDWgNaA1oDWgNaA1oDWgNaA1oDWgNaA1oDWgNaA1oDWgNaA1oDWgNaB9aUQCGq+TSiIAAAAASUVORK5CYII=",
+    "caption": "AI-generated: Nia Nova is a virtual influencer, not a real person.\n\nSaturday at Kensington Market.",
+    "disclosure": "AI-generated: Nia Nova is a virtual influencer, not a real person."
+  },
+  "saveApprovedClaim": {
+    "claim": {
+      "id": "cl2",
+      "brand_id": "b1",
+      "claim_text": "x",
+      "evidence": 1,
+      "expires_at": null,
+      "usable": true
+    }
+  },
+  "withdrawApprovedClaim": {
+    "ok": true
+  },
+  "uploadInfluencerEvidence": {
+    "evidenceAssetId": "ev9",
+    "name": "kente-authorization.pdf"
   }
 }

@@ -1,0 +1,102 @@
+// Access: platform admins only. Workspace members reach this data through server functions
+// that check their membership and role first (see docs/BASE44_LAYOUT.md, "Access rules").
+{
+  "name": "VirtualInfluencer",
+  "type": "object",
+  "description": "An original digital ambassador built on a character (Section 24): persona, products it may feature, disclosure and content calendar",
+  "properties": {
+    "tenant_id": {
+      "type": "string",
+      "description": "Workspace this record belongs to. Every server query must filter by this."
+    },
+    "name": {
+      "type": "string",
+      "description": "The influencer's name or handle"
+    },
+    "character_id": {
+      "type": "string",
+      "description": "Character holding its face, wardrobe and voice (Section 23)"
+    },
+    "project_id": {
+      "type": "string",
+      "description": "Project where its images are made"
+    },
+    "bio": {
+      "type": "string",
+      "description": "Persona and personality"
+    },
+    "lifestyle": {
+      "type": "string",
+      "description": "Lifestyle: places, interests, routines shown in its content"
+    },
+    "content_pillars": {
+      "type": "array",
+      "description": "Themes its content returns to",
+      "items": { "type": "string" }
+    },
+    "disclosure_label": {
+      "type": "string",
+      "description": "AI disclosure at the start of every caption; it can be reworded but not removed"
+    },
+    "products": {
+      "type": "array",
+      "description": "Products it's authorized to feature",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "name": { "type": "string" },
+          "brand_id": { "type": "string", "description": "Brand kit holding the product's approved claims" },
+          "owner_name": { "type": "string", "description": "Who owns the product" },
+          "relationship": { "type": "string", "enum": ["own", "partner"], "description": "The workspace's own product, or a partner's" },
+          "evidence_asset_id": { "type": "string", "description": "The owner's written authorization (required for partners)" },
+          "authorized_by": { "type": "string", "description": "Membership id of the member who confirmed the authorization" },
+          "authorized_at": { "type": "string", "format": "date-time" },
+          "expires_at": { "type": "string", "format": "date-time" }
+        }
+      }
+    },
+    "content_calendar": {
+      "type": "array",
+      "description": "Planned posts. Studio never publishes them.",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "date": { "type": "string", "description": "YYYY-MM-DD" },
+          "platform": { "type": "string", "enum": ["instagram", "tiktok", "youtube", "facebook", "x", "linkedin"] },
+          "kind": { "type": "string", "enum": ["lifestyle", "product"] },
+          "brief": { "type": "string" },
+          "caption": { "type": "string" },
+          "product_id": { "type": "string" },
+          "claim_ids": { "type": "array", "items": { "type": "string" } },
+          "asset_ids": { "type": "array", "items": { "type": "string" } },
+          "status": { "type": "string", "enum": ["draft", "approved"] },
+          "approved_by": { "type": "string", "description": "Membership id of the approver" },
+          "approved_at": { "type": "string", "format": "date-time" }
+        }
+      }
+    },
+    "status": {
+      "type": "string",
+      "enum": ["active", "archived"],
+      "default": "active",
+      "description": "Archived influencers can't have posts approved or exported"
+    },
+    "created_by": {
+      "type": "string",
+      "description": "Creator email"
+    },
+    "updated_by": {
+      "type": "string",
+      "description": "Last editor email"
+    }
+  },
+  "required": ["tenant_id", "name", "character_id", "project_id"],
+  "rls": {
+    "create": { "user_condition": { "role": "admin" } },
+    "read": { "user_condition": { "role": "admin" } },
+    "update": { "user_condition": { "role": "admin" } },
+    "delete": { "user_condition": { "role": "admin" } }
+  }
+}
