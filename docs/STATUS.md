@@ -41,7 +41,7 @@ Built on the Base44 TanStack Start starter (copied unchanged from the owner's ad
 | Workspaces (list, create, accept invitations) | `/workspaces` | Built |
 | Workspace overview | `/w/:id` | Built |
 | Onboarding (Section 5, five questions, skippable) | `/w/:id/onboarding` | Built |
-| Projects list and detail | `/w/:id/projects`, `/w/:id/projects/:projectId` | Built (generation shows "coming soon") |
+| Projects list and detail | `/w/:id/projects`, `/w/:id/projects/:projectId` | Built; the Create tab makes images, video and voice-overs |
 | Briefs (per project: write, revise, approve, versions, banned-word warnings) | `/w/:id/projects/:projectId?tab=brief` | Built |
 | Asset library (upload, previews, search, filters, favourites, tags, collections, download) | `/w/:id/assets`, project Assets tab | Built |
 | Brand kits | `/w/:id/brands` | Built |
@@ -103,6 +103,8 @@ Background run monitoring: each step of the 15-minute run (reminders, escalation
 Customer support: signed-in people ask for help from Help and support in the account menu (billing, problems, account, safety, other; optionally about one of their workspaces) and follow the conversation there. Platform admins answer from the Support inbox; replies are emailed to the customer, and new requests and follow-ups are emailed to `SUPPORT_EMAILS` (or `ADMIN_ALERT_EMAILS`). Limits: 5 open requests and 10 new a day per person. A person's requests are erased with their account.
 
 Backups: `npm run verify` checks a ledger database (newest migration, append-only guards on, every balance equal to a replay of its entries). `npm run restore-drill` makes a real backup, restores it into a new database, compares every table's rows and checksums, and cleans up. CI runs the drill on every change; `docs/DEPLOY.md` has the monthly routine.
+
+Image studio (Section 16): image jobs can use a style preset (Photorealistic, Product studio, Lifestyle, Fashion editorial, Illustration, Concept art; the list is configuration in `src/lib/image-presets.js`). The form and the approval show the exact text the preset adds, it counts towards the description limit, banned words and the safety checks cover it, and it's saved on each generation, so a later change to a preset doesn't change history. In History, tick 2 to 4 image jobs to compare them side by side with their description, preset, brand style, model, seed, images delivered and cost. Every generated image can be downloaded as PNG, JPEG or WebP at its generated size: the server reads the file (members only, images up to 15 MB), the browser converts it, and a PNG download is the original file unchanged. Controls appear only for what the model supports (`capabilities` in `src/lib/models.js`): Base44's image generator takes a description and reference images only, so it has no shape, resolution or seed controls, and the comparison says "Not offered by this model" for seed. Not yet: shapes, resolution, seeds and upscaling (they need an image model that offers them), and the end-to-end acceptance test in a running app.
 
 Brand style in generation: a brand kit can have an image style (light, setting, mood). In projects using that kit, the Create form shows exactly what will be added to the description (the style and the kit's colours), members can switch it off per job, the approval repeats it, and banned terms are checked in the added text too. The added text is saved on each generation.
 

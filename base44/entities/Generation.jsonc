@@ -29,6 +29,14 @@
       "type": "string",
       "description": "Text the brand kit added to the description sent to the model; empty if not used"
     },
+    "preset_id": {
+      "type": "string",
+      "description": "Image style preset chosen (src/lib/image-presets.js); empty if none"
+    },
+    "preset_text": {
+      "type": "string",
+      "description": "Text the preset added to the description sent to the model, as it was when the job was made"
+    },
     "prompt": {
       "type": "string",
       "description": "What to make, after the user's edits"

@@ -10,6 +10,10 @@ export const MODELS = [
     unitLabel: "image",
     maxCount: 4,
     maxReferences: 4,
+    // What the model can do (Section 16: controls appear only for what the selected model supports).
+    // Base44's image call takes a description and reference images only: it has no shape, resolution
+    // or seed setting, so those controls aren't shown for it.
+    capabilities: { presets: true, ratios: false, resolution: false, seed: false, exportFormats: ["png", "jpeg", "webp"] },
     provider: "Base44 (Core.GenerateImage)",
     // Commercial-use terms for its outputs haven't been confirmed yet (docs/BLOCKERS.md), so outputs start with no licence.
     termsVerified: false,
@@ -28,6 +32,7 @@ export const MODELS = [
     maxCount: 10,
     maxReferences: 1,
     ratios: { landscape: "Landscape 16:9", portrait: "Portrait 9:16" },
+    capabilities: { presets: false, ratios: true, resolution: false, seed: false, exportFormats: [] },
     provider: "Runway API",
     termsVerified: false,
     // Runs only once RUNWAY_API_KEY is set and the ledger has a price for it. Launched after the owner's
@@ -45,6 +50,7 @@ export const MODELS = [
     unitLabel: "100 characters",
     maxCount: 20,
     maxReferences: 0,
+    capabilities: { presets: false, ratios: false, resolution: false, seed: false, exportFormats: [] },
     provider: "ElevenLabs API",
     termsVerified: false,
     // Runs only once ELEVENLABS_API_KEY is set and the ledger has a price for it. Launched after the owner's
@@ -60,6 +66,9 @@ export const voiceUnits = (script) => Math.max(1, Math.ceil(String(script ?? "")
 export const jobDeadlineSeconds = (model) => (model?.kind === "video" ? 1800 : 900);
 
 export const getModel = (id) => MODELS.find((m) => m.id === id) ?? null;
+
+/** Whether a model supports a capability (see each model's capabilities). Unknown means no. */
+export const supports = (model, capability) => Boolean(model?.capabilities?.[capability]);
 
 // Job states (Appendix B) in plain words.
 export const JOB_STATES = {

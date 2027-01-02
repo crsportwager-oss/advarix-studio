@@ -3,7 +3,8 @@
 import { findBannedTerms } from "@/lib/brand-check";
 import { contentSafetyProblems } from "@/lib/content-safety";
 import { checkCommercialUse, checkConsent } from "@/lib/rights";
-import { voiceUnits } from "@/lib/models";
+import { getPreset } from "@/lib/image-presets";
+import { supports, voiceUnits } from "@/lib/models";
 
 export const PROMPT_MIN = 3;
 export const PROMPT_MAX = 2000;
@@ -12,7 +13,7 @@ export const PROMPT_MAX = 2000;
  * @returns {{code: string, message: string}[]} empty when the request may go ahead.
  * references: [{ asset, licence }], person: null or { consent } when a real person will be shown.
  */
-export function checkGenerationRequest({ model, prompt, count, brand, brandStyle = "", references = [], person = null, ratio = null, voiceId = null }, now = Date.now()) {
+export function checkGenerationRequest({ model, prompt, count, brand, brandStyle = "", presetId = null, presetText = "", references = [], person = null, ratio = null, voiceId = null }, now = Date.now()) {
   const problems = [];
   const add = (code, message) => problems.push({ code, message });
   const text = String(prompt ?? "").trim();
@@ -34,9 +35,20 @@ export function checkGenerationRequest({ model, prompt, count, brand, brandStyle
     if (references.length > model.maxReferences) add("VALIDATION_FAILED", `Use up to ${model.maxReferences} reference images.`);
   }
 
-  if (text.length + (brandStyle ? brandStyle.length + 2 : 0) > PROMPT_MAX && text.length <= PROMPT_MAX) add("VALIDATION_FAILED", `With the brand style added, keep the description under ${PROMPT_MAX - brandStyle.length - 2} characters.`);
-  problems.push(...contentSafetyProblems({ texts: [text, brandStyle], realPerson: Boolean(person) || references.length > 0 }));
-  const banned = findBannedTerms([text, brandStyle], brand?.banned_terms);
+  if (presetId) {
+    const preset = getPreset(presetId);
+    if (!supports(model, "presets")) add("VALIDATION_FAILED", `Presets aren't available for ${model.label.toLowerCase()}.`);
+    else if (!preset || preset.text !== presetText) add("VALIDATION_FAILED", "That preset isn't available any more. Choose another, or none.");
+  } else if (presetText) add("VALIDATION_FAILED", "Choose a preset from the list.");
+
+  // What's added to the description (preset, brand style) counts towards the model's limit.
+  const added = [[presetText, "preset"], [brandStyle, "brand style"]].filter(([t]) => t);
+  const addedLength = added.reduce((n, [t]) => n + t.length + 2, 0);
+  if (added.length && text.length + addedLength > PROMPT_MAX && text.length <= PROMPT_MAX) {
+    add("VALIDATION_FAILED", `With the ${added.map(([, name]) => name).join(" and ")} added, keep the description under ${PROMPT_MAX - addedLength} characters.`);
+  }
+  problems.push(...contentSafetyProblems({ texts: [text, presetText, brandStyle].filter(Boolean), realPerson: Boolean(person) || references.length > 0 }));
+  const banned = findBannedTerms([text, presetText, brandStyle], brand?.banned_terms);
   if (banned.length) add("POLICY_BLOCKED", `The brand kit "${brand.name}" doesn't allow: ${banned.join(", ")}.`);
 
   for (const { asset, licence } of references) {

@@ -10,6 +10,7 @@ import { brandStyleText, composePrompt } from "@/lib/brand-style";
 import { checkGenerationRequest } from "@/lib/job-rules";
 import { runAndSettle, runSingleAndSettle } from "@/lib/job-runner";
 import { LedgerError, isLedgerOffline, ledger } from "@/lib/ledger.server";
+import { getPreset } from "@/lib/image-presets";
 import { FINAL_STATES, MODELS, getModel, jobDeadlineSeconds, syncFromJob, voiceUnits } from "@/lib/models";
 import { ProviderError, generateImage } from "@/lib/providers/base44-image.server";
 import { consentStatus, licenceStatus } from "@/lib/rights";
@@ -42,6 +43,7 @@ async function loadRequestContext(entities, workspace, project, { referenceAsset
 
 const view = (g) => ({
   id: g.id, project_id: g.project_id, model_id: g.model_id, prompt: g.prompt, brand_style: g.brand_style ?? "", count: g.count, state: g.state,
+  preset_id: g.preset_id ?? null, preset_label: getPreset(g.preset_id)?.label ?? (g.preset_id ? "Retired preset" : null), preset_text: g.preset_text ?? "",
   reference_asset_ids: g.reference_asset_ids ?? [], consent_id: g.consent_id ?? null, output_asset_ids: g.output_asset_ids ?? [],
   estimated_credits: g.estimated_credits ?? null, charged_credits: g.charged_credits ?? null,
   error_message: g.error_message ?? null, requested_by: g.requested_by, approved_by: g.approved_by ?? null,
@@ -115,6 +117,7 @@ export const estimateGeneration = createServerFn({ method: "POST" })
     referenceAssetIds: z.array(id).max(10).default([]),
     consentId: id.nullable().default(null),
     useBrandStyle: z.boolean().default(true),
+    presetId: z.string().max(40).nullable().default(null),
     ratio: z.enum(["landscape", "portrait"]).nullable().default(null),
     voiceId: z.string().max(100).nullable().default(null),
     idempotencyKey: z.string().uuid(),
@@ -132,6 +135,8 @@ export const estimateGeneration = createServerFn({ method: "POST" })
     // The brand's image style describes pictures, so it isn't added to a voice-over script.
     const brandStyle = data.useBrandStyle && !isVoice ? brandStyleText(ctx.brand) : "";
     const ratio = model?.kind === "video" ? data.ratio : null;
+    // The preset's text comes from the app's list, never from the browser.
+    const presetText = data.presetId ? getPreset(data.presetId)?.text ?? "" : "";
     // A voice-over is priced from its script's length, worked out here, never taken from the browser.
     const count = isVoice ? voiceUnits(data.prompt) : data.count;
     let voice = null;
@@ -141,10 +146,10 @@ export const estimateGeneration = createServerFn({ method: "POST" })
       voice = voices.find((v) => v.id === data.voiceId) ?? null;
       if (!voice) throw requestBlocked([{ code: "VALIDATION_FAILED", message: "That voice isn't available. Choose another." }]);
     }
-    const problems = checkGenerationRequest({ model, prompt: data.prompt, count, brandStyle, ratio, voiceId: voice?.id ?? null, ...ctx });
+    const problems = checkGenerationRequest({ model, prompt: data.prompt, count, brandStyle, presetId: data.presetId, presetText, ratio, voiceId: voice?.id ?? null, ...ctx });
     if (problems.length) throw requestBlocked(problems);
     // The moderation service reads the request too, before anything is priced (Section 30).
-    const screened = await screenText({ client: moderation(), texts: [data.prompt, brandStyle] });
+    const screened = await screenText({ client: moderation(), texts: [data.prompt, presetText, brandStyle].filter(Boolean) });
     if (screened.problems[0]?.code === "MODERATION_UNAVAILABLE") throw new AccessError(screened.problems[0].message, 503);
     if (screened.problems.length) throw requestBlocked(screened.problems);
 
@@ -155,7 +160,7 @@ export const estimateGeneration = createServerFn({ method: "POST" })
     });
     const generation = await entities.Generation.create({
       tenant_id: workspace.id, project_id: project.id, ledger_job_id: job.id, idempotency_key: data.idempotencyKey,
-      model_id: model.id, prompt: data.prompt.trim(), brand_style: brandStyle, count, ...(ratio ? { ratio } : {}), ...(voice ? { voice_id: voice.id, voice_name: voice.name } : {}), reference_asset_ids: refs, consent_id: data.consentId,
+      model_id: model.id, prompt: data.prompt.trim(), brand_style: brandStyle, ...(data.presetId ? { preset_id: data.presetId, preset_text: presetText } : {}), count, ...(ratio ? { ratio } : {}), ...(voice ? { voice_id: voice.id, voice_name: voice.name } : {}), reference_asset_ids: refs, consent_id: data.consentId,
       state: job.state, estimated_credits: job.worst_case_credits, output_asset_ids: [], requested_by: email,
     });
     return { generation: view(generation), pricePerUnit: job.approved_credits_per_unit };
@@ -178,7 +183,7 @@ export const approveGeneration = createServerFn({ method: "POST" })
     const project = await getOwned(entities, "Project", gen.project_id, workspace.id);
     const ctx = await loadRequestContext(entities, workspace, project, { referenceAssetIds: gen.reference_asset_ids ?? [], consentId: gen.consent_id ?? null });
 
-    const problems = checkGenerationRequest({ model, prompt: gen.prompt, count: gen.count, brandStyle: gen.brand_style ?? "", ratio: gen.ratio ?? null, voiceId: gen.voice_id ?? null, ...ctx });
+    const problems = checkGenerationRequest({ model, prompt: gen.prompt, count: gen.count, brandStyle: gen.brand_style ?? "", presetId: gen.preset_id ?? null, presetText: gen.preset_text ?? "", ratio: gen.ratio ?? null, voiceId: gen.voice_id ?? null, ...ctx });
     if (problems.length) {
       const job = await ledger.cancel(gen.ledger_job_id, email).catch(() => null);
       await entities.Generation.update(gen.id, { state: job?.state ?? "cancelled", error_code: problems[0].code, error_message: problems.map((p) => p.message).join(" "), finished_at: new Date().toISOString() });
@@ -235,7 +240,7 @@ export const approveGeneration = createServerFn({ method: "POST" })
       return { generation: view(await entities.Generation.update(gen.id, started)) };
     }
     const produce = async (i) => {
-      const image = await generateImage(context, job, { prompt: composePrompt(gen.prompt, gen.brand_style), referenceUrls });
+      const image = await generateImage(context, job, { prompt: composePrompt(gen.prompt, gen.preset_text, gen.brand_style), referenceUrls });
       const name = `${gen.prompt.slice(0, 40).replace(/[^\p{L}\p{N} -]/gu, "").trim() || "Generated image"} ${i + 1}.${image.ext}`;
       const { asset } = await storeUpload(context, entities, workspace, new File([image.bytes], name, { type: image.mime }), {
         projectId: project.id,
@@ -243,7 +248,7 @@ export const approveGeneration = createServerFn({ method: "POST" })
         tags: ["generated"],
         provenance: {
           job_id: job.id, generation_id: gen.id, provider: model.provider, model: model.id,
-          prompt: gen.prompt, consent_ids: gen.consent_id ? [gen.consent_id] : [], reference_asset_ids: gen.reference_asset_ids ?? [],
+          prompt: gen.prompt, preset: gen.preset_id ?? null, consent_ids: gen.consent_id ? [gen.consent_id] : [], reference_asset_ids: gen.reference_asset_ids ?? [],
         },
       });
       return asset.id;
