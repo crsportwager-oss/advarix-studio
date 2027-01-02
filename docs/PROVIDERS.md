@@ -128,6 +128,27 @@ To switch it on:
 
 How it works: the controls (kind, moods, tempo, instruments, description, length, and optional vocals with the member's own confirmed lyrics) become the prompt. Before pricing and again before the job runs, Studio refuses requests that copy a specific song or ask for a named artist's voice or style, and the text safety check runs. A refusal from ElevenLabs (it recognises artists and songs too) is a policy failure and charges nothing. Each track is saved with its own Licence record, a snapshot of the confirmed terms, which anyone in the workspace can download as a text and JSON licence record from the Music tab. Tracks can be used in the Audio tab's mixes.
 
+## Switching on languages (Languages tab)
+
+Built and tested against stand-ins, with no paid calls. Transcription, preserved voices and dubbing use the same `ELEVENLABS_API_KEY` as voice; translation uses the Base44 AI gateway like script writing. ElevenLabs' pages couldn't be read directly while building this (January 2027); points below came from its pages as quoted in search results.
+
+| Item | As read (January 2027) | Confirm at |
+|---|---|---|
+| Speech-to-text | `POST /v1/speech-to-text`, multipart, with `model_id` (Studio sends `scribe_v1`), `source_url` (a link to the file; older pages say `cloud_storage_url`), `diarize` for speakers and `language_code`. Returns words with times and `speaker_id`. **VERIFY WITH A REAL KEY** that words carry `logprob`: without it nothing is highlighted as unsure | https://elevenlabs.io/docs/api-reference/speech-to-text/convert |
+| Preserved voices | Instant voice clone: `POST /v1/voices/add` with `name` and `files`. Deleting: `DELETE /v1/voices/{voice_id}` (**VERIFY**). ElevenLabs' own terms require the speaker's permission, which Studio checks as a consent record for dubbing in their voice | https://elevenlabs.io/docs/api-reference/voices/ivc/create |
+| Dubbing | Each line is read with text-to-speech (Multilingual v2, 29 languages), as the Voice tab does. Studio doesn't use ElevenLabs' dubbing endpoint, so each line can be corrected and re-dubbed on its own | — |
+| Pricing | Not confirmed: transcription per minute of audio; voice per character on the plan | The ElevenLabs pricing page |
+| Data retention | Not confirmed: check retention of uploaded audio and cloned voices | ElevenLabs' privacy policy |
+
+To switch it on:
+
+1. Set prices on the ledger host from the confirmed costs:
+   `npm run set-price -- --model elevenlabs.transcribe --unit minute --credits <n> --direct-cost-usd <cost per minute> --lowest-credit-price-usd <cheapest credit price>`
+   `npm run set-price -- --model base44.translate --unit 1000_characters --credits <n> --direct-cost-usd <cost> --lowest-credit-price-usd <cheapest credit price>`
+   Dubbing uses the `elevenlabs.voice` price (per 100 characters).
+2. In a project's Languages tab, transcribe a short video, add French, translate, correct a flagged line, and dub it. If transcription is rejected, check `transcribe` in `src/lib/providers/elevenlabs-client.js` against the current API reference.
+3. With a signed consent record (Rights, voice, "Dubbing" ticked), preserve a speaker's voice from a minute of clean speech, dub one line in it, then withdraw the consent and check the next dub is refused and the voice is gone from the ElevenLabs account.
+
 ## Image safety check (OpenAI moderation)
 
 Built and tested against a stand-in for OpenAI's moderation endpoint, with no real calls. It's required before launch (Section 30), and Setup status lists it as missing until the key is set. To switch it on:

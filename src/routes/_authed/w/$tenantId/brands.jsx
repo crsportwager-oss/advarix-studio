@@ -19,7 +19,7 @@ export const Route = createFileRoute("/_authed/w/$tenantId/brands")({
   component: BrandsPage,
 });
 
-const blank = { name: "", colours: [], fonts: [], image_style: "", voice_rules: "", banned_terms: [], required_disclaimers: [] };
+const blank = { name: "", colours: [], fonts: [], image_style: "", voice_rules: "", banned_terms: [], required_disclaimers: [], glossary: [] };
 
 function BrandsPage() {
   const { tenantId } = Route.useParams();
@@ -71,6 +71,7 @@ function BrandsPage() {
                 {b.voice_rules && <Row label="Voice"><span className="line-clamp-2">{b.voice_rules}</span></Row>}
                 {b.banned_terms?.length > 0 && <Row label="Never say">{b.banned_terms.length} term{b.banned_terms.length === 1 ? "" : "s"}</Row>}
                 {b.required_disclaimers?.length > 0 && <Row label="Disclaimers">{b.required_disclaimers.length}</Row>}
+                {b.glossary?.length > 0 && <Row label="Never translate">{b.glossary.map((g) => g.term).join(", ")}</Row>}
               </dl>
             </li>
           ))}
@@ -91,8 +92,8 @@ function BrandDialog({ tenantId, brand, onClose }) {
   const queryClient = useQueryClient();
   const save = useMutation({
     mutationFn: () => {
-      const { id, name, colours, fonts, image_style, voice_rules, banned_terms, required_disclaimers } = form;
-      return saveBrand({ data: { tenantId, brandId: id, brand: { name: name.trim(), colours, fonts, image_style: image_style ?? "", voice_rules, banned_terms, required_disclaimers } } });
+      const { id, name, colours, fonts, image_style, voice_rules, banned_terms, required_disclaimers, glossary } = form;
+      return saveBrand({ data: { tenantId, brandId: id, brand: { name: name.trim(), colours, fonts, image_style: image_style ?? "", voice_rules, banned_terms, required_disclaimers, glossary: glossary ?? [] } } });
     },
     onSuccess: async () => { await queryClient.invalidateQueries({ queryKey: ["ws", tenantId] }); toast.success("Brand kit saved"); onClose(); },
     onError: (e) => toast.error(friendlyError(e)),
@@ -123,6 +124,11 @@ function BrandDialog({ tenantId, brand, onClose }) {
             </div>
             <div className="space-y-2"><Label htmlFor="b-banned">Words and claims to never use</Label><TagInput id="b-banned" value={form.banned_terms} onChange={set("banned_terms")} placeholder="e.g. miracle cure" /></div>
             <div className="space-y-2"><Label htmlFor="b-disc">Required disclaimers</Label><TagInput id="b-disc" value={form.required_disclaimers} onChange={set("required_disclaimers")} placeholder="e.g. Results may vary." /></div>
+            <div className="space-y-2">
+              <Label htmlFor="b-glossary">Never translate</Label>
+              <TagInput id="b-glossary" value={(form.glossary ?? []).map((g) => g.term)} onChange={(terms) => set("glossary")(terms.map((term) => (form.glossary ?? []).find((g) => g.term === term) ?? { term, note: "" }))} placeholder="e.g. Golden Touch, Whipped Shea Butter" />
+              <p id="b-glossary-hint" className="text-xs text-muted-foreground">Brand and product names kept exactly as written in subtitles, translations and dubbing.</p>
+            </div>
           </div>
           <DialogFooter className="mt-6">
             <Button type="button" variant="ghost" onClick={onClose}>Cancel</Button>

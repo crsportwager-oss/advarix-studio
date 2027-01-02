@@ -50,7 +50,7 @@ async function syncLedger(work) {
 const pick = (record, fields) => Object.fromEntries(fields.map((f) => [f, record[f] ?? null]));
 const WORKSPACE_FIELDS = ["id", "name", "type", "status", "onboarding", "created_date", "deletion_due_at"];
 const PROJECT_FIELDS = ["id", "tenant_id", "name", "brand_id", "mode", "tier", "status", "max_approved_spend", "currency", "created_date", "updated_date"];
-const BRAND_FIELDS = ["id", "tenant_id", "name", "colours", "fonts", "image_style", "voice_rules", "banned_terms", "required_disclaimers", "created_date"];
+const BRAND_FIELDS = ["id", "tenant_id", "name", "colours", "fonts", "image_style", "voice_rules", "banned_terms", "required_disclaimers", "glossary", "created_date"];
 const MEMBER_FIELDS = ["id", "user_email", "role", "status", "invited_by", "invite_expires_at", "created_date"];
 
 // ───────────────────────────── workspaces ─────────────────────────────
@@ -304,6 +304,8 @@ export const saveBrand = createServerFn({ method: "POST" })
         voice_rules: z.string().max(4000).default(""),
         banned_terms: shortList(100),
         required_disclaimers: shortList(20),
+        // Terms never to translate (Section 29): brand and product names, kept as written in every language.
+        glossary: z.array(z.object({ term: z.string().trim().min(1).max(80), note: z.string().trim().max(200).default("") })).max(200).default([]),
       }),
     }),
   )

@@ -2613,7 +2613,17 @@
           "Results may vary."
         ],
         "created_date": "2026-12-31T20:52:54.408Z",
-        "image_style": "Soft natural light, warm neutral backgrounds"
+        "image_style": "Soft natural light, warm neutral backgrounds",
+        "glossary": [
+          {
+            "term": "Golden Touch",
+            "note": ""
+          },
+          {
+            "term": "Whipped Shea Butter",
+            "note": ""
+          }
+        ]
       }
     ],
     "canEdit": true
@@ -8114,5 +8124,1168 @@
     "terms": {
       "plan": "Pro"
     }
+  },
+  "getLocalizations": {
+    "localizations": [
+      {
+        "id": "loc_1",
+        "project_id": "proj_1",
+        "title": "Winter launch",
+        "source_asset_id": "a_vid",
+        "source_language": "en",
+        "speakers": [
+          {
+            "id": "speaker_0",
+            "name": "Ama",
+            "consent_id": "c_ama",
+            "preserved_voice_id": null,
+            "preserved_at": null
+          },
+          {
+            "id": "speaker_1",
+            "name": "Kofi",
+            "consent_id": null,
+            "preserved_voice_id": null,
+            "preserved_at": null
+          }
+        ],
+        "segments": [
+          {
+            "id": "s1",
+            "start": 0,
+            "end": 1.55,
+            "speaker": "speaker_0",
+            "text": "Welcome to Golden Touch.",
+            "confidence": 0.97,
+            "unsure": [],
+            "reviewed": false
+          },
+          {
+            "id": "s2",
+            "start": 2.5,
+            "end": 5.25,
+            "speaker": "speaker_0",
+            "text": "Our Whipped Shea Butter costs 25 dollars.",
+            "confidence": 0.86,
+            "unsure": [
+              "Shea"
+            ],
+            "reviewed": true
+          },
+          {
+            "id": "s3",
+            "start": 6,
+            "end": 7.35,
+            "speaker": "speaker_1",
+            "text": "Thank you so much!",
+            "confidence": 0.95,
+            "unsure": [],
+            "reviewed": false
+          }
+        ],
+        "variants": {
+          "fr": {
+            "lines": [
+              {
+                "id": "s1",
+                "text": "Bienvenue chez Golden Touch.",
+                "confidence": "high",
+                "note": null,
+                "missing_terms": [],
+                "source_text": "Welcome to Golden Touch.",
+                "reviewed": false,
+                "edited": false
+              },
+              {
+                "id": "s2",
+                "text": "Notre beurre de karit\u00e9 fouett\u00e9 co\u00fbte 25 dollars.",
+                "confidence": "high",
+                "note": null,
+                "missing_terms": [
+                  "Whipped Shea Butter"
+                ],
+                "source_text": "Our Whipped Shea Butter costs 25 dollars.",
+                "reviewed": false,
+                "edited": false
+              },
+              {
+                "id": "s3",
+                "text": "Merci beaucoup !",
+                "confidence": "high",
+                "note": null,
+                "missing_terms": [],
+                "source_text": "Thank you so much!",
+                "reviewed": false,
+                "edited": false
+              }
+            ],
+            "dub": {
+              "voices": {},
+              "clips": {}
+            },
+            "added_at": "2027-01-02T10:00:00.000Z"
+          },
+          "es": {
+            "lines": [
+              {
+                "id": "s1",
+                "text": "Bienvenidos a Golden Touch.",
+                "confidence": "high",
+                "note": null,
+                "missing_terms": [],
+                "source_text": "Welcome to Golden Touch.",
+                "reviewed": false,
+                "edited": false
+              },
+              {
+                "id": "s2",
+                "text": "Nuestra Whipped Shea Butter cuesta 25 d\u00f3lares.",
+                "confidence": "high",
+                "note": null,
+                "missing_terms": [],
+                "source_text": "Our Whipped Shea Butter costs 25 dollars.",
+                "reviewed": false,
+                "edited": false
+              },
+              {
+                "id": "s3",
+                "text": "\u00a1Muchas gracias!",
+                "confidence": "high",
+                "note": null,
+                "missing_terms": [],
+                "source_text": "Thank you so much!",
+                "reviewed": false,
+                "edited": false
+              }
+            ],
+            "dub": {
+              "voices": {
+                "speaker_0": {
+                  "type": "stock",
+                  "voice_id": "voiceAAAAAAAA",
+                  "name": "Aria"
+                },
+                "speaker_1": {
+                  "type": "stock",
+                  "voice_id": "voiceBBBBBBBB",
+                  "name": "Kofi"
+                }
+              },
+              "clips": {}
+            },
+            "added_at": "2027-01-02T10:00:00.000Z"
+          }
+        },
+        "last_exported_at": null,
+        "updated_date": "2027-01-02T10:00:00.000Z"
+      }
+    ],
+    "media": [
+      {
+        "id": "a_vid",
+        "name": "winter-launch.mp4",
+        "type": "video",
+        "duration_seconds": 8
+      }
+    ],
+    "glossary": [
+      "Whipped Shea Butter",
+      "Golden Touch"
+    ],
+    "brandName": "Golden Touch",
+    "consents": [
+      {
+        "id": "c_ama",
+        "subject_name": "Ama",
+        "scope": "voice",
+        "permitted_uses": [
+          "dubbing",
+          "advertising"
+        ],
+        "granted_at": "2026-12-01T00:00:00.000Z",
+        "expires_at": null,
+        "withdrawn_at": null,
+        "evidence_asset_id": "yes"
+      }
+    ],
+    "voices": [
+      {
+        "id": "voiceAAAAAAAA",
+        "name": "Aria",
+        "description": "warm, female",
+        "preview_url": null
+      },
+      {
+        "id": "voiceBBBBBBBB",
+        "name": "Kofi",
+        "description": "calm, male",
+        "preview_url": null
+      }
+    ],
+    "languages": {
+      "en": {
+        "label": "English",
+        "dub": true
+      },
+      "fr": {
+        "label": "French",
+        "dub": true
+      },
+      "es": {
+        "label": "Spanish",
+        "dub": true
+      },
+      "pt": {
+        "label": "Portuguese",
+        "dub": true
+      },
+      "de": {
+        "label": "German",
+        "dub": true
+      },
+      "it": {
+        "label": "Italian",
+        "dub": true
+      },
+      "nl": {
+        "label": "Dutch",
+        "dub": true
+      },
+      "pl": {
+        "label": "Polish",
+        "dub": true
+      },
+      "sv": {
+        "label": "Swedish",
+        "dub": true
+      },
+      "da": {
+        "label": "Danish",
+        "dub": true
+      },
+      "fi": {
+        "label": "Finnish",
+        "dub": true
+      },
+      "cs": {
+        "label": "Czech",
+        "dub": true
+      },
+      "sk": {
+        "label": "Slovak",
+        "dub": true
+      },
+      "ro": {
+        "label": "Romanian",
+        "dub": true
+      },
+      "bg": {
+        "label": "Bulgarian",
+        "dub": true
+      },
+      "hr": {
+        "label": "Croatian",
+        "dub": true
+      },
+      "el": {
+        "label": "Greek",
+        "dub": true
+      },
+      "tr": {
+        "label": "Turkish",
+        "dub": true
+      },
+      "ru": {
+        "label": "Russian",
+        "dub": true
+      },
+      "uk": {
+        "label": "Ukrainian",
+        "dub": true
+      },
+      "ar": {
+        "label": "Arabic",
+        "dub": true
+      },
+      "hi": {
+        "label": "Hindi",
+        "dub": true
+      },
+      "ta": {
+        "label": "Tamil",
+        "dub": true
+      },
+      "id": {
+        "label": "Indonesian",
+        "dub": true
+      },
+      "ms": {
+        "label": "Malay",
+        "dub": true
+      },
+      "fil": {
+        "label": "Filipino",
+        "dub": true
+      },
+      "zh": {
+        "label": "Chinese",
+        "dub": true
+      },
+      "ja": {
+        "label": "Japanese",
+        "dub": true
+      },
+      "ko": {
+        "label": "Korean",
+        "dub": true
+      },
+      "sw": {
+        "label": "Swahili",
+        "dub": false
+      },
+      "yo": {
+        "label": "Yoruba",
+        "dub": false
+      },
+      "ha": {
+        "label": "Hausa",
+        "dub": false
+      },
+      "ig": {
+        "label": "Igbo",
+        "dub": false
+      },
+      "am": {
+        "label": "Amharic",
+        "dub": false
+      },
+      "zu": {
+        "label": "Zulu",
+        "dub": false
+      },
+      "so": {
+        "label": "Somali",
+        "dub": false
+      },
+      "tw": {
+        "label": "Twi",
+        "dub": false
+      },
+      "ht": {
+        "label": "Haitian Creole",
+        "dub": false
+      }
+    },
+    "status": {
+      "configured": true,
+      "prices": {
+        "transcribe": 4,
+        "translate": 2,
+        "dub": 1
+      }
+    },
+    "canEdit": true,
+    "canReview": true
+  },
+  "correctLines": {
+    "localization": {
+      "id": "loc_1",
+      "project_id": "proj_1",
+      "title": "Winter launch",
+      "source_asset_id": "a_vid",
+      "source_language": "en",
+      "speakers": [
+        {
+          "id": "speaker_0",
+          "name": "Ama",
+          "consent_id": "c_ama",
+          "preserved_voice_id": null,
+          "preserved_at": null
+        },
+        {
+          "id": "speaker_1",
+          "name": "Kofi",
+          "consent_id": null,
+          "preserved_voice_id": null,
+          "preserved_at": null
+        }
+      ],
+      "segments": [
+        {
+          "id": "s1",
+          "start": 0,
+          "end": 1.55,
+          "speaker": "speaker_0",
+          "text": "Welcome to Golden Touch.",
+          "confidence": 0.97,
+          "unsure": [],
+          "reviewed": false
+        },
+        {
+          "id": "s2",
+          "start": 2.5,
+          "end": 5.25,
+          "speaker": "speaker_0",
+          "text": "Our Whipped Shea Butter costs 25 dollars.",
+          "confidence": 0.86,
+          "unsure": [
+            "Shea"
+          ],
+          "reviewed": true
+        },
+        {
+          "id": "s3",
+          "start": 6,
+          "end": 7.35,
+          "speaker": "speaker_1",
+          "text": "Thank you so much!",
+          "confidence": 0.95,
+          "unsure": [],
+          "reviewed": false
+        }
+      ],
+      "variants": {
+        "fr": {
+          "lines": [
+            {
+              "id": "s1",
+              "text": "Bienvenue chez Golden Touch.",
+              "confidence": "high",
+              "note": null,
+              "missing_terms": [],
+              "source_text": "Welcome to Golden Touch.",
+              "reviewed": false,
+              "edited": false
+            },
+            {
+              "id": "s2",
+              "text": "Notre Whipped Shea Butter co\u00fbte 25 dollars.",
+              "confidence": "high",
+              "note": null,
+              "missing_terms": [
+                "Whipped Shea Butter"
+              ],
+              "source_text": "Our Whipped Shea Butter costs 25 dollars.",
+              "reviewed": true,
+              "edited": true,
+              "reviewed_by": "owner@example.com",
+              "reviewed_at": "2027-01-02T10:05:00.000Z"
+            },
+            {
+              "id": "s3",
+              "text": "Merci beaucoup !",
+              "confidence": "high",
+              "note": null,
+              "missing_terms": [],
+              "source_text": "Thank you so much!",
+              "reviewed": false,
+              "edited": false
+            }
+          ],
+          "dub": {
+            "voices": {},
+            "clips": {}
+          },
+          "added_at": "2027-01-02T10:00:00.000Z"
+        },
+        "es": {
+          "lines": [
+            {
+              "id": "s1",
+              "text": "Bienvenidos a Golden Touch.",
+              "confidence": "high",
+              "note": null,
+              "missing_terms": [],
+              "source_text": "Welcome to Golden Touch.",
+              "reviewed": false,
+              "edited": false
+            },
+            {
+              "id": "s2",
+              "text": "Nuestra Whipped Shea Butter cuesta 25 d\u00f3lares.",
+              "confidence": "high",
+              "note": null,
+              "missing_terms": [],
+              "source_text": "Our Whipped Shea Butter costs 25 dollars.",
+              "reviewed": false,
+              "edited": false
+            },
+            {
+              "id": "s3",
+              "text": "\u00a1Muchas gracias!",
+              "confidence": "high",
+              "note": null,
+              "missing_terms": [],
+              "source_text": "Thank you so much!",
+              "reviewed": false,
+              "edited": false
+            }
+          ],
+          "dub": {
+            "voices": {
+              "speaker_0": {
+                "type": "stock",
+                "voice_id": "voiceAAAAAAAA",
+                "name": "Aria"
+              },
+              "speaker_1": {
+                "type": "stock",
+                "voice_id": "voiceBBBBBBBB",
+                "name": "Kofi"
+              }
+            },
+            "clips": {}
+          },
+          "added_at": "2027-01-02T10:00:00.000Z"
+        }
+      },
+      "last_exported_at": null,
+      "updated_date": "2027-01-02T10:00:00.000Z"
+    }
+  },
+  "saveTranscript": {
+    "localization": {
+      "id": "loc_1",
+      "project_id": "proj_1",
+      "title": "Winter launch",
+      "source_asset_id": "a_vid",
+      "source_language": "en",
+      "speakers": [
+        {
+          "id": "speaker_0",
+          "name": "Ama",
+          "consent_id": "c_ama",
+          "preserved_voice_id": null,
+          "preserved_at": null
+        },
+        {
+          "id": "speaker_1",
+          "name": "Kofi",
+          "consent_id": null,
+          "preserved_voice_id": null,
+          "preserved_at": null
+        }
+      ],
+      "segments": [
+        {
+          "id": "s1",
+          "start": 0,
+          "end": 1.55,
+          "speaker": "speaker_0",
+          "text": "Welcome to Golden Touch.",
+          "confidence": 0.97,
+          "unsure": [],
+          "reviewed": false
+        },
+        {
+          "id": "s2",
+          "start": 2.5,
+          "end": 5.25,
+          "speaker": "speaker_0",
+          "text": "Our Whipped Shea Butter costs 25 dollars.",
+          "confidence": 0.86,
+          "unsure": [
+            "Shea"
+          ],
+          "reviewed": true
+        },
+        {
+          "id": "s3",
+          "start": 6,
+          "end": 7.35,
+          "speaker": "speaker_1",
+          "text": "Thank you so much!",
+          "confidence": 0.95,
+          "unsure": [],
+          "reviewed": false
+        }
+      ],
+      "variants": {
+        "fr": {
+          "lines": [
+            {
+              "id": "s1",
+              "text": "Bienvenue chez Golden Touch.",
+              "confidence": "high",
+              "note": null,
+              "missing_terms": [],
+              "source_text": "Welcome to Golden Touch.",
+              "reviewed": false,
+              "edited": false
+            },
+            {
+              "id": "s2",
+              "text": "Notre beurre de karit\u00e9 fouett\u00e9 co\u00fbte 25 dollars.",
+              "confidence": "high",
+              "note": null,
+              "missing_terms": [
+                "Whipped Shea Butter"
+              ],
+              "source_text": "Our Whipped Shea Butter costs 25 dollars.",
+              "reviewed": false,
+              "edited": false
+            },
+            {
+              "id": "s3",
+              "text": "Merci beaucoup !",
+              "confidence": "high",
+              "note": null,
+              "missing_terms": [],
+              "source_text": "Thank you so much!",
+              "reviewed": false,
+              "edited": false
+            }
+          ],
+          "dub": {
+            "voices": {},
+            "clips": {}
+          },
+          "added_at": "2027-01-02T10:00:00.000Z"
+        },
+        "es": {
+          "lines": [
+            {
+              "id": "s1",
+              "text": "Bienvenidos a Golden Touch.",
+              "confidence": "high",
+              "note": null,
+              "missing_terms": [],
+              "source_text": "Welcome to Golden Touch.",
+              "reviewed": false,
+              "edited": false
+            },
+            {
+              "id": "s2",
+              "text": "Nuestra Whipped Shea Butter cuesta 25 d\u00f3lares.",
+              "confidence": "high",
+              "note": null,
+              "missing_terms": [],
+              "source_text": "Our Whipped Shea Butter costs 25 dollars.",
+              "reviewed": false,
+              "edited": false
+            },
+            {
+              "id": "s3",
+              "text": "\u00a1Muchas gracias!",
+              "confidence": "high",
+              "note": null,
+              "missing_terms": [],
+              "source_text": "Thank you so much!",
+              "reviewed": false,
+              "edited": false
+            }
+          ],
+          "dub": {
+            "voices": {
+              "speaker_0": {
+                "type": "stock",
+                "voice_id": "voiceAAAAAAAA",
+                "name": "Aria"
+              },
+              "speaker_1": {
+                "type": "stock",
+                "voice_id": "voiceBBBBBBBB",
+                "name": "Kofi"
+              }
+            },
+            "clips": {}
+          },
+          "added_at": "2027-01-02T10:00:00.000Z"
+        }
+      },
+      "last_exported_at": null,
+      "updated_date": "2027-01-02T10:00:00.000Z"
+    }
+  },
+  "setLanguages": {
+    "localization": {
+      "id": "loc_1",
+      "project_id": "proj_1",
+      "title": "Winter launch",
+      "source_asset_id": "a_vid",
+      "source_language": "en",
+      "speakers": [
+        {
+          "id": "speaker_0",
+          "name": "Ama",
+          "consent_id": "c_ama",
+          "preserved_voice_id": null,
+          "preserved_at": null
+        },
+        {
+          "id": "speaker_1",
+          "name": "Kofi",
+          "consent_id": null,
+          "preserved_voice_id": null,
+          "preserved_at": null
+        }
+      ],
+      "segments": [
+        {
+          "id": "s1",
+          "start": 0,
+          "end": 1.55,
+          "speaker": "speaker_0",
+          "text": "Welcome to Golden Touch.",
+          "confidence": 0.97,
+          "unsure": [],
+          "reviewed": false
+        },
+        {
+          "id": "s2",
+          "start": 2.5,
+          "end": 5.25,
+          "speaker": "speaker_0",
+          "text": "Our Whipped Shea Butter costs 25 dollars.",
+          "confidence": 0.86,
+          "unsure": [
+            "Shea"
+          ],
+          "reviewed": true
+        },
+        {
+          "id": "s3",
+          "start": 6,
+          "end": 7.35,
+          "speaker": "speaker_1",
+          "text": "Thank you so much!",
+          "confidence": 0.95,
+          "unsure": [],
+          "reviewed": false
+        }
+      ],
+      "variants": {
+        "fr": {
+          "lines": [
+            {
+              "id": "s1",
+              "text": "Bienvenue chez Golden Touch.",
+              "confidence": "high",
+              "note": null,
+              "missing_terms": [],
+              "source_text": "Welcome to Golden Touch.",
+              "reviewed": false,
+              "edited": false
+            },
+            {
+              "id": "s2",
+              "text": "Notre beurre de karit\u00e9 fouett\u00e9 co\u00fbte 25 dollars.",
+              "confidence": "high",
+              "note": null,
+              "missing_terms": [
+                "Whipped Shea Butter"
+              ],
+              "source_text": "Our Whipped Shea Butter costs 25 dollars.",
+              "reviewed": false,
+              "edited": false
+            },
+            {
+              "id": "s3",
+              "text": "Merci beaucoup !",
+              "confidence": "high",
+              "note": null,
+              "missing_terms": [],
+              "source_text": "Thank you so much!",
+              "reviewed": false,
+              "edited": false
+            }
+          ],
+          "dub": {
+            "voices": {},
+            "clips": {}
+          },
+          "added_at": "2027-01-02T10:00:00.000Z"
+        },
+        "es": {
+          "lines": [
+            {
+              "id": "s1",
+              "text": "Bienvenidos a Golden Touch.",
+              "confidence": "high",
+              "note": null,
+              "missing_terms": [],
+              "source_text": "Welcome to Golden Touch.",
+              "reviewed": false,
+              "edited": false
+            },
+            {
+              "id": "s2",
+              "text": "Nuestra Whipped Shea Butter cuesta 25 d\u00f3lares.",
+              "confidence": "high",
+              "note": null,
+              "missing_terms": [],
+              "source_text": "Our Whipped Shea Butter costs 25 dollars.",
+              "reviewed": false,
+              "edited": false
+            },
+            {
+              "id": "s3",
+              "text": "\u00a1Muchas gracias!",
+              "confidence": "high",
+              "note": null,
+              "missing_terms": [],
+              "source_text": "Thank you so much!",
+              "reviewed": false,
+              "edited": false
+            }
+          ],
+          "dub": {
+            "voices": {
+              "speaker_0": {
+                "type": "stock",
+                "voice_id": "voiceAAAAAAAA",
+                "name": "Aria"
+              },
+              "speaker_1": {
+                "type": "stock",
+                "voice_id": "voiceBBBBBBBB",
+                "name": "Kofi"
+              }
+            },
+            "clips": {}
+          },
+          "added_at": "2027-01-02T10:00:00.000Z"
+        }
+      },
+      "last_exported_at": null,
+      "updated_date": "2027-01-02T10:00:00.000Z"
+    }
+  },
+  "setDubVoices": {
+    "localization": {
+      "id": "loc_1",
+      "project_id": "proj_1",
+      "title": "Winter launch",
+      "source_asset_id": "a_vid",
+      "source_language": "en",
+      "speakers": [
+        {
+          "id": "speaker_0",
+          "name": "Ama",
+          "consent_id": "c_ama",
+          "preserved_voice_id": null,
+          "preserved_at": null
+        },
+        {
+          "id": "speaker_1",
+          "name": "Kofi",
+          "consent_id": null,
+          "preserved_voice_id": null,
+          "preserved_at": null
+        }
+      ],
+      "segments": [
+        {
+          "id": "s1",
+          "start": 0,
+          "end": 1.55,
+          "speaker": "speaker_0",
+          "text": "Welcome to Golden Touch.",
+          "confidence": 0.97,
+          "unsure": [],
+          "reviewed": false
+        },
+        {
+          "id": "s2",
+          "start": 2.5,
+          "end": 5.25,
+          "speaker": "speaker_0",
+          "text": "Our Whipped Shea Butter costs 25 dollars.",
+          "confidence": 0.86,
+          "unsure": [
+            "Shea"
+          ],
+          "reviewed": true
+        },
+        {
+          "id": "s3",
+          "start": 6,
+          "end": 7.35,
+          "speaker": "speaker_1",
+          "text": "Thank you so much!",
+          "confidence": 0.95,
+          "unsure": [],
+          "reviewed": false
+        }
+      ],
+      "variants": {
+        "fr": {
+          "lines": [
+            {
+              "id": "s1",
+              "text": "Bienvenue chez Golden Touch.",
+              "confidence": "high",
+              "note": null,
+              "missing_terms": [],
+              "source_text": "Welcome to Golden Touch.",
+              "reviewed": false,
+              "edited": false
+            },
+            {
+              "id": "s2",
+              "text": "Notre beurre de karit\u00e9 fouett\u00e9 co\u00fbte 25 dollars.",
+              "confidence": "high",
+              "note": null,
+              "missing_terms": [
+                "Whipped Shea Butter"
+              ],
+              "source_text": "Our Whipped Shea Butter costs 25 dollars.",
+              "reviewed": false,
+              "edited": false
+            },
+            {
+              "id": "s3",
+              "text": "Merci beaucoup !",
+              "confidence": "high",
+              "note": null,
+              "missing_terms": [],
+              "source_text": "Thank you so much!",
+              "reviewed": false,
+              "edited": false
+            }
+          ],
+          "dub": {
+            "voices": {},
+            "clips": {}
+          },
+          "added_at": "2027-01-02T10:00:00.000Z"
+        },
+        "es": {
+          "lines": [
+            {
+              "id": "s1",
+              "text": "Bienvenidos a Golden Touch.",
+              "confidence": "high",
+              "note": null,
+              "missing_terms": [],
+              "source_text": "Welcome to Golden Touch.",
+              "reviewed": false,
+              "edited": false
+            },
+            {
+              "id": "s2",
+              "text": "Nuestra Whipped Shea Butter cuesta 25 d\u00f3lares.",
+              "confidence": "high",
+              "note": null,
+              "missing_terms": [],
+              "source_text": "Our Whipped Shea Butter costs 25 dollars.",
+              "reviewed": false,
+              "edited": false
+            },
+            {
+              "id": "s3",
+              "text": "\u00a1Muchas gracias!",
+              "confidence": "high",
+              "note": null,
+              "missing_terms": [],
+              "source_text": "Thank you so much!",
+              "reviewed": false,
+              "edited": false
+            }
+          ],
+          "dub": {
+            "voices": {
+              "speaker_0": {
+                "type": "stock",
+                "voice_id": "voiceAAAAAAAA",
+                "name": "Aria"
+              },
+              "speaker_1": {
+                "type": "stock",
+                "voice_id": "voiceBBBBBBBB",
+                "name": "Kofi"
+              }
+            },
+            "clips": {}
+          },
+          "added_at": "2027-01-02T10:00:00.000Z"
+        }
+      },
+      "last_exported_at": null,
+      "updated_date": "2027-01-02T10:00:00.000Z"
+    }
+  },
+  "saveLocalization": {
+    "localization": {
+      "id": "loc_1",
+      "project_id": "proj_1",
+      "title": "Winter launch",
+      "source_asset_id": "a_vid",
+      "source_language": "en",
+      "speakers": [
+        {
+          "id": "speaker_0",
+          "name": "Ama",
+          "consent_id": "c_ama",
+          "preserved_voice_id": null,
+          "preserved_at": null
+        },
+        {
+          "id": "speaker_1",
+          "name": "Kofi",
+          "consent_id": null,
+          "preserved_voice_id": null,
+          "preserved_at": null
+        }
+      ],
+      "segments": [
+        {
+          "id": "s1",
+          "start": 0,
+          "end": 1.55,
+          "speaker": "speaker_0",
+          "text": "Welcome to Golden Touch.",
+          "confidence": 0.97,
+          "unsure": [],
+          "reviewed": false
+        },
+        {
+          "id": "s2",
+          "start": 2.5,
+          "end": 5.25,
+          "speaker": "speaker_0",
+          "text": "Our Whipped Shea Butter costs 25 dollars.",
+          "confidence": 0.86,
+          "unsure": [
+            "Shea"
+          ],
+          "reviewed": true
+        },
+        {
+          "id": "s3",
+          "start": 6,
+          "end": 7.35,
+          "speaker": "speaker_1",
+          "text": "Thank you so much!",
+          "confidence": 0.95,
+          "unsure": [],
+          "reviewed": false
+        }
+      ],
+      "variants": {
+        "fr": {
+          "lines": [
+            {
+              "id": "s1",
+              "text": "Bienvenue chez Golden Touch.",
+              "confidence": "high",
+              "note": null,
+              "missing_terms": [],
+              "source_text": "Welcome to Golden Touch.",
+              "reviewed": false,
+              "edited": false
+            },
+            {
+              "id": "s2",
+              "text": "Notre beurre de karit\u00e9 fouett\u00e9 co\u00fbte 25 dollars.",
+              "confidence": "high",
+              "note": null,
+              "missing_terms": [
+                "Whipped Shea Butter"
+              ],
+              "source_text": "Our Whipped Shea Butter costs 25 dollars.",
+              "reviewed": false,
+              "edited": false
+            },
+            {
+              "id": "s3",
+              "text": "Merci beaucoup !",
+              "confidence": "high",
+              "note": null,
+              "missing_terms": [],
+              "source_text": "Thank you so much!",
+              "reviewed": false,
+              "edited": false
+            }
+          ],
+          "dub": {
+            "voices": {},
+            "clips": {}
+          },
+          "added_at": "2027-01-02T10:00:00.000Z"
+        },
+        "es": {
+          "lines": [
+            {
+              "id": "s1",
+              "text": "Bienvenidos a Golden Touch.",
+              "confidence": "high",
+              "note": null,
+              "missing_terms": [],
+              "source_text": "Welcome to Golden Touch.",
+              "reviewed": false,
+              "edited": false
+            },
+            {
+              "id": "s2",
+              "text": "Nuestra Whipped Shea Butter cuesta 25 d\u00f3lares.",
+              "confidence": "high",
+              "note": null,
+              "missing_terms": [],
+              "source_text": "Our Whipped Shea Butter costs 25 dollars.",
+              "reviewed": false,
+              "edited": false
+            },
+            {
+              "id": "s3",
+              "text": "\u00a1Muchas gracias!",
+              "confidence": "high",
+              "note": null,
+              "missing_terms": [],
+              "source_text": "Thank you so much!",
+              "reviewed": false,
+              "edited": false
+            }
+          ],
+          "dub": {
+            "voices": {
+              "speaker_0": {
+                "type": "stock",
+                "voice_id": "voiceAAAAAAAA",
+                "name": "Aria"
+              },
+              "speaker_1": {
+                "type": "stock",
+                "voice_id": "voiceBBBBBBBB",
+                "name": "Kofi"
+              }
+            },
+            "clips": {}
+          },
+          "added_at": "2027-01-02T10:00:00.000Z"
+        }
+      },
+      "last_exported_at": null,
+      "updated_date": "2027-01-02T10:00:00.000Z"
+    }
+  },
+  "estimateLocalize": {
+    "job": {
+      "id": "gen_loc_1",
+      "state": "estimated",
+      "count": 1,
+      "step": "translate",
+      "lang": "fr",
+      "estimated_credits": 2,
+      "charged_credits": null,
+      "remaining": 0,
+      "error_message": null
+    }
+  },
+  "prepareLanguageExport": {
+    "urls": {},
+    "seconds": 8,
+    "terms": [
+      "Whipped Shea Butter",
+      "Golden Touch"
+    ],
+    "target": {
+      "id": "social_video",
+      "lufs": -14,
+      "truePeak": -1
+    },
+    "at": "2027-01-02T12:00:00.000Z",
+    "workspaceName": "Golden Touch",
+    "exportedBy": "owner@example.com"
   }
 }

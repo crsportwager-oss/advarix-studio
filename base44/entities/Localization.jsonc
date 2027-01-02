@@ -1,0 +1,38 @@
+// Access: platform admins only. Workspace members reach this data through server functions
+// that check their membership and role first (see docs/BASE44_LAYOUT.md, "Access rules").
+{
+  "name": "Localization",
+  "type": "object",
+  "description": "A project's language versions (Section 29): the transcript of one video or recording, with speakers, and its translations, subtitles and dubbing per language.",
+  "properties": {
+    "tenant_id": { "type": "string", "description": "Workspace this record belongs to. Every server query must filter by this." },
+    "project_id": { "type": "string", "description": "Project it belongs to" },
+    "title": { "type": "string", "description": "Name, used in file names" },
+    "source_asset_id": { "type": "string", "description": "The video or recording transcribed" },
+    "source_language": { "type": "string", "description": "Language of the original, e.g. en" },
+    "speakers": {
+      "type": "array",
+      "description": "Speakers: { id, name, consent_id, preserved_voice_id, preserved_at }. A preserved voice needs the speaker's consent for dubbing in their voice.",
+      "items": { "type": "object" }
+    },
+    "segments": {
+      "type": "array",
+      "description": "Timed transcript lines: { id, start, end, speaker, text, confidence, unsure, reviewed, reviewed_by, reviewed_at }",
+      "items": { "type": "object" }
+    },
+    "variants": {
+      "type": "object",
+      "description": "Per language code: { lines: [{ id, text, confidence, note, missing_terms, source_text, reviewed, edited, reviewed_by, reviewed_at }], dub: { voices: { speakerId: { type: stock | preserved, voice_id, name } }, clips: { segmentId: { asset_id, text, seconds } } }, added_at }"
+    },
+    "last_exported_at": { "type": "string", "format": "date-time", "description": "When variants were last exported" },
+    "created_by": { "type": "string", "description": "Creator email" },
+    "updated_by": { "type": "string", "description": "Last editor email" }
+  },
+  "required": ["tenant_id", "project_id", "title"],
+  "rls": {
+    "create": { "user_condition": { "role": "admin" } },
+    "read": { "user_condition": { "role": "admin" } },
+    "update": { "user_condition": { "role": "admin" } },
+    "delete": { "user_condition": { "role": "admin" } }
+  }
+}

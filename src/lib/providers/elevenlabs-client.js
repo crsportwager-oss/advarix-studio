@@ -14,6 +14,7 @@ export const ELEVEN = {
   model: "eleven_multilingual_v2",
   outputFormat: "mp3_44100_128",
   musicModel: "music_v1",
+  transcribeModel: "scribe_v1",
   maxAudioBytes: 20 * 1024 * 1024,
   // Only stock voices: a cloned voice needs a consent check against the Rights records first.
   categories: new Set(["premade"]),
@@ -107,6 +108,57 @@ export function elevenLabsClient({ apiKey, fetchFn = fetch, sleep, now } = {}) {
         return r;
       }, retryOpts((e) => e?.kind !== "policy" && isSafeToRepeat(e)));
       return readAudio(res);
+    },
+
+    /**
+     * A word-level transcript with speakers (Section 29). From ElevenLabs' docs (January 2027): a multipart
+     * POST /v1/speech-to-text with model_id, source_url (an HTTPS link to the file), diarize and an optional
+     * language_code; the answer has language_code and words [{ text, start, end, type, speaker_id, logprob }].
+     * VERIFY WITH A REAL KEY: the "scribe_v1" model id, source_url (older docs say cloud_storage_url), and
+     * that words carry logprob (without it every word reads as certain, so nothing is flagged for review).
+     */
+    async transcribe({ sourceUrl, language = null, speakers = true }) {
+      const res = await withRetry(async () => {
+        const form = new FormData();
+        form.set("model_id", ELEVEN.transcribeModel);
+        form.set("source_url", sourceUrl);
+        form.set("diarize", speakers ? "true" : "false");
+        form.set("tag_audio_events", "false");
+        if (language) form.set("language_code", language);
+        const r = await fetchFn(`${ELEVEN.base}/v1/speech-to-text`, { method: "POST", headers: { "xi-api-key": apiKey }, body: form, signal: AbortSignal.timeout(600_000) });
+        if (!r.ok) throw await fail(r);
+        return r;
+      }, retryOpts((e) => e?.kind !== "policy" && isSafeToRepeat(e)));
+      const data = await res.json().catch(() => null);
+      if (!data || !Array.isArray(data.words)) throw tagFailure(new VoiceError("technical", "The transcription service returned nothing usable."), "empty_output");
+      return {
+        language: typeof data.language_code === "string" ? data.language_code.slice(0, 8) : null,
+        words: data.words.slice(0, 50_000).map((w) => ({ text: String(w?.text ?? ""), start: Number(w?.start) || 0, end: Number(w?.end) || 0, type: w?.type ?? "word", speaker_id: w?.speaker_id ?? null, logprob: Number.isFinite(w?.logprob) ? w.logprob : null })),
+      };
+    },
+
+    /**
+     * An instant voice clone from a consented recording (Section 29, dubbing in the speaker's own voice);
+     * returns its voice id. Multipart POST /v1/voices/add with name and files. Only called after the
+     * speaker's consent for dubbing in their voice has been checked.
+     */
+    async addVoice({ name, bytes, mime, description = "" }) {
+      const form = new FormData();
+      form.set("name", String(name).slice(0, 80));
+      form.set("description", String(description).slice(0, 400));
+      form.set("files", new Blob([bytes], { type: mime }), "sample");
+      const r = await fetchFn(`${ELEVEN.base}/v1/voices/add`, { method: "POST", headers: { "xi-api-key": apiKey }, body: form, signal: AbortSignal.timeout(120_000) });
+      if (!r.ok) throw await fail(r);
+      const data = await r.json().catch(() => ({}));
+      if (!data?.voice_id) throw new VoiceError("technical", "The voice service didn't return a voice.");
+      return { voiceId: String(data.voice_id), requiresVerification: data.requires_verification === true };
+    },
+
+    /** Delete a cloned voice (when consent ends, or on request). VERIFY WITH A REAL KEY: DELETE /v1/voices/{id}. */
+    async deleteVoice(voiceId) {
+      const r = await fetchFn(`${ELEVEN.base}/v1/voices/${encodeURIComponent(voiceId)}`, { method: "DELETE", headers: { "xi-api-key": apiKey }, signal: AbortSignal.timeout(30_000) });
+      if (!r.ok && r.status !== 404) throw await fail(r);
+      return { deleted: true };
     },
 
     /** Reads the text aloud; returns MP3 bytes. Repeated only when the request clearly wasn't carried out. */
