@@ -37,6 +37,8 @@ export const EXPORT_TABLES = {
   scripts: { entity: "Script", label: "Scripts" },
   script_versions: { entity: "ScriptVersion", label: "Script versions" },
   storyboards: { entity: "Storyboard", label: "Storyboards" },
+  characters: { entity: "Character", label: "Characters" },
+  identity_checks: { entity: "IdentityCheck", label: "Identity checks" },
   credit_purchases: { entity: "CreditPurchase", label: "Credit purchases" },
   subscriptions: { entity: "Subscription", label: "Subscriptions" },
   tax_records: { entity: "TaxRecord", label: "Tax records", drop: ["key"] },

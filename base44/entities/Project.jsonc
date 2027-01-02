@@ -48,6 +48,14 @@
       ],
       "default": "draft"
     },
+    "identity_threshold": {
+      "type": "number",
+      "description": "Highest identity drift (0-100) that passes for images made with a character (Section 23)"
+    },
+    "identity_max_corrections": {
+      "type": "number",
+      "description": "Corrective attempts allowed per image made with a character (0-3)"
+    },
     "max_approved_spend": {
       "type": "number",
       "description": "Maximum approved spend in credits (enforced by the ledger service)"

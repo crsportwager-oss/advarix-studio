@@ -927,7 +927,31 @@
         "description": "american, female, calm",
         "preview_url": null
       }
-    ]
+    ],
+    "characters": [
+      {
+        "id": "ch1",
+        "name": "Ama",
+        "locked_model_id": "base44.generate-image",
+        "references": 2,
+        "problems": []
+      },
+      {
+        "id": "ch2",
+        "name": "Kofi",
+        "locked_model_id": null,
+        "references": 1,
+        "problems": [
+          "kofi.jpg needs a current licence that allows commercial use.",
+          "Confirm you have the rights to use kofi.jpg for Kofi."
+        ]
+      }
+    ],
+    "identity": {
+      "threshold": 30,
+      "maxCorrections": 2,
+      "checkPrice": 2
+    }
   },
   "getCredits": {
     "connected": true,
@@ -5634,7 +5658,13 @@
         "credits": 720
       },
       "readyToAssemble": false
-    }
+    },
+    "characters": [
+      {
+        "id": "ch1",
+        "name": "Ama"
+      }
+    ]
   },
   "createStoryboard": {
     "storyboard": {
@@ -5729,5 +5759,273 @@
       "p1",
       "p3"
     ]
+  },
+  "getCharacters": {
+    "characters": [
+      {
+        "id": "ch1",
+        "name": "Ama",
+        "appearance": "Woman in her late 20s, dark brown skin, shoulder-length box braids",
+        "wardrobe": "White hoodie, gold hoops",
+        "expressions": "Confident",
+        "poses": "",
+        "personality": "Upbeat",
+        "voice_id": "v1",
+        "voice_name": "Aria",
+        "real_person": false,
+        "consent_record_id": null,
+        "consent_name": null,
+        "locked_model_id": "base44.generate-image",
+        "status": "active",
+        "references": [
+          {
+            "asset_id": "ref1",
+            "name": "ama-front.jpg",
+            "url": "https://example.com/ama-front.jpg",
+            "licensed": true,
+            "confirmed": true,
+            "confirmed_at": "2027-01-01T10:00:00.000Z"
+          },
+          {
+            "asset_id": "ref2",
+            "name": "ama-side.jpg",
+            "url": "https://example.com/ama-side.jpg",
+            "licensed": true,
+            "confirmed": true,
+            "confirmed_at": "2027-01-01T10:00:00.000Z"
+          }
+        ],
+        "problems": [],
+        "updated_date": "2027-01-02T09:00:00.000Z"
+      },
+      {
+        "id": "ch2",
+        "name": "Kofi",
+        "appearance": "Man in his 40s",
+        "wardrobe": "",
+        "expressions": "",
+        "poses": "",
+        "personality": "",
+        "voice_id": null,
+        "voice_name": null,
+        "real_person": true,
+        "consent_record_id": "cr1",
+        "consent_name": "Kofi Boateng",
+        "locked_model_id": null,
+        "status": "active",
+        "references": [
+          {
+            "asset_id": "ref3",
+            "name": "kofi.jpg",
+            "url": "https://example.com/kofi.jpg",
+            "licensed": false,
+            "confirmed": false,
+            "confirmed_at": null
+          }
+        ],
+        "problems": [
+          "kofi.jpg needs a current licence that allows commercial use.",
+          "Confirm you have the rights to use kofi.jpg for Kofi."
+        ],
+        "updated_date": "2027-01-01T09:00:00.000Z"
+      }
+    ],
+    "images": [
+      {
+        "id": "ref1",
+        "name": "ama-front.jpg",
+        "url": "https://example.com/ama-front.jpg",
+        "licensed": true
+      },
+      {
+        "id": "ref2",
+        "name": "ama-side.jpg",
+        "url": "https://example.com/ama-side.jpg",
+        "licensed": true
+      },
+      {
+        "id": "img9",
+        "name": "new-photo.jpg",
+        "url": "https://example.com/new-photo.jpg",
+        "licensed": true
+      },
+      {
+        "id": "ref3",
+        "name": "kofi.jpg",
+        "url": "https://example.com/kofi.jpg",
+        "licensed": false
+      }
+    ],
+    "consents": [
+      {
+        "id": "cr1",
+        "subject_name": "Kofi Boateng"
+      }
+    ],
+    "reviews": [
+      {
+        "id": "ic1",
+        "character_id": "ch1",
+        "project_id": "p1",
+        "generation_id": "g1",
+        "asset_id": "out1",
+        "url": "https://example.com/out1.png",
+        "output": 0,
+        "attempt": 2,
+        "drift": 45,
+        "threshold": 30,
+        "differences": [
+          "Braids are shorter",
+          "Hoodie is grey"
+        ],
+        "state": "review",
+        "reviewed_at": null,
+        "review_note": "",
+        "created_date": "2027-01-02T10:00:00.000Z"
+      }
+    ],
+    "checkPrice": 2,
+    "voices": [
+      {
+        "id": "v1",
+        "name": "Aria"
+      },
+      {
+        "id": "v2",
+        "name": "Roger"
+      }
+    ],
+    "canEdit": true,
+    "canReview": true
+  },
+  "getCharacterHistory": {
+    "checks": [
+      {
+        "id": "ic0",
+        "character_id": "ch1",
+        "project_id": "p1",
+        "generation_id": "g1",
+        "asset_id": "out1",
+        "url": "https://example.com/out1.png",
+        "output": 0,
+        "attempt": 0,
+        "drift": 70,
+        "threshold": 30,
+        "differences": [
+          "Braids are shorter",
+          "Hoodie is grey"
+        ],
+        "state": "superseded",
+        "reviewed_at": null,
+        "review_note": "",
+        "created_date": "2027-01-02T10:00:00.000Z"
+      },
+      {
+        "id": "ic1",
+        "character_id": "ch1",
+        "project_id": "p1",
+        "generation_id": "g1",
+        "asset_id": "out1",
+        "url": "https://example.com/out1.png",
+        "output": 0,
+        "attempt": 2,
+        "drift": 45,
+        "threshold": 30,
+        "differences": [
+          "Braids are shorter",
+          "Hoodie is grey"
+        ],
+        "state": "review",
+        "reviewed_at": null,
+        "review_note": "",
+        "created_date": "2027-01-02T10:00:00.000Z"
+      },
+      {
+        "id": "ic3",
+        "character_id": "ch1",
+        "project_id": "p1",
+        "generation_id": "g1",
+        "asset_id": "out1",
+        "url": "https://example.com/out1.png",
+        "output": 0,
+        "attempt": 0,
+        "drift": 12,
+        "threshold": 30,
+        "differences": [],
+        "state": "passed",
+        "reviewed_at": null,
+        "review_note": "",
+        "created_date": "2027-01-02T10:00:00.000Z"
+      }
+    ]
+  },
+  "saveCharacter": {
+    "character": {
+      "id": "ch1",
+      "name": "Ama",
+      "appearance": "Woman in her late 20s, dark brown skin, shoulder-length box braids",
+      "wardrobe": "White hoodie, gold hoops",
+      "expressions": "Confident",
+      "poses": "",
+      "personality": "Upbeat",
+      "voice_id": "v1",
+      "voice_name": "Aria",
+      "real_person": false,
+      "consent_record_id": null,
+      "consent_name": null,
+      "locked_model_id": "base44.generate-image",
+      "status": "active",
+      "references": [
+        {
+          "asset_id": "ref1",
+          "name": "ama-front.jpg",
+          "url": "https://example.com/ama-front.jpg",
+          "licensed": true,
+          "confirmed": true,
+          "confirmed_at": "2027-01-01T10:00:00.000Z"
+        },
+        {
+          "asset_id": "ref2",
+          "name": "ama-side.jpg",
+          "url": "https://example.com/ama-side.jpg",
+          "licensed": true,
+          "confirmed": true,
+          "confirmed_at": "2027-01-01T10:00:00.000Z"
+        }
+      ],
+      "problems": [],
+      "updated_date": "2027-01-02T09:00:00.000Z"
+    }
+  },
+  "setCharacterArchived": {
+    "ok": true
+  },
+  "reviewIdentityCheck": {
+    "check": {
+      "id": "ic1",
+      "character_id": "ch1",
+      "project_id": "p1",
+      "generation_id": "g1",
+      "asset_id": "out1",
+      "url": "https://example.com/out1.png",
+      "output": 0,
+      "attempt": 2,
+      "drift": 45,
+      "threshold": 30,
+      "differences": [
+        "Braids are shorter",
+        "Hoodie is grey"
+      ],
+      "state": "approved",
+      "reviewed_at": null,
+      "review_note": "",
+      "created_date": "2027-01-02T10:00:00.000Z"
+    }
+  },
+  "updateIdentitySettings": {
+    "settings": {
+      "threshold": 25,
+      "maxCorrections": 1
+    }
   }
 }

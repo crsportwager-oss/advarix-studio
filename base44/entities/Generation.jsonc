@@ -29,6 +29,38 @@
       "type": "string",
       "description": "Text the brand kit added to the description sent to the model; empty if not used"
     },
+    "character_id": {
+      "type": "string",
+      "description": "Character the images are made with"
+    },
+    "check_job_id": {
+      "type": "string",
+      "description": "Ledger job for the identity checks"
+    },
+    "check_estimated_credits": {
+      "type": "number",
+      "description": "Worst-case credits for the identity checks"
+    },
+    "check_charged_credits": {
+      "type": "number",
+      "description": "Credits charged for the identity checks"
+    },
+    "identity_threshold": {
+      "type": "number",
+      "description": "The drift limit used"
+    },
+    "identity_max_corrections": {
+      "type": "number",
+      "description": "Corrections allowed per image"
+    },
+    "confirm_model_change": {
+      "type": "boolean",
+      "description": "The member confirmed making the character with a different model"
+    },
+    "identity_summary": {
+      "type": "object",
+      "description": "Counts of the identity results: { passed, review, unscored, corrections }"
+    },
     "storyboard_id": {
       "type": "string",
       "description": "Storyboard whose panel this job renders"

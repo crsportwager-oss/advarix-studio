@@ -3,6 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { AlertTriangle, CheckCircle2, Clapperboard, Coins, Columns2, Image as ImageIcon, Loader2, Mic, Sparkles, UserRound } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
+import { CharacterPicker, IdentityPriceNote } from "@/components/studio/CharacterParts";
 import { CompareDialog, ExportMenu, PresetPicker } from "@/components/studio/ImageStudioParts";
 import { EmptyState, ErrorState, Loading, formatDate, friendlyError } from "@/components/studio/parts";
 import { Badge } from "@/components/ui/badge";
@@ -36,7 +37,7 @@ export function GeneratePanel({ tenantId, projectId }) {
     refetchInterval: (q) => (q.state.data?.generations ?? []).some((g) => g.kind === "video" && g.state === "running") ? 10_000 : false,
   });
   const queryClient = useQueryClient();
-  const [form, setForm] = useState({ modelId: null, prompt: "", count: 1, ratio: "landscape", voiceId: "", references: [], person: false, consentId: "", brandStyle: true, presetId: null });
+  const [form, setForm] = useState({ modelId: null, prompt: "", count: 1, ratio: "landscape", voiceId: "", references: [], person: false, consentId: "", brandStyle: true, presetId: null, characterId: null, confirmModelChange: false });
   const [compareIds, setCompareIds] = useState([]);
   const [comparing, setComparing] = useState(false);
   const [pending, setPending] = useState(null); // the estimate waiting for approval
@@ -52,6 +53,7 @@ export function GeneratePanel({ tenantId, projectId }) {
         referenceAssetIds: isVoice ? [] : form.references, consentId: form.person && !isVoice ? form.consentId || null : null,
         useBrandStyle: Boolean(brand?.style) && form.brandStyle && !isVoice,
         presetId: hasPresets ? form.presetId : null,
+        characterId: isImage ? form.characterId : null, confirmModelChange: isImage && form.confirmModelChange,
         idempotencyKey: crypto.randomUUID(),
       },
     }),
@@ -79,20 +81,25 @@ export function GeneratePanel({ tenantId, projectId }) {
 
   if (options.isPending) return <Loading />;
   if (options.error) return <ErrorState error={options.error} onRetry={options.refetch} />;
-  const { models, balance, billing, references, consents, canRun, brand, voices } = options.data;
+  const { models, balance, billing, references, consents, canRun, brand, voices, characters = [], identity = null } = options.data;
   const model = models.find((m) => m.id === form.modelId) ?? models[0];
   const isVideo = model.kind === "video";
   const isVoice = model.kind === "voice";
+  const isImage = model.kind === "image";
+  const character = isImage ? characters.find((c) => c.id === form.characterId) ?? null : null;
+  const characterOk = !character || (character.problems.length === 0 && identity?.checkPrice != null && (!character.locked_model_id || character.locked_model_id === model.id || form.confirmModelChange));
   const hasPresets = supports(model, "presets");
   const units = isVoice ? voiceUnits(form.prompt) : form.count;
   const chosenVoice = isVoice ? (voices ?? []).find((v) => v.id === form.voiceId) : null;
-  const chooseModel = (m) => setForm((f) => ({ ...f, modelId: m.id, count: m.durations ? m.durations[0] : 1, references: [], presetId: null }));
+  const chooseModel = (m) => setForm((f) => ({ ...f, modelId: m.id, count: m.durations ? m.durations[0] : 1, references: [], presetId: null, confirmModelChange: false }));
   const priced = model.credits_per_unit != null;
-  const worstCase = priced ? model.credits_per_unit * units : null;
+  // With a character, every image may be remade and each attempt is checked, all within the approved price.
+  const attempts = character && identity ? units * (1 + identity.maxCorrections) : units;
+  const worstCase = priced ? model.credits_per_unit * attempts + (character && identity?.checkPrice != null ? identity.checkPrice * attempts : 0) : null;
   const promptOk = form.prompt.trim().length >= PROMPT_MIN;
   const personOk = isVoice || !form.person || form.consentId;
   const voiceOk = !isVoice || Boolean(chosenVoice);
-  const canEstimate = canRun && billing === "connected" && priced && promptOk && personOk && voiceOk && !pending && !approve.isPending;
+  const canEstimate = canRun && billing === "connected" && priced && promptOk && personOk && voiceOk && characterOk && !pending && !approve.isPending;
   const toggleRef = (rid) => set("references")(form.references.includes(rid) ? form.references.filter((x) => x !== rid) : form.references.length >= model.maxReferences ? form.references : [...form.references, rid]);
   const outputsById = new Map((history.data?.outputs ?? []).map((o) => [o.id, o]));
   const comparable = (g) => g.kind === "image" && g.output_asset_ids.length > 0;
@@ -198,6 +205,12 @@ export function GeneratePanel({ tenantId, projectId }) {
             </div>
             )}
 
+            {isImage && identity && (
+              <CharacterPicker tenantId={tenantId} projectId={projectId} characters={characters} identity={identity} modelId={model.id} canEdit={canRun}
+                value={form.characterId} onChange={(v) => setForm((f) => ({ ...f, characterId: v, confirmModelChange: false }))}
+                confirmChange={form.confirmModelChange} onConfirmChange={set("confirmModelChange")} />
+            )}
+
             {!isVoice && (<>
             <div className="space-y-2">
               <Label>{isVideo ? <>Start from an image <span className="font-normal text-muted-foreground">(optional)</span></> : <>Reference images <span className="font-normal text-muted-foreground">(optional, up to {model.maxReferences})</span></>}</Label>
@@ -256,6 +269,7 @@ export function GeneratePanel({ tenantId, projectId }) {
             </dl>
             {pending.preset_text && <p className="mt-3 text-xs text-muted-foreground">Includes the {pending.preset_label} preset: {pending.preset_text}</p>}
             {pending.brand_style && <p className="mt-3 text-xs text-muted-foreground">Includes the brand style: {pending.brand_style}</p>}
+            {pending.identity && <IdentityPriceNote identity={pending.identity} className="mt-3" />}
             <p className="mt-3 text-xs text-muted-foreground">{isVoice ? `You're charged only if the voice-over is delivered. It's priced by script length: ${units} × 100 characters.` : isVideo ? "You're charged only if the video is delivered. Videos take a few minutes; you can leave this page while it's made." : "You're charged only for images that are delivered."} If the service fails or refuses the request, you aren't charged.</p>
             {balance && balance.available < pending.estimated_credits && (
               <p className="mt-2 text-sm text-amber-400">Your balance is too low for this job. <Link to="/w/$tenantId/credits" params={{ tenantId }} className="text-primary underline underline-offset-2 hover:decoration-2">Add credits</Link> or {isVoice ? "shorten the script" : isVideo ? "make a shorter video" : "make fewer images"}.</p>
@@ -313,6 +327,7 @@ export function GeneratePanel({ tenantId, projectId }) {
                   </div>
                 )}
                 {g.kind === "video" && g.state === "running" && <p className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground"><Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" /> Making your video. This page checks every few seconds.</p>}
+                {g.identity_summary && <IdentityLine tenantId={tenantId} summary={g.identity_summary} />}
                 {g.error_message && <p className="mt-1 text-xs text-amber-400">{g.error_message}</p>}
               </li>
             ))}
@@ -349,6 +364,7 @@ function ResultCard({ tenantId, generation: g, outputsById }) {
         <span className="text-sm text-muted-foreground">{credits(g.charged_credits)} charged</span>
       </div>
       {g.error_message && <p className="mt-1 text-sm text-amber-400">{g.error_message}</p>}
+      {g.identity_summary && <IdentityLine tenantId={tenantId} summary={g.identity_summary} />}
       {imgs.length > 0 && (
         <div className="mt-4 grid grid-cols-2 gap-3">
           {imgs.map((o) => o.preview_url && (o.type === "audio"
@@ -365,6 +381,15 @@ function ResultCard({ tenantId, generation: g, outputsById }) {
       )}
       {g.output_asset_ids.length > 0 && <p className="mt-3 text-xs text-muted-foreground">Saved to this project's assets. The model's commercial-use terms aren't confirmed yet, so these have no licence recorded.</p>}
     </div>
+  );
+}
+
+function IdentityLine({ tenantId, summary: s }) {
+  return (
+    <p className="mt-1 text-xs text-muted-foreground">
+      Identity: {s.passed} within the drift limit{s.review ? ` · ${s.review} need${s.review === 1 ? "s" : ""} review` : ""}{s.corrections ? ` · ${s.corrections} correction${s.corrections === 1 ? "" : "s"} made` : ""}.
+      {s.review > 0 && <> <Link to="/w/$tenantId/characters" params={{ tenantId }} className="text-primary underline underline-offset-2 hover:decoration-2">Review</Link></>}
+    </p>
   );
 }
 

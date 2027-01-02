@@ -51,7 +51,7 @@ export async function panelRequest({ entities, workspace, project, storyboardId,
   const link = { storyboard_id: storyboard.id, panel_id: panel.id, panel_stage: stage, panel_revision: panel.revision, skip_approval: stage === "final" && skipApproval };
 
   if (stage === "preview") {
-    return { modelId: PREVIEW_MODEL, prompt: panelPrompt(panel, "preview", 2000, scene), count: 1, ratio: null, referenceAssetIds: panel.character_asset_ids ?? [], link };
+    return { modelId: PREVIEW_MODEL, prompt: panelPrompt(panel, "preview", 2000, scene), count: 1, ratio: null, referenceAssetIds: panel.character_asset_ids ?? [], characterId: panel.character_id ?? null, link };
   }
   const why = finalRenderBlock(panel, { skipApproval });
   if (why) throw blocked(why);

@@ -36,6 +36,7 @@ const panelInput = z.object({
   audio: z.string().max(PANEL_LIMITS.audio).default(""),
   depends_on: z.array(panelId).max(PANEL_LIMITS.dependsOn).default([]),
   transition: z.enum(Object.keys(TRANSITIONS)).default("cut"),
+  character_id: id.nullable().default(null),
 });
 
 const sceneInput = z.object({
@@ -159,6 +160,7 @@ export const getStoryboard = createServerFn({ method: "GET" })
     }));
 
     // Images in the project that can be chosen as character references.
+    const characters = (await entities.Character.filter({ tenant_id: workspace.id, status: "active" }, "name", 100)).map((c) => ({ id: c.id, name: c.name }));
     const images = (await entities.Asset.filter({ tenant_id: workspace.id, project_id: board.project_id, type: "image", status: "ready" }, "-created_date", 100)).filter((a) => !isEvidence(a)).slice(0, 48);
     const references = await Promise.all(images.map(async (a) => ({ id: a.id, name: a.name, url: await signedUrl(context, a, 3600), usable: await usableForReference(entities, workspace, a) })));
 
@@ -180,7 +182,7 @@ export const getStoryboard = createServerFn({ method: "GET" })
       schedule: productionSchedule(board, byPanel, finalPrice),
       script: scriptInfo,
       prices: { preview: priceOf(PREVIEW_MODEL), finalPerSecond: finalPrice },
-      videoOn, balance, billing, references,
+      videoOn, balance, billing, references, characters,
       canRun: CAN.edit.includes(membership.role),
       canApprove: APPROVE_ROLES.includes(membership.role),
     };
@@ -226,6 +228,10 @@ export const savePanel = createServerFn({ method: "POST" })
     const stored = await ownBoard(entities, workspace, data.storyboardId);
     const board = { ...stored, ...ensureScenes(stored) };
     const panels = board.panels;
+    if (data.panel.character_id) {
+      const c = await getOwned(entities, "Character", data.panel.character_id, workspace.id);
+      if (c.status === "archived") throw invalid(`${c.name} is archived. Restore the character or choose another.`);
+    }
     if (data.panel.scene_id && !board.scenes.some((x) => x.id === data.panel.scene_id)) throw invalid("That scene isn't in this storyboard any more.");
     for (const d of data.panel.depends_on) {
       if (!panels.some((p) => p.id === d) || d === data.panel.id) throw invalid("A shot can only continue from another shot in this storyboard.");

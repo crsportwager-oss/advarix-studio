@@ -73,7 +73,24 @@ export const MODELS = [
     // Used in the Scripts tab, not the Create tab. Runs once the ledger has a price for it; set launched
     // after the owner's first real script job on the live app.
     launched: false,
+  },  {
+    id: "base44.identity-check",
+    kind: "identity",
+    label: "Identity check",
+    description: "Compares an image made with a character against the character's reference images and scores how far it drifts.",
+    // One check per image made with a character, corrections included.
+    unit: "check",
+    unitLabel: "identity check",
+    maxCount: 16,
+    maxReferences: 4,
+    capabilities: { presets: false, ratios: false, resolution: false, seed: false, exportFormats: [] },
+    provider: "Base44 AI gateway (automatic model, image input)",
+    termsVerified: false,
+    // Runs inside character image jobs, not on its own. Needs a price; set launched after the owner's
+    // first real character job on the live app confirms the gateway reads images.
+    launched: false,
   },
+
 ];
 
 /** A voice job's size in units: its script length in hundreds of characters, rounded up. */

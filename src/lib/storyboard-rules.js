@@ -38,6 +38,8 @@ export function cleanPanel(input, makeId = newId) {
     audio: String(input?.audio ?? "").trim().slice(0, PANEL_LIMITS.audio),
     depends_on: Array.isArray(input?.depends_on) ? [...new Set(input.depends_on.filter((x) => typeof x === "string" && /^[A-Za-z0-9_-]{1,40}$/.test(x)))].slice(0, PANEL_LIMITS.dependsOn) : [],
     transition: Object.hasOwn(TRANSITIONS, input?.transition) ? input.transition : "cut",
+    // A workspace character (Section 23): its references and profile go into the preview, which is checked for drift.
+    character_id: typeof input?.character_id === "string" && /^[A-Za-z0-9_-]{1,100}$/.test(input.character_id) ? input.character_id : null,
   };
   p.depends_on = p.depends_on.filter((x) => x !== p.id);
   for (const f of PANEL_TEXT_FIELDS) p[f] = f === "dialogue" || f === "description" ? String(input?.[f] ?? "").trim().slice(0, PANEL_LIMITS[f]) : clip(input?.[f], PANEL_LIMITS[f]);
@@ -46,7 +48,7 @@ export function cleanPanel(input, makeId = newId) {
 
 /** Whether what a panel shows changed (which withdraws its approval and dates its preview). */
 export const panelChanged = (before, after) =>
-  !before || (before.scene_id ?? null) !== (after.scene_id ?? null) || PANEL_TEXT_FIELDS.some((f) => (before[f] ?? "") !== (after[f] ?? "")) || before.duration_seconds !== after.duration_seconds ||
+  !before || (before.scene_id ?? null) !== (after.scene_id ?? null) || (before.character_id ?? null) !== (after.character_id ?? null) || PANEL_TEXT_FIELDS.some((f) => (before[f] ?? "") !== (after[f] ?? "")) || before.duration_seconds !== after.duration_seconds ||
   JSON.stringify(before.character_asset_ids ?? []) !== JSON.stringify(after.character_asset_ids ?? []);
 
 /** The saved panel: a new revision when its content changed, and then no longer approved. */
