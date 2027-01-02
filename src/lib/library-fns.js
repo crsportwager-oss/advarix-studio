@@ -6,6 +6,8 @@ import { logActivity } from "@/lib/activity.server";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth-middleware";
 import { findBannedTerms } from "@/lib/brand-check";
+import { detectFileType } from "@/lib/file-types";
+import { EXPORT_MAX_BYTES } from "@/lib/image-export";
 import { isEvidence, signedUrl, storeUpload } from "@/lib/uploads.server";
 import { AccessError, CAN, getOwned, normalizeEmail, requireWorkspaceRole } from "@/lib/workspace.server";
 
@@ -281,6 +283,33 @@ export const getAssetLink = createServerFn({ method: "GET" })
     const url = await signedUrl(context, asset, DOWNLOAD_SECONDS);
     if (!url) throw new AccessError("The file can't be opened right now. Please try again.", 503);
     return { url, expires_in: DOWNLOAD_SECONDS };
+  });
+
+/**
+ * An image's bytes, for saving as PNG, JPEG or WebP in the browser (Section 16). Read through the
+ * server so the browser never depends on the storage host allowing cross-site reads. Every member can
+ * download, as with getAssetLink. Images only, and at most EXPORT_MAX_BYTES.
+ */
+export const getImageForExport = createServerFn({ method: "GET" })
+  .middleware([requireUser])
+  .validator(z.object({ tenantId: id, assetId: id }))
+  .handler(async ({ data, context }) => {
+    const { entities, workspace } = await requireWorkspaceRole(context, data.tenantId);
+    const asset = await getOwned(entities, "Asset", data.assetId, workspace.id);
+    if (asset.status !== "ready" || isEvidence(asset) || asset.type !== "image") throw new AccessError("Not found.", 404);
+    const tooBig = new AccessError(`This image is over ${EXPORT_MAX_BYTES / 1024 / 1024} MB, so it can only be downloaded as it is, from the asset library.`, 413);
+    if ((asset.size_bytes ?? 0) > EXPORT_MAX_BYTES) throw tooBig;
+    const url = await signedUrl(context, asset, DOWNLOAD_SECONDS);
+    const res = url ? await fetch(url, { signal: AbortSignal.timeout(60_000) }).catch(() => null) : null;
+    if (!res?.ok) throw new AccessError("The file can't be opened right now. Please try again.", 503);
+    const buf = await res.arrayBuffer();
+    if (buf.byteLength > EXPORT_MAX_BYTES) throw tooBig;
+    const kind = detectFileType(new Uint8Array(buf, 0, Math.min(64, buf.byteLength)));
+    if (kind?.type !== "image") throw new AccessError("This file isn't an image.", 415);
+    const bytes = new Uint8Array(buf);
+    let bin = "";
+    for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+    return { name: asset.name, mime: kind.mime, base64: btoa(bin) };
   });
 
 // ───────────────────────────── collections ─────────────────────────────

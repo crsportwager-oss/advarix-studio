@@ -15,5 +15,5 @@ export function brandStyleText(brand) {
   return parts.join(" ");
 }
 
-/** The full description the image model receives. */
-export const composePrompt = (prompt, style) => [String(prompt ?? "").trim(), style].filter(Boolean).join("\n\n");
+/** The full description the model receives: the member's text, then each added part (preset, brand style). */
+export const composePrompt = (prompt, ...added) => [String(prompt ?? "").trim(), ...added].filter(Boolean).join("\n\n");
