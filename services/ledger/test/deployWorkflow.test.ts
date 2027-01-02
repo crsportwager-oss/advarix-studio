@@ -18,7 +18,7 @@ describe('Base44 deploy workflow', () => {
   });
   it('reads credentials only from GitHub settings, skips without them, and has read-only permissions', () => {
     expect(wf).toContain('BASE44_API_KEY: ${{ secrets.BASE44_API_KEY }}');
-    expect(wf).toContain('BASE44_APP_ID: ${{ vars.BASE44_APP_ID }}');
+    expect(wf).toContain('BASE44_APP_ID: ${{ vars.BASE44_APP_ID || secrets.BASE44_APP_ID }}');
     expect(wf).not.toMatch(/b44k_[A-Za-z0-9]{8,}/);
     expect(wf).toContain('echo "ready=false"');
     expect(wf).toMatch(/permissions:\s*\n\s*contents: read/);

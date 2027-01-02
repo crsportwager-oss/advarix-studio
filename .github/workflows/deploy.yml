@@ -30,13 +30,17 @@ jobs:
     environment: production
     env:
       BASE44_API_KEY: ${{ secrets.BASE44_API_KEY }}
-      BASE44_APP_ID: ${{ vars.BASE44_APP_ID }}
+      # The app ID isn't secret, so a variable is expected, but a secret of the same name works too.
+      BASE44_APP_ID: ${{ vars.BASE44_APP_ID || secrets.BASE44_APP_ID }}
     steps:
       - name: Check the deploy settings
         id: settings
         run: |
-          if [ -z "$BASE44_API_KEY" ] || [ -z "$BASE44_APP_ID" ]; then
-            echo "::notice::Not deploying: add the BASE44_API_KEY secret and the BASE44_APP_ID variable (docs/BASE44_SETUP.md, Deploy from GitHub)."
+          missing=""
+          [ -z "$BASE44_API_KEY" ] && missing="the BASE44_API_KEY secret"
+          [ -z "$BASE44_APP_ID" ] && missing="${missing:+$missing and }the BASE44_APP_ID variable"
+          if [ -n "$missing" ]; then
+            echo "::notice::Not deploying: GitHub doesn't have $missing for this repository (Settings > Secrets and variables > Actions; names must match exactly). See docs/BASE44_SETUP.md, Deploy from GitHub."
             echo "ready=false" >> "$GITHUB_OUTPUT"
           elif [ "${BASE44_API_KEY#b44k_}" = "$BASE44_API_KEY" ]; then
             echo "::error::BASE44_API_KEY must be a Base44 workspace API key (it starts with b44k_)."
