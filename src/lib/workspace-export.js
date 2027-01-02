@@ -38,6 +38,7 @@ export const EXPORT_TABLES = {
   script_versions: { entity: "ScriptVersion", label: "Script versions" },
   storyboards: { entity: "Storyboard", label: "Storyboards" },
   characters: { entity: "Character", label: "Characters" },
+  virtual_influencers: { entity: "VirtualInfluencer", label: "Virtual influencers" },
   identity_checks: { entity: "IdentityCheck", label: "Identity checks" },
   credit_purchases: { entity: "CreditPurchase", label: "Credit purchases" },
   subscriptions: { entity: "Subscription", label: "Subscriptions" },

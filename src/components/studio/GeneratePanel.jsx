@@ -29,7 +29,7 @@ const STATE_STYLE = {
 const credits = (n) => `${Number(n ?? 0).toLocaleString()} credit${n === 1 ? "" : "s"}`;
 const COMPARE_MAX = 4;
 
-export function GeneratePanel({ tenantId, projectId }) {
+export function GeneratePanel({ tenantId, projectId, initialCharacterId = null }) {
   const options = useQuery(createOptionsQuery(tenantId, projectId));
   // While a video is being made, check every 10 seconds; each check also moves the job forward.
   const history = useQuery({
@@ -37,7 +37,7 @@ export function GeneratePanel({ tenantId, projectId }) {
     refetchInterval: (q) => (q.state.data?.generations ?? []).some((g) => g.kind === "video" && g.state === "running") ? 10_000 : false,
   });
   const queryClient = useQueryClient();
-  const [form, setForm] = useState({ modelId: null, prompt: "", count: 1, ratio: "landscape", voiceId: "", references: [], person: false, consentId: "", brandStyle: true, presetId: null, characterId: null, confirmModelChange: false });
+  const [form, setForm] = useState({ modelId: null, prompt: "", count: 1, ratio: "landscape", voiceId: "", references: [], person: false, consentId: "", brandStyle: true, presetId: null, characterId: initialCharacterId, confirmModelChange: false });
   const [compareIds, setCompareIds] = useState([]);
   const [comparing, setComparing] = useState(false);
   const [pending, setPending] = useState(null); // the estimate waiting for approval

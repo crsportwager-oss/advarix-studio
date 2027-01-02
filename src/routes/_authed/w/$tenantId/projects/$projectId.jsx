@@ -27,7 +27,7 @@ const CREATE_ICONS = { image: ImageIcon, video: Clapperboard, voice: Mic };
 
 export const Route = createFileRoute("/_authed/w/$tenantId/projects/$projectId")({
   head: () => ({ meta: [{ title: "Project · Advarix Studio" }] }),
-  validateSearch: z.object({ tab: z.enum(["details", "brief", "create", "scripts", "storyboard", "assets", "ads", "review", "comments", "tasks"]).catch("details").default("details") }),
+  validateSearch: z.object({ tab: z.enum(["details", "brief", "create", "scripts", "storyboard", "assets", "ads", "review", "comments", "tasks"]).catch("details").default("details"), character: z.string().max(100).optional().catch(undefined) }),
   component: ProjectPage,
 });
 
@@ -35,7 +35,7 @@ const FIELDS = ["name", "brand_id", "mode", "tier", "max_approved_spend"];
 
 function ProjectPage() {
   const { tenantId, projectId } = Route.useParams();
-  const { tab } = Route.useSearch();
+  const { tab, character } = Route.useSearch();
   const navigate = useNavigate({ from: Route.fullPath });
   const { data, error, isPending, refetch } = useQuery(projectQuery(tenantId, projectId));
   const queryClient = useQueryClient();
@@ -128,7 +128,7 @@ function ProjectPage() {
           </div>
         </TabsContent>
         <TabsContent value="brief"><BriefPanel tenantId={tenantId} projectId={projectId} /></TabsContent>
-        <TabsContent value="create"><GeneratePanel tenantId={tenantId} projectId={projectId} /></TabsContent>
+        <TabsContent value="create"><GeneratePanel tenantId={tenantId} projectId={projectId} initialCharacterId={character ?? null} /></TabsContent>
         <TabsContent value="scripts"><ScriptsPanel tenantId={tenantId} projectId={projectId} /></TabsContent>
         <TabsContent value="storyboard"><StoryboardPanel tenantId={tenantId} projectId={projectId} /></TabsContent>
         <TabsContent value="assets"><AssetLibrary tenantId={tenantId} projectId={projectId} /></TabsContent>

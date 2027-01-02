@@ -5,6 +5,7 @@ import { getCreateOptions, listGenerations } from "@/lib/job-fns";
 import { getScript, getScriptsOverview } from "@/lib/script-fns";
 import { getStoryboard, getStoryboards } from "@/lib/storyboard-fns";
 import { getCharacterHistory, getCharacters } from "@/lib/character-fns";
+import { getInfluencers } from "@/lib/influencer-fns";
 import { getPlans, listPlansAdmin } from "@/lib/plan-fns";
 import { getBudgets } from "@/lib/budget-fns";
 import { getReview, listReviews } from "@/lib/review-fns";
@@ -117,5 +118,7 @@ export const storyboardQuery = (tenantId, storyboardId) =>
 // Characters page (Section 23).
 export const charactersQuery = (tenantId) =>
   queryOptions({ queryKey: ["ws", tenantId, "characters"], queryFn: () => getCharacters({ data: { tenantId } }) });
+export const influencersQuery = (tenantId) =>
+  queryOptions({ queryKey: ["ws", tenantId, "influencers"], queryFn: () => getInfluencers({ data: { tenantId } }) });
 export const characterHistoryQuery = (tenantId, characterId) =>
   queryOptions({ queryKey: ["ws", tenantId, "characters", "history", characterId], queryFn: () => getCharacterHistory({ data: { tenantId, characterId } }) });
