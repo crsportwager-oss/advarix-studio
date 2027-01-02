@@ -18,6 +18,9 @@ import { isEvidence, signedUrl, storeUpload } from "@/lib/uploads.server";
 import { AccessError, CAN, getOwned, normalizeEmail, requireWorkspaceRole } from "@/lib/workspace.server";
 import { ScreenError, screenText } from "@/lib/moderation";
 import { finalRenderStillAllowed, panelRequest } from "@/lib/storyboard.server";
+import { identitySummary, loadCharacter } from "@/lib/character.server";
+import { CHECK_MODEL, characterProblems, characterPrompt, correctivePrompt, identitySettings, modelLockProblem, worstCaseAttempts } from "@/lib/identity-rules";
+import { runCharacterJob } from "@/lib/identity-runner";
 import { moderation } from "@/lib/moderation.server";
 
 const id = z.string().min(1).max(100);
@@ -46,7 +49,11 @@ const view = (g) => ({
   id: g.id, project_id: g.project_id, model_id: g.model_id, prompt: g.prompt, brand_style: g.brand_style ?? "", count: g.count, state: g.state,
   preset_id: g.preset_id ?? null, preset_label: getPreset(g.preset_id)?.label ?? (g.preset_id ? "Retired preset" : null), preset_text: g.preset_text ?? "",
   reference_asset_ids: g.reference_asset_ids ?? [], consent_id: g.consent_id ?? null, output_asset_ids: g.output_asset_ids ?? [],
-  estimated_credits: g.estimated_credits ?? null, charged_credits: g.charged_credits ?? null,
+  // With a character, the price includes the identity checks (their own ledger job).
+  estimated_credits: g.estimated_credits == null ? null : g.estimated_credits + (g.check_estimated_credits ?? 0),
+  charged_credits: g.charged_credits == null ? null : g.charged_credits + (g.check_charged_credits ?? 0),
+  character_id: g.character_id ?? null, identity_summary: g.identity_summary ?? null,
+  identity: g.character_id ? { threshold: g.identity_threshold, maxCorrections: g.identity_max_corrections, imageCredits: g.estimated_credits ?? null, checkCredits: g.check_estimated_credits ?? null } : null,
   error_message: g.error_message ?? null, requested_by: g.requested_by, approved_by: g.approved_by ?? null,
   created_date: g.created_date, finished_at: g.finished_at ?? null,
   kind: getModel(g.model_id)?.kind ?? "image", ratio: g.ratio ?? null, voice_name: g.voice_name ?? null,
@@ -74,7 +81,7 @@ export const getCreateOptions = createServerFn({ method: "GET" })
     let balance = null;
     let billing = "connected";
     try {
-      [prices, balance] = await Promise.all([ledger.prices(offered.map((m) => m.id)), ledger.balance(workspace.id, email)]);
+      [prices, balance] = await Promise.all([ledger.prices([...offered.map((m) => m.id), CHECK_MODEL]), ledger.balance(workspace.id, email)]);
     } catch (error) {
       if (!isLedgerOffline(error)) throw error;
       billing = "offline";
@@ -104,6 +111,12 @@ export const getCreateOptions = createServerFn({ method: "GET" })
         .map((c) => ({ id: c.id, subject_name: c.subject_name, expires_at: c.expires_at ?? null })),
       canRun: CAN.edit.includes(membership.role),
       voices,
+      // Characters (Section 23), with what would stop each being used, and the project's identity settings.
+      characters: await Promise.all((await entities.Character.filter({ tenant_id: workspace.id, status: "active" }, "name", 100)).map(async (c) => ({
+        id: c.id, name: c.name, locked_model_id: c.locked_model_id ?? null, references: (c.references ?? []).length,
+        problems: characterProblems(await loadCharacter(entities, workspace, c.id)).map((p) => p.message),
+      }))),
+      identity: { ...identitySettings(project), checkPrice: prices.find((p) => p.provider_model_id === CHECK_MODEL)?.credits_per_unit ?? null },
     };
   });
 
@@ -122,6 +135,10 @@ export const estimateGeneration = createServerFn({ method: "POST" })
     presetId: z.string().max(40).nullable().default(null),
     ratio: z.enum(["landscape", "portrait"]).nullable().default(null),
     voiceId: z.string().max(100).nullable().default(null),
+    // Make the images with a character (Section 23): its references and profile go with the request,
+    // and every image is scored for identity drift and corrected within the approved credits.
+    characterId: id.nullable().default(null),
+    confirmModelChange: z.boolean().default(false),
     // A storyboard panel's preview or final render: the server builds the request from the stored panel.
     panel: z.object({
       storyboardId: id,
@@ -140,13 +157,17 @@ export const estimateGeneration = createServerFn({ method: "POST" })
     let link = {};
     if (input.panel) {
       const req = await panelRequest({ entities, workspace, project, ...input.panel });
-      data = { ...input, modelId: req.modelId, prompt: req.prompt, count: req.count, ratio: req.ratio, referenceAssetIds: req.referenceAssetIds, consentId: null, presetId: null, voiceId: null };
+      data = { ...input, modelId: req.modelId, prompt: req.prompt, count: req.count, ratio: req.ratio, referenceAssetIds: req.referenceAssetIds, consentId: null, presetId: null, voiceId: null, characterId: req.characterId ?? null };
       link = req.link;
     }
 
     const found = getModel(data.modelId);
     const model = found && CREATE_KINDS.has(found.kind) ? found : null;
-    const refs = [...new Set(data.referenceAssetIds)];
+    // A character's reference images go first, then the member's own, within the model's limit.
+    const who = data.characterId ? await loadCharacter(entities, workspace, data.characterId) : null;
+    const characterRefs = who ? who.references.filter((r) => r.asset).map((r) => r.asset.id) : [];
+    // With a character, its references come first and the member's are dropped past the model's limit.
+    const refs = [...new Set([...characterRefs, ...data.referenceAssetIds])].slice(0, who ? (found?.maxReferences ?? 4) : undefined);
     const ctx = await loadRequestContext(entities, workspace, project, { referenceAssetIds: refs, consentId: data.consentId });
     const isVoice = model?.kind === "voice";
     // The brand's image style describes pictures, so it isn't added to a voice-over script.
@@ -164,20 +185,42 @@ export const estimateGeneration = createServerFn({ method: "POST" })
       if (!voice) throw requestBlocked([{ code: "VALIDATION_FAILED", message: "That voice isn't available. Choose another." }]);
     }
     const problems = checkGenerationRequest({ model, prompt: data.prompt, count, brandStyle, presetId: data.presetId, presetText, ratio, voiceId: voice?.id ?? null, ...ctx });
+    const identity = who ? identitySettings(project) : null;
+    let checkPrice = null;
+    if (who) {
+      if (model && model.kind !== "image") problems.push({ code: "VALIDATION_FAILED", message: "Characters can be used for images only, for now." });
+      problems.push(...characterProblems(who));
+      const locked = model && modelLockProblem(who.character, model.id, data.confirmModelChange);
+      if (locked) problems.push(locked);
+      // The identity check needs a price before a character can be used.
+      checkPrice = (await ledger.prices([CHECK_MODEL]).catch(() => []))[0]?.credits_per_unit ?? null;
+      if (checkPrice == null) problems.push({ code: "VALIDATION_FAILED", message: "Identity checks aren't switched on yet, so characters can't be used. An admin sets their price in Admin › Model prices." });
+    }
     if (problems.length) throw requestBlocked(problems);
     // The moderation service reads the request too, before anything is priced (Section 30).
-    const screened = await screenText({ client: moderation(), texts: [data.prompt, presetText, brandStyle].filter(Boolean) });
+    const screened = await screenText({ client: moderation(), texts: [data.prompt, presetText, brandStyle, who ? characterPrompt(who.character) : ""].filter(Boolean) });
     if (screened.problems[0]?.code === "MODERATION_UNAVAILABLE") throw new AccessError(screened.problems[0].message, 503);
     if (screened.problems.length) throw requestBlocked(screened.problems);
 
     const email = normalizeEmail(context.user.email);
+    // With a character, the worst case is every image with all its corrections, each checked; the
+    // expected case is one try per image. Both are reserved on approval, and only what's used is charged.
+    const worst = identity ? worstCaseAttempts(count, identity.maxCorrections) : count;
     const job = await ledger.estimate({
       tenantId: workspace.id, planId: workspace.plan_id ?? null, projectId: project.id, userId: email, channel: "ui", providerModelId: model.id,
-      unitsWorstCase: count, unitsExpected: count, idempotencyKey: data.idempotencyKey, deadlineSeconds: jobDeadlineSeconds(model),
+      unitsWorstCase: worst, unitsExpected: count, idempotencyKey: data.idempotencyKey, deadlineSeconds: jobDeadlineSeconds(model),
     });
+    const checkJob = identity ? await ledger.estimate({
+      tenantId: workspace.id, planId: workspace.plan_id ?? null, projectId: project.id, userId: email, channel: "ui", providerModelId: CHECK_MODEL,
+      unitsWorstCase: worst, unitsExpected: count, idempotencyKey: `${data.idempotencyKey}:identity`, deadlineSeconds: jobDeadlineSeconds(model),
+    }) : null;
     const generation = await entities.Generation.create({
       tenant_id: workspace.id, project_id: project.id, ledger_job_id: job.id, idempotency_key: data.idempotencyKey,
       model_id: model.id, prompt: data.prompt.trim(), brand_style: brandStyle, ...(data.presetId ? { preset_id: data.presetId, preset_text: presetText } : {}), count, ...(ratio ? { ratio } : {}), ...(voice ? { voice_id: voice.id, voice_name: voice.name } : {}), reference_asset_ids: refs, consent_id: data.consentId, ...link,
+      ...(identity ? {
+        character_id: who.character.id, check_job_id: checkJob.id, check_estimated_credits: checkJob.worst_case_credits,
+        identity_threshold: identity.threshold, identity_max_corrections: identity.maxCorrections, confirm_model_change: data.confirmModelChange,
+      } : {}),
       state: job.state, estimated_credits: job.worst_case_credits, output_asset_ids: [], requested_by: email,
     });
     return { generation: view(generation), pricePerUnit: job.approved_credits_per_unit };
@@ -208,7 +251,18 @@ export const approveGeneration = createServerFn({ method: "POST" })
       const why = await finalRenderStillAllowed(entities, workspace, gen);
       if (why) problems.push({ code: "VALIDATION_FAILED", message: why });
     }
+    // The character's rights, consent and model are checked again: consent can be withdrawn meanwhile.
+    const who = gen.character_id ? await loadCharacter(entities, workspace, gen.character_id).catch(() => null) : null;
+    if (gen.character_id) {
+      if (!who) problems.push({ code: "VALIDATION_FAILED", message: "That character was deleted." });
+      else {
+        problems.push(...characterProblems(who));
+        const locked = modelLockProblem(who.character, model.id, Boolean(gen.confirm_model_change));
+        if (locked) problems.push(locked);
+      }
+    }
     if (problems.length) {
+      if (gen.check_job_id) await ledger.cancel(gen.check_job_id, email).catch(() => null);
       const job = await ledger.cancel(gen.ledger_job_id, email).catch(() => null);
       await entities.Generation.update(gen.id, { state: job?.state ?? "cancelled", error_code: problems[0].code, error_message: problems.map((p) => p.message).join(" "), finished_at: new Date().toISOString() });
       throw requestBlocked(problems);
@@ -217,7 +271,16 @@ export const approveGeneration = createServerFn({ method: "POST" })
     // Make sure the ledger enforces the project's current spending cap, then reserve and claim the job
     // so a second click can't start it twice.
     await ledger.setProjectCap(workspace.id, project.id, project.max_approved_spend ?? null);
-    let job = await ledger.reserve(gen.ledger_job_id, email);
+    // With a character, the identity checks are reserved first; if the images then can't be reserved,
+    // the checks are released again.
+    let checkJob = gen.check_job_id ? await ledger.reserve(gen.check_job_id, email) : null;
+    let job;
+    try {
+      job = await ledger.reserve(gen.ledger_job_id, email);
+    } catch (error) {
+      if (checkJob) await ledger.cancel(checkJob.id, email).catch(() => null);
+      throw error;
+    }
     try {
       job = await ledger.claimQueued(job.id);
     } catch (error) {
@@ -263,6 +326,59 @@ export const approveGeneration = createServerFn({ method: "POST" })
       });
       return { generation: view(await entities.Generation.update(gen.id, started)) };
     }
+    if (who) {
+      try {
+        checkJob = await ledger.running((await ledger.claimQueued(checkJob.id)).id);
+      } catch (error) {
+        // Nothing was made: the images aren't charged, and the checks are released.
+        const failed = await ledger.failTechnical(job.id, { errorCode: "PROVIDER_UNAVAILABLE", detail: "The identity check couldn't start.", actorId: "system:worker" });
+        await ledger.cancel(checkJob.id, email).catch(() => null);
+        await entities.Generation.update(gen.id, { state: failed.state, error_code: "PROVIDER_UNAVAILABLE", error_message: "The identity check couldn't start. You were not charged.", finished_at: new Date().toISOString() });
+        throw error;
+      }
+      const { scoreIdentity } = await import("@/lib/providers/base44-identity.server");
+      const character = who.character;
+      const base = composePrompt(`${characterPrompt(character)} ${gen.prompt}`, gen.preset_text, gen.brand_style);
+      const refUrls = (await Promise.all(who.references.filter((r) => r.asset).map((r) => signedUrl(context, r.asset, 3600)))).filter(Boolean);
+      const assets = new Map();
+      const run = await runCharacterJob({
+        imageJob: job, checkJob, count: gen.count, maxCorrections: gen.identity_max_corrections ?? 0, threshold: gen.identity_threshold ?? 30, ledger, eventId: `generation:${gen.id}`,
+        generate: async (i, attempt, last) => {
+          const prompt = attempt === 0 ? base : correctivePrompt(base, character, last?.differences, attempt);
+          const image = await generateImage(context, job, { prompt, referenceUrls });
+          const name = `${character.name} ${i + 1}${attempt ? ` correction ${attempt}` : ""}.${image.ext}`.replace(/[^\p{L}\p{N} .-]/gu, "");
+          const { asset } = await storeUpload(context, entities, workspace, new File([image.bytes], name, { type: image.mime }), {
+            projectId: project.id, source: "generated", tags: ["generated", "character", ...(attempt ? ["identity-correction"] : [])],
+            provenance: {
+              job_id: job.id, generation_id: gen.id, provider: model.provider, model: model.id, prompt, preset: gen.preset_id ?? null, character_id: character.id,
+              consent_ids: [gen.consent_id, character.real_person ? character.consent_record_id : null].filter(Boolean), reference_asset_ids: gen.reference_asset_ids ?? [],
+            },
+          });
+          assets.set(asset.id, asset);
+          return asset.id;
+        },
+        score: async (assetId, i, attempt) => {
+          const imageUrl = await signedUrl(context, assets.get(assetId), 3600);
+          return scoreIdentity(context, checkJob, { character, referenceUrls: refUrls, imageUrl, callId: `${i}-${attempt}` });
+        },
+      });
+      for (const f of run.failures ?? []) if (!(f instanceof ProviderError || f instanceof ScreenError)) console.error("character image failed", f?.message);
+      // Every image made gets its drift score stored (Section 23: stored per output).
+      for (const c of run.checks) {
+        await entities.IdentityCheck.create({
+          tenant_id: workspace.id, project_id: project.id, character_id: character.id, generation_id: gen.id, asset_id: c.asset_id,
+          output: c.output, attempt: c.attempt, ...(c.drift == null ? {} : { drift: c.drift }), threshold: gen.identity_threshold, differences: c.differences, state: c.state,
+        });
+      }
+      if (run.images > 0 && character.locked_model_id !== model.id) await entities.Character.update(character.id, { locked_model_id: model.id });
+      const summary = identitySummary(run.checks);
+      await logActivity({ context, entities, tenantId: workspace.id, action: "character.identity_checked", target: { type: "character", id: character.id, name: character.name }, detail: { generation: gen.id, images: run.images, ...summary } });
+      const updated = await entities.Generation.update(gen.id, {
+        state: run.imageJob.state, output_asset_ids: run.outputs, charged_credits: run.imageJob.consumed_credits, check_charged_credits: run.checkJob.consumed_credits ?? 0,
+        identity_summary: summary, error_code: run.code, error_message: run.message, finished_at: new Date().toISOString(),
+      });
+      return { generation: view(updated) };
+    }
     const produce = async (i) => {
       const image = await generateImage(context, job, { prompt: composePrompt(gen.prompt, gen.preset_text, gen.brand_style), referenceUrls });
       const name = `${gen.prompt.slice(0, 40).replace(/[^\p{L}\p{N} -]/gu, "").trim() || "Generated image"} ${i + 1}.${image.ext}`;
@@ -297,6 +413,7 @@ export const cancelGeneration = createServerFn({ method: "POST" })
     const { entities, workspace } = await requireWorkspaceRole(context, data.tenantId, CAN.edit);
     const gen = await getOwned(entities, "Generation", data.generationId, workspace.id);
     if (gen.state !== "estimated") throw new AccessError("Only a job that hasn't been approved yet can be cancelled here.", 409);
+    if (gen.check_job_id) await ledger.cancel(gen.check_job_id, normalizeEmail(context.user.email)).catch(() => null);
     const job = await ledger.cancel(gen.ledger_job_id, normalizeEmail(context.user.email));
     const project = await entities.Project.get(gen.project_id).catch(() => null);
     await logActivity({ context, entities, tenantId: workspace.id, action: "generation.cancel", target: { type: "project", id: gen.project_id, name: project?.name }, detail: { model: gen.model_id, count: gen.count } });

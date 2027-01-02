@@ -1,0 +1,92 @@
+// Access: platform admins only. Workspace members reach this data through server functions
+// that check their membership and role first (see docs/BASE44_LAYOUT.md, "Access rules").
+{
+  "name": "Character",
+  "type": "object",
+  "description": "A reusable character in a workspace (Section 23): authorised reference images, appearance, wardrobe, expressions, poses, voice and personality",
+  "properties": {
+    "tenant_id": {
+      "type": "string",
+      "description": "Workspace this record belongs to. Every server query must filter by this."
+    },
+    "name": {
+      "type": "string",
+      "description": "Character name"
+    },
+    "appearance": {
+      "type": "string",
+      "description": "What the character looks like: face, build, skin tone, hair, age"
+    },
+    "wardrobe": {
+      "type": "string",
+      "description": "What they usually wear"
+    },
+    "expressions": {
+      "type": "string",
+      "description": "Typical expressions"
+    },
+    "poses": {
+      "type": "string",
+      "description": "Typical poses"
+    },
+    "personality": {
+      "type": "string",
+      "description": "Personality and background, for scripts; not drawn"
+    },
+    "voice_id": {
+      "type": "string",
+      "description": "Stock voice for voice-overs"
+    },
+    "voice_name": {
+      "type": "string",
+      "description": "Name of the stock voice"
+    },
+    "references": {
+      "type": "array",
+      "description": "Reference images, each with who confirmed the rights and when: { asset_id, confirmed_by (membership id of the member who confirmed), confirmed_at }",
+      "items": {
+        "type": "object"
+      }
+    },
+    "real_person": {
+      "type": "boolean",
+      "description": "Based on a real person, so their consent to AI likeness is required"
+    },
+    "consent_record_id": {
+      "type": "string",
+      "description": "The person's consent record, when based on a real person"
+    },
+    "locked_model_id": {
+      "type": "string",
+      "description": "The image model this character is made with; changing it needs the member's confirmation"
+    },
+    "status": {
+      "type": "string",
+      "description": "active or archived",
+      "enum": [
+        "active",
+        "archived"
+      ]
+    },
+    "created_by": {
+      "type": "string",
+      "description": "Email of the member who made it"
+    },
+    "updated_by": {
+      "type": "string",
+      "description": "Email of the member who changed it last"
+    }
+  },
+  "required": [
+    "tenant_id",
+    "name",
+    "references",
+    "status"
+  ],
+  "rls": {
+    "create": { "user_condition": { "role": "admin" } },
+    "read": { "user_condition": { "role": "admin" } },
+    "update": { "user_condition": { "role": "admin" } },
+    "delete": { "user_condition": { "role": "admin" } }
+  }
+}

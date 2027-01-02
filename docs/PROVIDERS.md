@@ -9,6 +9,7 @@ its current pricing, its commercial-use terms and that the endpoint is still liv
 | Images | **Connected** | Base44 image generation (`Core.GenerateImage`, built into the platform) | None needed yet | — | Nothing extra; it bills the app's Base44 credits. Confirm its commercial terms (OWNER_CHECKLIST) |
 | Video | **Connected (2027-01-01)** | **Runway API**: strong quality, and one account also reaches other video models, which makes a later switch easier | Luma API; Google's video generation through the Gemini API (check which models are live: the Veo preview models were reported shut down in October 2026) | OpenAI's Sora API: reported discontinued on 24 September 2026 | A Runway developer account, billing and an API key |
 | Voice | **Connected (2027-01-01)** | **ElevenLabs API**: leading voice quality, 70+ languages, voice cloning and dubbing | Google Cloud Text-to-Speech (largest choice of voices and languages; needs a Google Cloud project) | OpenAI's text-to-speech models: reported scheduled for shutdown on 6 January 2027 | An ElevenLabs account on a plan that allows commercial use (free tiers don't), and an API key |
+| Identity checks | **Built (2027-01-02), needs a price and a live test** | Base44 AI gateway (TanStack AI, model "automatic", image input) | A named vision model on the same gateway | — | Nothing extra; it bills the app's Base44 AI credits. Set a price for `base44.identity-check` |
 | Scripts | **Built (2027-01-02), needs a price** | Base44 AI gateway (TanStack AI, model "automatic"), built into the platform | A named model on the same gateway (costs more credits) | — | Nothing extra; it bills the app's Base44 AI credits. Set a price for `base44.script` |
 | Ads | **Ad builder available**; sending to Meta and Google Ads and uploading to TikTok built, each waiting for its account | The ad builder (Ads tab) checks ads against each platform's rules and gives an ad sheet per platform, with no provider and no credits. Later: made from Studio's own images, video and voice, with ad copy written by the **Claude API** (Anthropic). Sent to ad accounts through the **Meta Marketing API**, **Google Ads API** and **TikTok API for Business** | Start with one ad platform (Meta reaches Facebook and Instagram) | — | An Anthropic API key; a Meta developer app with Marketing API access; a Google Ads developer token; TikTok business onboarding (TikTok doesn't onboard personal accounts or individual developers) |
 
@@ -22,6 +23,17 @@ Built and tested against a stand-in for the gateway, with no paid calls. It need
 4. Set `launched: true` on the script model in `src/lib/models.js`. Until then it doesn't count towards Setup status.
 
 How it works: the member's notes (or the project brief), audience, tone, length and language, with the brand kit's voice rules, banned words and disclaimers, go to the gateway with a request for JSON scenes and lines. The reply is checked and cleaned on the server (unknown kinds, empty lines, duplicate ids, length caps) and read by the safety check before it's saved. Locked lines are sent marked as locked and are put back exactly if the reply changes them. Nothing from the ad platforms is ever sent (test: `aiDataBoundary.test.ts`).
+
+## Switching on identity checks (Base44 AI gateway)
+
+Characters (Section 23) can't be used until identity checks have a price, because every image made with a character is checked. Built and tested against a stand-in for the gateway, with no paid calls; **not yet confirmed that the gateway's automatic model reads images**. To switch it on:
+
+1. Find what one check costs in Base44 AI credits: one call with up to 4 reference images and the new image (Base44's AI usage page), and what those credits cost you.
+2. Set its price per check in Admin › Model prices (or `npm run set-price -- --model base44.identity-check --unit check --credits <n> --direct-cost-usd <cost per check> --lowest-credit-price-usd <cheapest credit price>` on the ledger host).
+3. Make a character with two clear reference images, then make one image with it in the Create tab. Its drift score should appear in the character's Identity history. If every image comes back "couldn't be scored", the automatic model doesn't read images: pass a named vision model to `gatewayModel` in `src/lib/providers/base44-identity.server.js`.
+4. Set `launched: true` on the identity-check model in `src/lib/models.js`.
+
+How it works: the reference images and the new image go to the gateway as image URLs (signed, valid for an hour) with the character's name, appearance and wardrobe, and a request for JSON `{contains_character, drift, differences}`. Nothing else about the workspace is sent. The drift score is a model's judgement, so the product says "consistent characters, with honest limits", never "perfect".
 
 ## Switching on video (Runway)
 

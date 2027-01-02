@@ -16,6 +16,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { ScheduleView, ShotGraphView } from "@/components/studio/ShotGraphViews";
+import { IdentityPriceNote, NO_CHARACTER } from "@/components/studio/CharacterParts";
 import { approveGeneration, cancelGeneration, estimateGeneration } from "@/lib/job-fns";
 import { createStoryboard, deletePanel, deleteStoryboard, movePanelFn, savePanel, setPanelApproval } from "@/lib/storyboard-fns";
 import { PANEL_DURATIONS, PANEL_LIMITS, STORYBOARD_RATIOS, TRANSITIONS, finalCredits, storyboardTotals } from "@/lib/storyboard-rules";
@@ -121,7 +122,7 @@ function Board({ tenantId, projectId, storyboardId, onBack }) {
 
   if (q.isPending) return <Loading />;
   if (q.error) return <ErrorState error={q.error} onRetry={q.refetch} />;
-  const { storyboard: sb, graph, schedule, prices, videoOn, balance, billing, references, canRun, canApprove, script } = q.data;
+  const { storyboard: sb, graph, schedule, prices, videoOn, balance, billing, references, characters = [], canRun, canApprove, script } = q.data;
   const sceneOf = Object.fromEntries(sb.scenes.map((x) => [x.id, x]));
   const totals = storyboardTotals(sb.panels, prices.finalPerSecond);
   const changedLines = script ? Object.values(script.missing).filter((m) => m.length).length : 0;
@@ -193,7 +194,7 @@ function Board({ tenantId, projectId, storyboardId, onBack }) {
         </TabsContent>
       </Tabs>
 
-      {editing && <PanelEditor tenantId={tenantId} storyboardId={storyboardId} panel={editing.id ? editing : null} afterPanelId={editing.afterPanelId ?? null} defaultSceneId={editing.scene_id ?? null} scenes={sb.scenes} panels={sb.panels} references={references} onClose={() => setEditing(null)} onSaved={async () => { setEditing(null); await refresh(); }} />}
+      {editing && <PanelEditor tenantId={tenantId} storyboardId={storyboardId} panel={editing.id ? editing : null} afterPanelId={editing.afterPanelId ?? null} defaultSceneId={editing.scene_id ?? null} scenes={sb.scenes} panels={sb.panels} references={references} characterList={characters} onClose={() => setEditing(null)} onSaved={async () => { setEditing(null); await refresh(); }} />}
       {paying && <PayDialog tenantId={tenantId} projectId={projectId} storyboardId={storyboardId} {...paying} balance={balance} onClose={() => setPaying(null)} onDone={async () => { setPaying(null); await refresh(); }} />}
     </div>
   );
@@ -245,7 +246,7 @@ function PanelCard({ index, count, panel: p, scene, ratio, prices, videoOn, canR
           {canRun && (
             <div className="flex flex-wrap gap-2">
               <Button size="sm" variant="outline" disabled={!ready || Boolean(previewJob) || prices.preview == null} onClick={() => onPay("preview")}>
-                <Sparkles className="mr-1 h-4 w-4" aria-hidden="true" />{p.preview ? "Redo preview" : "Make preview"} · {credits(prices.preview)}
+                <Sparkles className="mr-1 h-4 w-4" aria-hidden="true" />{p.preview ? "Redo preview" : "Make preview"} · {p.character_id ? "from " : ""}{credits(prices.preview)}
               </Button>
               <Button size="sm" disabled={!canRender} onClick={() => onPay("final", !p.approved && skip)}
                 title={!videoOn ? "Video isn't set up" : !p.approved && !skip ? "Approve the panel first" : undefined}>
@@ -277,9 +278,9 @@ function PanelCard({ index, count, panel: p, scene, ratio, prices, videoOn, canR
   );
 }
 
-const EMPTY_PANEL = { heading: "", description: "", characters: "", character_asset_ids: [], camera: "", lighting: "", environment: "", dialogue: "", duration_seconds: 5, audio: "", depends_on: [], transition: "cut" };
+const EMPTY_PANEL = { heading: "", description: "", characters: "", character_asset_ids: [], camera: "", lighting: "", environment: "", dialogue: "", duration_seconds: 5, audio: "", depends_on: [], transition: "cut", character_id: null };
 
-function PanelEditor({ tenantId, storyboardId, panel, afterPanelId, defaultSceneId, scenes, panels, references, onClose, onSaved }) {
+function PanelEditor({ tenantId, storyboardId, panel, afterPanelId, defaultSceneId, scenes, panels, references, characterList = [], onClose, onSaved }) {
   const [form, setForm] = useState(() => ({ ...EMPTY_PANEL, scene_id: defaultSceneId ?? (afterPanelId ? panels.find((p) => p.id === afterPanelId)?.scene_id : panels[panels.length - 1]?.scene_id) ?? scenes[0]?.id, ...(panel ?? {}) }));
   const others = panels.map((p, i) => ({ id: p.id, n: i + 1, heading: p.heading })).filter((p) => p.id !== panel?.id);
   const toggleDep = (did) => setForm((f) => ({ ...f, depends_on: f.depends_on.includes(did) ? f.depends_on.filter((x) => x !== did) : f.depends_on.length >= PANEL_LIMITS.dependsOn ? f.depends_on : [...f.depends_on, did] }));
@@ -289,7 +290,7 @@ function PanelEditor({ tenantId, storyboardId, panel, afterPanelId, defaultScene
       data: {
         tenantId, storyboardId, afterPanelId,
         panel: { ...(panel ? { id: panel.id } : {}), heading: form.heading, description: form.description, characters: form.characters, character_asset_ids: form.character_asset_ids, camera: form.camera, lighting: form.lighting, environment: form.environment, dialogue: form.dialogue, duration_seconds: form.duration_seconds,
-          ...(form.scene_id ? { scene_id: form.scene_id } : {}), audio: form.audio, depends_on: form.depends_on, transition: form.transition },
+          ...(form.scene_id ? { scene_id: form.scene_id } : {}), audio: form.audio, depends_on: form.depends_on, transition: form.transition, character_id: form.character_id ?? null },
       },
     }),
     onSuccess: (r) => { toast.success(panel && panel.approved && r.panel.approved_revision == null ? "Saved. The panel changed, so it needs approving again." : "Saved."); onSaved(); },
@@ -337,6 +338,19 @@ function PanelEditor({ tenantId, storyboardId, panel, afterPanelId, defaultScene
               </Select>
             </div>
           </div>
+          {characterList.length > 0 && (
+            <div className="space-y-1.5">
+              <Label htmlFor="pe-character">Character</Label>
+              <Select value={form.character_id ?? NO_CHARACTER} onValueChange={(v) => setForm((f) => ({ ...f, character_id: v === NO_CHARACTER ? null : v }))}>
+                <SelectTrigger id="pe-character"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={NO_CHARACTER}>No saved character</SelectItem>
+                  {characterList.map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
+                </SelectContent>
+              </Select>
+              <p className="text-xs text-muted-foreground">The preview uses the character's references and is checked for identity drift, with corrections within the price you approve.</p>
+            </div>
+          )}
           {field("audio", "Music and sound", { placeholder: "e.g. Afrobeat bed continues, kettle click at 3 s" })}
           {others.length > 0 && (
             <fieldset className="space-y-1.5">
@@ -432,6 +446,7 @@ function PayDialog({ tenantId, projectId, storyboardId, panel, stage, skipApprov
               <div><dt className="text-xs text-muted-foreground">Your balance</dt><dd className="text-lg font-semibold">{balance ? credits(balance.available) : "—"}</dd></div>
             </dl>
             {job.brand_style && <p className="text-xs text-muted-foreground">Includes the brand style: {job.brand_style}</p>}
+            {job.identity && <IdentityPriceNote identity={job.identity} />}
             {stage === "final" && <p className="text-xs text-muted-foreground">{(job.reference_asset_ids ?? []).length ? "Starts from the panel's preview image." : "Made from the panel's description. (The preview isn't used as the first frame unless it has a licence allowing commercial use.)"}</p>}
             {skipApproval && <Notice>This panel isn't approved. You chose to render it anyway; that's recorded.</Notice>}
             <p className="text-xs text-muted-foreground">You're charged only if it's delivered. If the service fails or refuses, you aren't charged.</p>

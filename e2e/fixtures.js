@@ -40,7 +40,7 @@ export { expect };
 
 export const SCREENS = [
   "/workspaces", "/account", "/help", "/help/credits", "/help/consent-and-licences", "/admin/support", "/admin", `/w/${T}`, `/w/${T}/onboarding`, `/w/${T}/projects`, `/w/${T}/projects/${P}`,
-  `/w/${T}/projects/${P}?tab=brief`, `/w/${T}/projects/${P}?tab=tasks`, `/w/${T}/projects/${P}?tab=ads`, `/w/${T}/projects/${P}?tab=comments`, `/w/${T}/projects/${P}?tab=create`, `/w/${T}/projects/${P}?tab=scripts`, `/w/${T}/projects/${P}?tab=storyboard`,
+  `/w/${T}/projects/${P}?tab=brief`, `/w/${T}/projects/${P}?tab=tasks`, `/w/${T}/projects/${P}?tab=ads`, `/w/${T}/projects/${P}?tab=comments`, `/w/${T}/projects/${P}?tab=create`, `/w/${T}/projects/${P}?tab=scripts`, `/w/${T}/projects/${P}?tab=storyboard`, `/w/${T}/characters`,
   `/w/${T}/assets`, `/w/${T}/brands`, `/w/${T}/rights`, `/w/${T}/rights?tab=licences`, `/w/${T}/team`, `/w/${T}/credits`,
   `/w/${T}/budgets`, `/w/${T}/plan`, `/w/${T}/activity`, `/w/${T}/work`, `/w/${T}/inbox`, `/w/${T}/notifications`,
   `/w/${T}/settings`, `/w/${T}/email-templates`, `/w/${T}/escalations`, `/w/${T}/escalation-history`, `/w/${T}/escalation-analytics`,

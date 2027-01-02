@@ -1,0 +1,91 @@
+// Access: platform admins only. Workspace members reach this data through server functions
+// that check their membership and role first (see docs/BASE44_LAYOUT.md, "Access rules").
+{
+  "name": "IdentityCheck",
+  "type": "object",
+  "description": "The identity drift score of one image made with a character (Section 23), and its review",
+  "properties": {
+    "tenant_id": {
+      "type": "string",
+      "description": "Workspace this record belongs to. Every server query must filter by this."
+    },
+    "project_id": {
+      "type": "string",
+      "description": "Project the image was made in"
+    },
+    "character_id": {
+      "type": "string",
+      "description": "Character the image was made with"
+    },
+    "generation_id": {
+      "type": "string",
+      "description": "Generation the image belongs to"
+    },
+    "asset_id": {
+      "type": "string",
+      "description": "The image checked"
+    },
+    "output": {
+      "type": "number",
+      "description": "Which requested image this attempt was for (0-based)"
+    },
+    "attempt": {
+      "type": "number",
+      "description": "0 for the first image, 1+ for corrections"
+    },
+    "drift": {
+      "type": "number",
+      "description": "Identity drift from 0 (same) to 100 (someone else); empty when it couldn't be scored"
+    },
+    "threshold": {
+      "type": "number",
+      "description": "The project's drift limit when it was checked"
+    },
+    "differences": {
+      "type": "array",
+      "description": "What the check found different, in short phrases",
+      "items": {
+        "type": "string"
+      }
+    },
+    "state": {
+      "type": "string",
+      "description": "passed, review, unscored, superseded, approved or rejected",
+      "enum": [
+        "passed",
+        "review",
+        "unscored",
+        "superseded",
+        "approved",
+        "rejected"
+      ]
+    },
+    "reviewed_by": {
+      "type": "string",
+      "description": "Email of the member who reviewed it"
+    },
+    "reviewed_at": {
+      "type": "string",
+      "description": "When it was reviewed",
+      "format": "date-time"
+    },
+    "review_note": {
+      "type": "string",
+      "description": "The reviewer's note"
+    }
+  },
+  "required": [
+    "tenant_id",
+    "project_id",
+    "character_id",
+    "generation_id",
+    "asset_id",
+    "state"
+  ],
+  "rls": {
+    "create": { "user_condition": { "role": "admin" } },
+    "read": { "user_condition": { "role": "admin" } },
+    "update": { "user_condition": { "role": "admin" } },
+    "delete": { "user_condition": { "role": "admin" } }
+  }
+}
