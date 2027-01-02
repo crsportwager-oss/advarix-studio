@@ -10,8 +10,7 @@ import * as E from '../../../src/lib/audio-engine.js';
 import * as F from '../../../src/lib/audio-files.js';
 // @ts-expect-error plain JavaScript module from the Base44 app
 import { buildAudioExport } from '../../../src/lib/audio-export.js';
-// @ts-expect-error plain JavaScript module from the app's dependencies
-import { Mp3Encoder } from '../../../node_modules/@breezystack/lamejs/dist/lamejs.js';
+import { Mp3Encoder } from '@breezystack/lamejs';
 
 const ROOT = new URL('../../../', import.meta.url).pathname;
 const FS = 48_000;
