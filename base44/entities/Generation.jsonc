@@ -94,6 +94,15 @@
       "type": "object",
       "description": "An ad copy job's settings (Section 25): product_id, style, count, platforms, cta, claim_ids, testimonial_ids, instructions"
     },
+    "viral_request": {
+      "type": "object",
+      "description": "A short-video variant job's settings (Section 26): test_id, count, instructions"
+    },
+    "variant_ids": {
+      "type": "array",
+      "description": "Variants written by a short-video variant job",
+      "items": { "type": "string" }
+    },
     "ad_ids": {
       "type": "array",
       "description": "Ads written by an ad copy job",

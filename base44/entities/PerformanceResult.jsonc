@@ -1,0 +1,39 @@
+// Access: platform admins only. Workspace members reach this data through server functions
+// that check their membership and role first (see docs/BASE44_LAYOUT.md, "Access rules").
+{
+  "name": "PerformanceResult",
+  "type": "object",
+  "description": "A posted variant's results (Section 26), from the member's own analytics: a file exported from the platform, or numbers copied from it, confirmed as authorized. Linked to the variant.",
+  "properties": {
+    "tenant_id": { "type": "string", "description": "Workspace this record belongs to. Every server query must filter by this." },
+    "project_id": { "type": "string", "description": "Project of the test" },
+    "test_id": { "type": "string", "description": "ViralTest id" },
+    "variant_id": { "type": "string", "description": "Variant id within the test" },
+    "import_id": { "type": "string", "description": "Rows from one file or one entry share this id, so they can be removed together" },
+    "source": { "type": "string", "enum": ["upload", "manual"], "description": "upload: a file exported from the platform's own analytics; manual: numbers typed in from it" },
+    "file_name": { "type": "string", "description": "Name of the uploaded file, if any" },
+    "platform": { "type": "string", "description": "reels, shorts or tiktok" },
+    "post_ref": { "type": "string", "description": "The post's link or id, if the export had one" },
+    "posted_on": { "type": "string", "description": "Date posted, as given in the export" },
+    "views": { "type": "number", "description": "Views (plays)" },
+    "retention_3s": { "type": "number", "description": "Share of views that watched at least 3 seconds, 0 to 1" },
+    "avg_watch_seconds": { "type": "number", "description": "Average watch time in seconds" },
+    "completion_rate": { "type": "number", "description": "Share of views that watched to the end, 0 to 1" },
+    "likes": { "type": "number", "description": "Likes" },
+    "comments": { "type": "number", "description": "Comments" },
+    "shares": { "type": "number", "description": "Shares" },
+    "saves": { "type": "number", "description": "Saves (favourites)" },
+    "follows": { "type": "number", "description": "Follows or subscribers gained" },
+    "clicks": { "type": "number", "description": "Link clicks" },
+    "authorized_by": { "type": "string", "description": "Membership id of the member who confirmed the results are from accounts the workspace owns or manages" },
+    "authorized_at": { "type": "string", "format": "date-time", "description": "When they confirmed it" },
+    "imported_by": { "type": "string", "description": "Importer email" }
+  },
+  "required": ["tenant_id", "test_id", "variant_id", "views"],
+  "rls": {
+    "create": { "user_condition": { "role": "admin" } },
+    "read": { "user_condition": { "role": "admin" } },
+    "update": { "user_condition": { "role": "admin" } },
+    "delete": { "user_condition": { "role": "admin" } }
+  }
+}
