@@ -1,0 +1,27 @@
+// Access: platform admins only. Workspace members reach this data through server functions
+// that check their membership and role first (see docs/BASE44_LAYOUT.md, "Access rules").
+{
+  "name": "Testimonial",
+  "type": "object",
+  "description": "A real customer's testimonial with evidence and their permission (Section 25). Ads may only use these, word for word.",
+  "properties": {
+    "tenant_id": { "type": "string", "description": "Workspace this record belongs to. Every server query must filter by this." },
+    "brand_id": { "type": "string", "description": "Brand kit it's about" },
+    "product_id": { "type": "string", "description": "Product it's about, if any" },
+    "quote": { "type": "string", "description": "The customer's exact words" },
+    "attribution": { "type": "string", "description": "How the customer agreed to be named, e.g. Sarah M., Toronto" },
+    "source": { "type": "string", "description": "Where it came from: review site, email, survey, interview" },
+    "evidence_asset_id": { "type": "string", "description": "Screenshot or document showing the testimonial" },
+    "permission_confirmed_by": { "type": "string", "description": "Membership id of the member who confirmed the customer's permission to use it in ads" },
+    "permission_confirmed_at": { "type": "string", "format": "date-time", "description": "When they confirmed it" },
+    "status": { "type": "string", "enum": ["active", "withdrawn"], "default": "active", "description": "Withdrawn testimonials can't be used" },
+    "created_by": { "type": "string", "description": "Creator email" }
+  },
+  "required": ["tenant_id", "brand_id", "quote", "attribution"],
+  "rls": {
+    "create": { "user_condition": { "role": "admin" } },
+    "read": { "user_condition": { "role": "admin" } },
+    "update": { "user_condition": { "role": "admin" } },
+    "delete": { "user_condition": { "role": "admin" } }
+  }
+}

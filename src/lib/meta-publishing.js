@@ -124,9 +124,9 @@ export const publishView = (p) => ({
  * is under way, records each created id as it goes, and records a failure (after deleting what was made).
  * Throws MetaError only for problems found before anything is sent; returns { publish } otherwise.
  */
-export async function sendAdToMeta({ entities, workspaceId, ad, chosen, bannedTerms, conn, settings, input, email, fetchFn = fetch, now = Date.now() }) {
+export async function sendAdToMeta({ entities, workspaceId, ad, chosen, checkOptions = null, bannedTerms, conn, settings, input, email, fetchFn = fetch, now = Date.now() }) {
   if (!(ad.platforms ?? []).includes("meta")) throw new MetaError("setup", "This ad isn't set up for Meta. Tick Meta and save first.");
-  const check = checkAdFor("meta", ad, chosen, { bannedTerms });
+  const check = checkAdFor("meta", ad, chosen, checkOptions ?? { bannedTerms });
   if (!check.ready) throw new MetaError("setup", `Fix these first: ${check.errors.map((e) => e.message).join(" ")}`);
   const fit = new Set(check.placements.flatMap((p) => p.assets));
   const images = chosen.filter((a) => fit.has(a.id) && a.type === "image");

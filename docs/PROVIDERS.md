@@ -35,6 +35,19 @@ Characters (Section 23) can't be used until identity checks have a price, becaus
 
 How it works: the reference images and the new image go to the gateway as image URLs (signed, valid for an hour) with the character's name, appearance and wardrobe, and a request for JSON `{contains_character, drift, differences}`. Nothing else about the workspace is sent. The drift score is a model's judgement, so the product says "consistent characters, with honest limits", never "perfect".
 
+## Switching on ad copy variants (Base44 AI gateway)
+
+The Ads tab's "Write variants" (Section 25) is built and tested against a stand-in for the gateway, with no paid calls. Until it has a price it refuses before anything is reserved. To switch it on:
+
+1. Find what one request for up to 5 variants costs in Base44 AI credits (Base44's AI usage page), and what those credits cost you.
+2. Set its price per variant in Admin › Model prices (or `npm run set-price -- --model base44.ad-copy --unit variant --credits <n> --direct-cost-usd <cost per variant> --lowest-credit-price-usd <cheapest credit price>` on the ledger host). Members are charged only for the variants actually saved.
+3. Write three variants for a product with one approved claim. Each should become a draft ad that quotes the claim word for word and fails its checks until a brand approver approves it.
+4. Set `launched: true` on the ad-copy model in `src/lib/models.js`.
+
+How it works: the product's name, description, facts and price, the chosen approved claims and real testimonials, and the member's notes go to the gateway, marked as data, with rules to invent no claims, testimonials, reviews, ratings or endorsements. Nothing else about the workspace is sent. Whatever comes back is checked like any other ad, so a claim the model invents is flagged, never exported.
+
+Reading product pages (Section 25, no AI): Studio fetches the page itself, over https only, after the member confirms the site is theirs or they may use it. Host names are looked up with DNS over HTTPS at `cloudflare-dns.com` (the worker runtime has no DNS of its own), and the page is refused if any address is private, loopback, link-local or shared; every redirect is checked the same way, at most 3, and pages over 1.5 MB or that aren't HTML are refused. The environment's network must allow `cloudflare-dns.com` and the shop sites members read from.
+
 ## Switching on video (Runway)
 
 **Switched on 2027-01-01.** Priced from Gen-4.5's $0.12 a second (Runway's API pricing page) with the standard formula: 144 credits a second. The owner's test 5-second clip was charged the quoted 720 credits.

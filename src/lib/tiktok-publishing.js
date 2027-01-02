@@ -110,9 +110,9 @@ const stampOf = (now) => `${new Date(now).toISOString().slice(0, 16).replace("T"
  * found before anything is uploaded; returns { publish } otherwise (uploaded, or failed with the reason).
  * avatar: a square image of the project's, or null for TikTok's default picture.
  */
-export async function uploadAdToTikTok({ entities, workspaceId, ad, chosen, avatar, displayName, bannedTerms, conn, settings, email, fetchFn = fetch, now = Date.now() }) {
+export async function uploadAdToTikTok({ entities, workspaceId, ad, chosen, checkOptions = null, avatar, displayName, bannedTerms, conn, settings, email, fetchFn = fetch, now = Date.now() }) {
   if (!(ad.platforms ?? []).includes("tiktok")) throw new TikTokError("setup", "This ad isn't set up for TikTok. Tick TikTok and save first.");
-  const check = checkAdFor("tiktok", ad, chosen, { bannedTerms });
+  const check = checkAdFor("tiktok", ad, chosen, checkOptions ?? { bannedTerms });
   if (!check.ready) throw new TikTokError("setup", `Fix these first: ${check.errors.map((e) => e.message).join(" ")}`);
   const fit = new Set(check.placements.flatMap((p) => p.assets));
   const videos = chosen.filter((a) => fit.has(a.id)).slice(0, TIKTOK.maxVideos);

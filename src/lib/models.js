@@ -90,6 +90,22 @@ export const MODELS = [
     // first real character job on the live app confirms the gateway reads images.
     launched: false,
   },
+  {
+    id: "base44.ad-copy",
+    kind: "adcopy",
+    label: "Ad copy",
+    description: "Writes campaign variants of an ad from your product data, approved claims and real testimonials.",
+    // One variant is one ad's headline, long headline, primary text and description.
+    unit: "variant",
+    unitLabel: "ad variant",
+    maxCount: 5,
+    maxReferences: 0,
+    capabilities: { presets: false, ratios: false, resolution: false, seed: false, exportFormats: [] },
+    provider: "Base44 AI gateway (automatic model)",
+    termsVerified: false,
+    // Used in the Ads tab. Needs a price; set launched after the owner's first real variant job.
+    launched: false,
+  },
 
 ];
 

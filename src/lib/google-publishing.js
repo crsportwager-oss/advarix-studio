@@ -112,9 +112,9 @@ const stampOf = (now) => `${new Date(now).toISOString().slice(0, 16).replace("T"
  * checks again and refuses a second send while one is under way. Throws GoogleAdsError only for problems
  * found before anything is sent; returns { publish } otherwise (paused, or failed with the reason).
  */
-export async function sendAdToGoogle({ entities, workspaceId, ad, chosen, bannedTerms, conn, settings, input, email, fetchFn = fetch, now = Date.now() }) {
+export async function sendAdToGoogle({ entities, workspaceId, ad, chosen, checkOptions = null, bannedTerms, conn, settings, input, email, fetchFn = fetch, now = Date.now() }) {
   if (!(ad.platforms ?? []).includes("google")) throw new GoogleAdsError("setup", "This ad isn't set up for Google Ads. Tick Google Ads and save first.");
-  const check = checkAdFor("google", ad, chosen, { bannedTerms });
+  const check = checkAdFor("google", ad, chosen, checkOptions ?? { bannedTerms });
   if (!check.ready) throw new GoogleAdsError("setup", `Fix these first: ${check.errors.map((e) => e.message).join(" ")}`);
   const fits = (id) => new Set(check.placements.find((p) => p.id === id)?.assets ?? []);
   const landscape = chosen.filter((a) => fits("landscape").has(a.id)).slice(0, GOOGLE_ADS.maxImagesPerShape);

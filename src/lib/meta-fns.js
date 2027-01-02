@@ -4,7 +4,7 @@ import { noteAuthFailure } from "@/lib/ad-connection-auth";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { logActivity } from "@/lib/activity.server";
-import { bannedTermsOf, creativesOf } from "@/lib/ad-data.server";
+import { adCheckOptions, bannedTermsOf, creativesOf } from "@/lib/ad-data.server";
 import { requireUser } from "@/lib/auth-middleware";
 import { SEND_LOCK_MINUTES, clientFor, connectionView, metaConnectionOf, publishView, sendAdToMeta } from "@/lib/meta-publishing";
 import { META, MetaError, connectUrl, decryptToken, revokeMetaToken, sha256Hex, signState } from "@/lib/providers/meta-ads";
@@ -135,7 +135,7 @@ export const publishAdToMeta = createServerFn({ method: "POST" })
     if (chosen.length !== (ad.asset_ids ?? []).length) throw new AccessError("A chosen file is no longer available. Choose again and save.", 400);
     try {
       const result = await sendAdToMeta({
-        entities, workspaceId: workspace.id, ad, chosen, bannedTerms: await bannedTermsOf(entities, workspace.id, project),
+        entities, workspaceId: workspace.id, ad, chosen, bannedTerms: await bannedTermsOf(entities, workspace.id, project), checkOptions: await adCheckOptions(entities, workspace.id, project, ad),
         conn: await metaConnectionOf(entities, workspace.id), settings: await settingsOrNull(),
         input: { dailyBudget: data.dailyBudget, countries: data.countries, notSpecialCategory: data.notSpecialCategory },
         email: normalizeEmail(context.user.email),
