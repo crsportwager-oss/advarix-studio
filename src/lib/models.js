@@ -74,6 +74,23 @@ export const MODELS = [
     launched: false,
   },
   {
+    id: "elevenlabs.music",
+    kind: "music",
+    label: "Music",
+    description: "Makes original jingles, soundtracks, instrumentals and ambient tracks, each with a licence record.",
+    // Priced per started second of music.
+    unit: "second",
+    unitLabel: "second of music",
+    maxCount: 300,
+    maxReferences: 0,
+    capabilities: { presets: false, ratios: false, resolution: false, seed: false, exportFormats: [] },
+    provider: "ElevenLabs API",
+    // Runs only after an administrator confirms the plan's music terms (Admin › Music terms).
+    termsVerified: false,
+    // Uses ELEVENLABS_API_KEY. Needs a price and confirmed terms; set launched after the owner's first real track.
+    launched: false,
+  },
+  {
     id: "base44.script",
     kind: "script",
     label: "Script",

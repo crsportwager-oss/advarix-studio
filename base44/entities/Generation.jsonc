@@ -94,6 +94,10 @@
       "type": "object",
       "description": "An ad copy job's settings (Section 25): product_id, style, count, platforms, cta, claim_ids, testimonial_ids, instructions"
     },
+    "music_request": {
+      "type": "object",
+      "description": "A music job's controls (Section 28): kind, title, moods, bpm, instruments, description, seconds, vocals, lyrics, lyrics_confirmed"
+    },
     "sound_request": {
       "type": "object",
       "description": "A sound job's settings (Section 27): kind (sfx or ambience) and seconds"

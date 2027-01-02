@@ -20,7 +20,7 @@ export const getCreditDetails = createServerFn({ method: "GET" })
     const email = normalizeEmail(context.user.email);
     const { videoConfigured } = await import("@/lib/providers/runway-video.server");
     const { voiceConfigured } = await import("@/lib/providers/elevenlabs-voice.server");
-    const on = { video: videoConfigured(), voice: voiceConfigured(), sfx: voiceConfigured() };
+    const on = { video: videoConfigured(), voice: voiceConfigured(), sfx: voiceConfigured(), music: voiceConfigured() };
     const offered = MODELS.filter((m) => on[m.kind] ?? true);
 
     const [balance, lots, prices, spend, subs, assets, plan] = await Promise.all([

@@ -90,6 +90,8 @@ export const ACTIONS = {
   "product.import": ["assets", "read a product page for"],
   "testimonial.record": ["rights", "recorded a testimonial for"],
   "testimonial.withdraw": ["rights", "withdrew a testimonial for"],
+  "music.generate": ["creation", "made music for"],
+  "music.licence_download": ["rights", "downloaded the music licence for"],
   "audio.save": ["creation", "saved the audio mix"],
   "audio.delete": ["creation", "deleted the audio mix"],
   "audio.export": ["creation", "exported the audio mix"],
