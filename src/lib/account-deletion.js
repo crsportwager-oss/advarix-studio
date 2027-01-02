@@ -9,6 +9,7 @@ export const PERSON_CLEAR = [
   ["Comment", "resolved_by"], ["Comment", "deleted_by"], ["ReviewComment", "resolved_by"],
   ["ApprovedClaim", "approved_by"], ["Brief", "approved_by"],
   ["Generation", "requested_by"], ["Generation", "approved_by"],
+  ["Script", "created_by"], ["Script", "updated_by"], ["ScriptVersion", "created_by"],
   ["ConsentRecord", "recorded_by"], ["ConsentRecord", "withdrawn_by"],
   ["ReviewLink", "created_by_email"], ["ReviewLink", "revoked_by"],
   ["Task", "assignee_email"], ["Task", "created_by_email"], ["Task", "completed_by"],

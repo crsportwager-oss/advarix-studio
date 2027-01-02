@@ -4994,5 +4994,270 @@
   },
   "startSubscription": {
     "url": "http://localhost/checkout-test"
+  },
+  "getScriptsOverview": {
+    "scripts": [
+      {
+        "id": "sc1",
+        "project_id": "proj_1",
+        "title": "Copper bottle launch",
+        "format": "video_ad",
+        "audience": "Young professionals in Toronto",
+        "tone": "Warm, proud",
+        "language": "en",
+        "target_seconds": 30,
+        "notes": "Launch of the copper bottle.",
+        "use_brief": false,
+        "current_version": 2,
+        "locked_lines": [
+          {
+            "line_id": "l2",
+            "scene_id": "s1",
+            "kind": "narration",
+            "speaker": "",
+            "text": "Every sip keeps the Black dollar home.",
+            "locked_at": "2027-01-02T10:00:00.000Z"
+          }
+        ],
+        "updated_date": "2027-01-02T10:05:00.000Z",
+        "created_by": "owner@example.com",
+        "estimated_seconds": 5,
+        "word_count": 13
+      }
+    ],
+    "jobs": [
+      {
+        "id": "gs2",
+        "state": "succeeded",
+        "mode": "revise",
+        "script_id": "sc1",
+        "script_version": 2,
+        "title": "Copper bottle launch",
+        "instructions": "Make the opening more vivid",
+        "count": 1,
+        "estimated_credits": 4,
+        "charged_credits": 4,
+        "error_message": null,
+        "requested_by": "owner@example.com",
+        "created_date": "2027-01-02T10:04:00.000Z"
+      }
+    ],
+    "price": 4,
+    "balance": {
+      "available": 1240,
+      "reserved": 0
+    },
+    "billing": "connected",
+    "canRun": true,
+    "canLock": true,
+    "brand": {
+      "name": "Golden Touch",
+      "voice": true,
+      "banned": 1
+    },
+    "hasBrief": true,
+    "model": {
+      "label": "Script",
+      "unitLabel": "minute of script"
+    }
+  },
+  "getScript": {
+    "script": {
+      "id": "sc1",
+      "project_id": "proj_1",
+      "title": "Copper bottle launch",
+      "format": "video_ad",
+      "audience": "Young professionals in Toronto",
+      "tone": "Warm, proud",
+      "language": "en",
+      "target_seconds": 30,
+      "notes": "Launch of the copper bottle.",
+      "use_brief": false,
+      "current_version": 2,
+      "locked_lines": [
+        {
+          "line_id": "l2",
+          "scene_id": "s1",
+          "kind": "narration",
+          "speaker": "",
+          "text": "Every sip keeps the Black dollar home.",
+          "locked_at": "2027-01-02T10:00:00.000Z"
+        }
+      ],
+      "updated_date": "2027-01-02T10:05:00.000Z",
+      "created_by": "owner@example.com",
+      "estimated_seconds": 5,
+      "word_count": 13
+    },
+    "versions": [
+      {
+        "id": "sv2",
+        "number": 2,
+        "parent_number": 1,
+        "source": "ai_revision",
+        "instructions": "Make the opening more vivid",
+        "word_count": 13,
+        "estimated_seconds": 5,
+        "refused_line_ids": [
+          "l2"
+        ],
+        "created_by": "owner@example.com",
+        "created_date": "2027-01-02T10:05:00.000Z"
+      },
+      {
+        "id": "sv1",
+        "number": 1,
+        "parent_number": null,
+        "source": "ai_draft",
+        "instructions": "",
+        "word_count": 13,
+        "estimated_seconds": 5,
+        "refused_line_ids": [],
+        "created_by": "owner@example.com",
+        "created_date": "2027-01-02T09:55:00.000Z"
+      }
+    ],
+    "version": {
+      "id": "sv2",
+      "number": 2,
+      "parent_number": 1,
+      "source": "ai_revision",
+      "instructions": "Make the opening more vivid",
+      "word_count": 13,
+      "estimated_seconds": 5,
+      "refused_line_ids": [
+        "l2"
+      ],
+      "created_by": "owner@example.com",
+      "created_date": "2027-01-02T10:05:00.000Z",
+      "scenes": [
+        {
+          "id": "s1",
+          "heading": "Kitchen, morning",
+          "description": "A sunlit kitchen in Toronto.",
+          "lines": [
+            {
+              "id": "l1",
+              "kind": "action",
+              "speaker": "",
+              "text": "A copper bottle gleams on the counter."
+            },
+            {
+              "id": "l2",
+              "kind": "narration",
+              "speaker": "",
+              "text": "Every sip keeps the Black dollar home."
+            }
+          ]
+        },
+        {
+          "id": "s2",
+          "heading": "Street",
+          "description": "",
+          "lines": [
+            {
+              "id": "l3",
+              "kind": "dialogue",
+              "speaker": "Ama",
+              "text": "Where did you get that bottle?"
+            },
+            {
+              "id": "l4",
+              "kind": "on_screen",
+              "speaker": "",
+              "text": "Shop at afroconnect.ca"
+            }
+          ]
+        }
+      ]
+    },
+    "flags": [],
+    "brandName": "Golden Touch"
+  },
+  "estimateScript": {
+    "job": {
+      "id": "gs3",
+      "state": "estimated",
+      "mode": "draft",
+      "script_id": null,
+      "script_version": null,
+      "title": "",
+      "instructions": "",
+      "count": 1,
+      "estimated_credits": 4,
+      "charged_credits": null,
+      "error_message": null,
+      "requested_by": "owner@example.com",
+      "created_date": "2027-01-02T10:10:00.000Z"
+    }
+  },
+  "approveScript": {
+    "job": {
+      "id": "gs3",
+      "state": "succeeded",
+      "mode": "draft",
+      "script_id": "sc1",
+      "script_version": 1,
+      "title": "",
+      "instructions": "",
+      "count": 1,
+      "estimated_credits": 4,
+      "charged_credits": 4,
+      "error_message": null,
+      "requested_by": "owner@example.com",
+      "created_date": "2027-01-02T10:10:00.000Z"
+    },
+    "refused": 0
+  },
+  "setLineLock": {
+    "locked_lines": [
+      {
+        "line_id": "l2",
+        "scene_id": "s1",
+        "kind": "narration",
+        "speaker": "",
+        "text": "Every sip keeps the Black dollar home.",
+        "locked_at": "2027-01-02T10:00:00.000Z"
+      }
+    ]
+  },
+  "saveScriptEdit": {
+    "number": 3
+  },
+  "restoreScriptVersion": {
+    "number": 3,
+    "refused": 0
+  },
+  "updateScriptSettings": {
+    "script": {
+      "id": "sc1",
+      "project_id": "proj_1",
+      "title": "Copper bottle launch",
+      "format": "video_ad",
+      "audience": "Young professionals in Toronto",
+      "tone": "Warm, proud",
+      "language": "en",
+      "target_seconds": 30,
+      "notes": "Launch of the copper bottle.",
+      "use_brief": false,
+      "current_version": 2,
+      "locked_lines": [
+        {
+          "line_id": "l2",
+          "scene_id": "s1",
+          "kind": "narration",
+          "speaker": "",
+          "text": "Every sip keeps the Black dollar home.",
+          "locked_at": "2027-01-02T10:00:00.000Z"
+        }
+      ],
+      "updated_date": "2027-01-02T10:05:00.000Z",
+      "created_by": "owner@example.com",
+      "estimated_seconds": 5,
+      "word_count": 13
+    }
+  },
+  "deleteScript": {
+    "ok": true
   }
 }

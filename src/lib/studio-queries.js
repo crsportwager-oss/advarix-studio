@@ -2,6 +2,7 @@ import { infiniteQueryOptions, queryOptions } from "@tanstack/react-query";
 import { listAds } from "@/lib/ad-fns";
 import { getBilling, listCreditPacks } from "@/lib/billing-fns";
 import { getCreateOptions, listGenerations } from "@/lib/job-fns";
+import { getScript, getScriptsOverview } from "@/lib/script-fns";
 import { getPlans, listPlansAdmin } from "@/lib/plan-fns";
 import { getBudgets } from "@/lib/budget-fns";
 import { getReview, listReviews } from "@/lib/review-fns";
@@ -95,3 +96,9 @@ export const notificationPolicyQuery = (tenantId) =>
   queryOptions({ queryKey: ["ws", tenantId, "notification-policy"], queryFn: () => getNotificationPolicy({ data: { tenantId } }) });
 export const emailSettingsQuery = (tenantId) =>
   queryOptions({ queryKey: ["ws", tenantId, "email-settings"], queryFn: () => getEmailSettings({ data: { tenantId } }) });
+
+// Scripts tab (Section 21).
+export const scriptsQuery = (tenantId, projectId) =>
+  queryOptions({ queryKey: ["ws", tenantId, "scripts", projectId], queryFn: () => getScriptsOverview({ data: { tenantId, projectId } }) });
+export const scriptQuery = (tenantId, scriptId, number = null) =>
+  queryOptions({ queryKey: ["ws", tenantId, "scripts", "one", scriptId, number], queryFn: () => getScript({ data: { tenantId, scriptId, number } }) });

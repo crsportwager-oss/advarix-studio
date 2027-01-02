@@ -29,6 +29,18 @@
       "type": "string",
       "description": "Text the brand kit added to the description sent to the model; empty if not used"
     },
+    "script_id": {
+      "type": "string",
+      "description": "Script being revised (script jobs); empty for a first draft until it's written"
+    },
+    "script_request": {
+      "type": "object",
+      "description": "A script job's settings: title, format, audience, tone, language, target_seconds, notes, use_brief, mode (draft or revise), base_version"
+    },
+    "script_version": {
+      "type": "number",
+      "description": "The script version this job wrote"
+    },
     "preset_id": {
       "type": "string",
       "description": "Image style preset chosen (src/lib/image-presets.js); empty if none"

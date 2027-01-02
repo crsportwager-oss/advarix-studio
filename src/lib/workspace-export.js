@@ -34,6 +34,8 @@ export const EXPORT_TABLES = {
   teams: { entity: "Team", label: "Teams" },
   members: { entity: "Membership", label: "Members", keep: ["id", "user_email", "role", "team_id", "status", "invited_by", "invite_expires_at", "created_date"] },
   generations: { entity: "Generation", label: "Generations", drop: ["idempotency_key"] },
+  scripts: { entity: "Script", label: "Scripts" },
+  script_versions: { entity: "ScriptVersion", label: "Script versions" },
   credit_purchases: { entity: "CreditPurchase", label: "Credit purchases" },
   subscriptions: { entity: "Subscription", label: "Subscriptions" },
   tax_records: { entity: "TaxRecord", label: "Tax records", drop: ["key"] },
