@@ -29,6 +29,31 @@
       "type": "string",
       "description": "Text the brand kit added to the description sent to the model; empty if not used"
     },
+    "storyboard_id": {
+      "type": "string",
+      "description": "Storyboard whose panel this job renders"
+    },
+    "panel_id": {
+      "type": "string",
+      "description": "The storyboard panel this job renders"
+    },
+    "panel_stage": {
+      "type": "string",
+      "enum": ["preview", "final"],
+      "description": "preview: a still image of the panel; final: its video"
+    },
+    "panel_revision": {
+      "type": "number",
+      "description": "The panel's revision when the job was priced"
+    },
+    "skip_approval": {
+      "type": "boolean",
+      "description": "The member chose to render this panel's video without approving the panel first"
+    },
+    "start_from_preview": {
+      "type": "boolean",
+      "description": "The final render started from the panel's preview image"
+    },
     "script_id": {
       "type": "string",
       "description": "Script being revised (script jobs); empty for a first draft until it's written"

@@ -10,6 +10,7 @@ import { BriefPanel } from "@/components/studio/BriefPanel";
 import { GeneratePanel } from "@/components/studio/GeneratePanel";
 import { ReviewPanel } from "@/components/studio/ReviewPanel";
 import { ScriptsPanel } from "@/components/studio/ScriptsPanel";
+import { StoryboardPanel } from "@/components/studio/StoryboardPanel";
 import { CommentsPanel } from "@/components/studio/CommentsPanel";
 import { TasksPanel } from "@/components/studio/TasksPanel";
 import { ProjectFields } from "@/components/studio/ProjectForm";
@@ -26,7 +27,7 @@ const CREATE_ICONS = { image: ImageIcon, video: Clapperboard, voice: Mic };
 
 export const Route = createFileRoute("/_authed/w/$tenantId/projects/$projectId")({
   head: () => ({ meta: [{ title: "Project · Advarix Studio" }] }),
-  validateSearch: z.object({ tab: z.enum(["details", "brief", "create", "scripts", "assets", "ads", "review", "comments", "tasks"]).catch("details").default("details") }),
+  validateSearch: z.object({ tab: z.enum(["details", "brief", "create", "scripts", "storyboard", "assets", "ads", "review", "comments", "tasks"]).catch("details").default("details") }),
   component: ProjectPage,
 });
 
@@ -85,6 +86,7 @@ function ProjectPage() {
           <TabsTrigger value="brief">Brief</TabsTrigger>
           <TabsTrigger value="create">Create</TabsTrigger>
           <TabsTrigger value="scripts">Scripts</TabsTrigger>
+          <TabsTrigger value="storyboard">Storyboard</TabsTrigger>
           <TabsTrigger value="assets">Assets</TabsTrigger>
           <TabsTrigger value="ads">Ads</TabsTrigger>
           <TabsTrigger value="review">Review</TabsTrigger>
@@ -128,6 +130,7 @@ function ProjectPage() {
         <TabsContent value="brief"><BriefPanel tenantId={tenantId} projectId={projectId} /></TabsContent>
         <TabsContent value="create"><GeneratePanel tenantId={tenantId} projectId={projectId} /></TabsContent>
         <TabsContent value="scripts"><ScriptsPanel tenantId={tenantId} projectId={projectId} /></TabsContent>
+        <TabsContent value="storyboard"><StoryboardPanel tenantId={tenantId} projectId={projectId} /></TabsContent>
         <TabsContent value="assets"><AssetLibrary tenantId={tenantId} projectId={projectId} /></TabsContent>
         <TabsContent value="ads"><AdsPanel tenantId={tenantId} projectId={projectId} /></TabsContent>
         <TabsContent value="review"><ReviewPanel tenantId={tenantId} projectId={projectId} /></TabsContent>
