@@ -11,7 +11,7 @@ import { checkGenerationRequest } from "@/lib/job-rules";
 import { runAndSettle, runSingleAndSettle } from "@/lib/job-runner";
 import { LedgerError, isLedgerOffline, ledger } from "@/lib/ledger.server";
 import { getPreset } from "@/lib/image-presets";
-import { FINAL_STATES, MODELS, getModel, jobDeadlineSeconds, syncFromJob, voiceUnits } from "@/lib/models";
+import { CREATE_KINDS, FINAL_STATES, MODELS, getModel, jobDeadlineSeconds, syncFromJob, voiceUnits } from "@/lib/models";
 import { ProviderError, generateImage } from "@/lib/providers/base44-image.server";
 import { consentStatus, licenceStatus } from "@/lib/rights";
 import { isEvidence, signedUrl, storeUpload } from "@/lib/uploads.server";
@@ -64,7 +64,7 @@ export const getCreateOptions = createServerFn({ method: "GET" })
     const { videoConfigured } = await import("@/lib/providers/runway-video.server");
     const { voiceClient, voiceConfigured } = await import("@/lib/providers/elevenlabs-voice.server");
     const on = { video: videoConfigured(), voice: voiceConfigured() };
-    const offered = MODELS.filter((m) => on[m.kind] ?? true);
+    const offered = MODELS.filter((m) => CREATE_KINDS.has(m.kind) && (on[m.kind] ?? true));
     // The voices to choose from (stock voices only). If ElevenLabs doesn't answer, voice can't be chosen.
     const voices = on.voice ? await voiceClient().listVoices().catch(() => null) : null;
 
@@ -128,7 +128,8 @@ export const estimateGeneration = createServerFn({ method: "POST" })
     const existing = await entities.Generation.filter({ tenant_id: workspace.id, idempotency_key: data.idempotencyKey }, "-created_date", 1);
     if (existing[0]) return { generation: view(existing[0]) };
 
-    const model = getModel(data.modelId);
+    const found = getModel(data.modelId);
+    const model = found && CREATE_KINDS.has(found.kind) ? found : null;
     const refs = [...new Set(data.referenceAssetIds)];
     const ctx = await loadRequestContext(entities, workspace, project, { referenceAssetIds: refs, consentId: data.consentId });
     const isVoice = model?.kind === "voice";
@@ -180,6 +181,7 @@ export const approveGeneration = createServerFn({ method: "POST" })
     if (gen.state !== "estimated") return { generation: view(gen) };
     const email = normalizeEmail(context.user.email);
     const model = getModel(gen.model_id);
+    if (!CREATE_KINDS.has(model?.kind)) throw new AccessError("Approve this job in the project's Scripts tab.", 409);
     const project = await getOwned(entities, "Project", gen.project_id, workspace.id);
     const ctx = await loadRequestContext(entities, workspace, project, { referenceAssetIds: gen.reference_asset_ids ?? [], consentId: gen.consent_id ?? null });
 
@@ -287,7 +289,8 @@ export const listGenerations = createServerFn({ method: "GET" })
     const { entities, workspace } = await requireWorkspaceRole(context, data.tenantId, VIEW_ROLES);
     await getOwned(entities, "Project", data.projectId, workspace.id);
     const email = normalizeEmail(context.user.email);
-    const rows = await entities.Generation.filter({ tenant_id: workspace.id, project_id: data.projectId }, "-created_date", 50);
+    const rows = (await entities.Generation.filter({ tenant_id: workspace.id, project_id: data.projectId }, "-created_date", 80))
+      .filter((g) => CREATE_KINDS.has(getModel(g.model_id)?.kind ?? "image")).slice(0, 50);
 
     const refreshed = await Promise.all(rows.map(async (g) => {
       if (FINAL_STATES.has(g.state) || g.state === "estimated") return g;

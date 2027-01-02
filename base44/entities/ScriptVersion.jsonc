@@ -1,0 +1,87 @@
+// Access: platform admins only. Workspace members reach this data through server functions
+// that check their membership and role first (see docs/BASE44_LAYOUT.md, "Access rules").
+{
+  "name": "ScriptVersion",
+  "type": "object",
+  "description": "One version of a script: its scenes and lines as they were. Never edited; a change makes a new version",
+  "properties": {
+    "tenant_id": {
+      "type": "string",
+      "description": "Workspace this record belongs to. Every server query must filter by this."
+    },
+    "project_id": {
+      "type": "string",
+      "description": "Project the script is for"
+    },
+    "script_id": {
+      "type": "string",
+      "description": "The Script"
+    },
+    "number": {
+      "type": "number",
+      "description": "Version number, from 1"
+    },
+    "parent_number": {
+      "type": "number",
+      "description": "The version this one was made from"
+    },
+    "source": {
+      "type": "string",
+      "description": "How it was made",
+      "enum": [
+        "ai_draft",
+        "ai_revision",
+        "edit",
+        "restore"
+      ]
+    },
+    "instructions": {
+      "type": "string",
+      "description": "What the member asked the AI to change (revisions)"
+    },
+    "scenes": {
+      "type": "array",
+      "description": "Scenes in order: { id, heading, description, lines: [{ id, kind, speaker, text }] }. Ids stay the same across versions",
+      "items": {
+        "type": "object"
+      }
+    },
+    "word_count": {
+      "type": "number",
+      "description": "Spoken words (or characters, for Chinese and Japanese)"
+    },
+    "estimated_seconds": {
+      "type": "number",
+      "description": "Estimated spoken time from the word count and the language's speaking rate"
+    },
+    "refused_line_ids": {
+      "type": "array",
+      "description": "Locked lines the AI tried to change or remove; they were kept as locked",
+      "items": {
+        "type": "string"
+      }
+    },
+    "generation_id": {
+      "type": "string",
+      "description": "The paid job that wrote it (AI versions)"
+    },
+    "created_by": {
+      "type": "string",
+      "description": "Email of the member who made it"
+    }
+  },
+  "required": [
+    "tenant_id",
+    "project_id",
+    "script_id",
+    "number",
+    "source",
+    "scenes"
+  ],
+  "rls": {
+    "create": { "user_condition": { "role": "admin" } },
+    "read": { "user_condition": { "role": "admin" } },
+    "update": { "user_condition": { "role": "admin" } },
+    "delete": { "user_condition": { "role": "admin" } }
+  }
+}

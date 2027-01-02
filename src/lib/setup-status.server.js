@@ -132,9 +132,10 @@ export async function setupFacts({ context, read = (k) => secrets.get(k), fetchI
   }
   if (facts.health?.reached && secret) {
     try {
-      // Only models that are offered: video and voice count once their keys are set.
+      // Only models that are offered: video and voice count once their keys are set. Optional models not
+      // launched yet (script writing) don't hold setup back; their own tab says they need a price.
       const keyFor = { video: "RUNWAY_API_KEY", voice: "ELEVENLABS_API_KEY" };
-      const offered = MODELS.filter((m) => !keyFor[m.kind] || String(read(keyFor[m.kind]) ?? "").trim().length >= 20);
+      const offered = MODELS.filter((m) => m.launched !== false && (!keyFor[m.kind] || String(read(keyFor[m.kind]) ?? "").trim().length >= 20));
       const prices = await ledgerApi.prices(offered.map((m) => m.id));
       facts.signed = "ok";
       facts.prices = offered.map((m) => ({ id: m.id, label: m.label, priced: prices.some((p) => p.provider_model_id === m.id) }));

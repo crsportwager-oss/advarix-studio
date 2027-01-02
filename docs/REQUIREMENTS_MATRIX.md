@@ -26,7 +26,7 @@ No section is marked **Done** yet: even finished logic is not verified in a runn
 | 18 | Product photography | 4 | Not started | — | — | — | Scheduled for wave 4 |
 | 19 | Video studio | 5 | Not started | — | — | — | Scheduled for wave 5 |
 | 20 | Long-form film engine | 5 | Not started | — | — | — | Scheduled for wave 5 |
-| 21 | Script studio | 4 | Not started | — | — | — | Scheduled for wave 4 |
+| 21 | Script studio | 4 | In progress | Scripts tab: AI drafts and revisions (video ad, voice-over, dialogue, shot list, outline, ad copy) by audience, tone, length and language, priced per started minute through the ledger; stored as scenes and lines with ids that stay the same across versions; locked (approved) lines that no AI revision or edit can change until unlocked; spoken-time estimate from word count and each language's speaking rate; editing, restore, and line-by-line version comparison; brand voice, banned words and disclaimers followed, banned words flagged | `src/lib/script-rules.js`, `src/lib/script-fns.js`, `src/lib/providers/base44-script.server.js`, `src/components/studio/ScriptsPanel.jsx`, `Script` and `ScriptVersion` entities | `scriptStudio.test.ts` (acceptance: a locked line changed by the AI is refused; scenes keep their line ids), `e2e/scripts.spec.js` | Needs a price for `base44.script` before AI writing works; links from lines to shots and audio wait for the storyboard (Section 22); not yet tried with the live AI gateway |
 | 22 | Storyboard engine | 4 | Not started | — | — | — | Scheduled for wave 4 |
 | 23 | Character identity | 4 | Not started | — | — | — | Scheduled for wave 4 |
 | 24 | Virtual influencers | 7 | Not started | — | — | — | Scheduled for wave 7 |

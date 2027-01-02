@@ -1,0 +1,91 @@
+// Access: platform admins only. Workspace members reach this data through server functions
+// that check their membership and role first (see docs/BASE44_LAYOUT.md, "Access rules").
+{
+  "name": "Script",
+  "type": "object",
+  "description": "A script in a project (Section 21): its settings and locked lines. Each version's scenes and lines are a ScriptVersion",
+  "properties": {
+    "tenant_id": {
+      "type": "string",
+      "description": "Workspace this record belongs to. Every server query must filter by this."
+    },
+    "project_id": {
+      "type": "string",
+      "description": "Project the script is for"
+    },
+    "title": {
+      "type": "string",
+      "description": "Script title"
+    },
+    "format": {
+      "type": "string",
+      "description": "Kind of script",
+      "enum": [
+        "video_ad",
+        "voice_over",
+        "dialogue",
+        "shot_list",
+        "outline",
+        "ad_copy"
+      ]
+    },
+    "audience": {
+      "type": "string",
+      "description": "Who it's for"
+    },
+    "tone": {
+      "type": "string",
+      "description": "Tone of voice asked for"
+    },
+    "language": {
+      "type": "string",
+      "description": "Language code (src/lib/script-rules.js LANGUAGES)"
+    },
+    "target_seconds": {
+      "type": "number",
+      "description": "Length asked for, in seconds"
+    },
+    "notes": {
+      "type": "string",
+      "description": "What the script is about, as the member wrote it"
+    },
+    "use_brief": {
+      "type": "boolean",
+      "description": "Whether the project brief is sent with AI drafts and revisions"
+    },
+    "current_version": {
+      "type": "number",
+      "description": "Number of the latest ScriptVersion"
+    },
+    "locked_lines": {
+      "type": "array",
+      "description": "Approved lines no one can change until unlocked, with the wording they're locked to",
+      "items": {
+        "type": "object"
+      }
+    },
+    "created_by": {
+      "type": "string",
+      "description": "Email of the member who started it"
+    },
+    "updated_by": {
+      "type": "string",
+      "description": "Email of the member who made the latest version"
+    }
+  },
+  "required": [
+    "tenant_id",
+    "project_id",
+    "title",
+    "format",
+    "language",
+    "target_seconds",
+    "current_version"
+  ],
+  "rls": {
+    "create": { "user_condition": { "role": "admin" } },
+    "read": { "user_condition": { "role": "admin" } },
+    "update": { "user_condition": { "role": "admin" } },
+    "delete": { "user_condition": { "role": "admin" } }
+  }
+}

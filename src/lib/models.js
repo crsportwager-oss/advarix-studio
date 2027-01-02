@@ -57,6 +57,23 @@ export const MODELS = [
     // real test on the live app (2027-01-01).
     launched: true,
   },
+  {
+    id: "base44.script",
+    kind: "script",
+    label: "Script",
+    description: "Writes or revises a script as scenes and lines, in the format, tone, length and language you choose.",
+    // Priced per started minute of script (a draft: its target length; a revision: its current length, if longer).
+    unit: "script_minute",
+    unitLabel: "minute of script",
+    maxCount: 5,
+    maxReferences: 0,
+    capabilities: { presets: false, ratios: false, resolution: false, seed: false, exportFormats: [] },
+    provider: "Base44 AI gateway (automatic model)",
+    termsVerified: false,
+    // Used in the Scripts tab, not the Create tab. Runs once the ledger has a price for it; set launched
+    // after the owner's first real script job on the live app.
+    launched: false,
+  },
 ];
 
 /** A voice job's size in units: its script length in hundreds of characters, rounded up. */
@@ -64,6 +81,9 @@ export const voiceUnits = (script) => Math.max(1, Math.ceil(String(script ?? "")
 
 /** The job deadline (Section 34): video takes minutes, so it gets longer before the ledger stops it. */
 export const jobDeadlineSeconds = (model) => (model?.kind === "video" ? 1800 : 900);
+
+/** Models made from the Create tab (scripts have their own tab). */
+export const CREATE_KINDS = new Set(["image", "video", "voice"]);
 
 export const getModel = (id) => MODELS.find((m) => m.id === id) ?? null;
 
