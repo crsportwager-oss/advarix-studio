@@ -1,0 +1,31 @@
+// Access: platform admins only. Workspace members reach this data through server functions
+// that check their membership and role first (see docs/BASE44_LAYOUT.md, "Access rules").
+{
+  "name": "ViralTest",
+  "type": "object",
+  "description": "A vertical-video test (Section 26): one idea for Reels, Shorts or TikTok, made as variants that each state a hypothesis.",
+  "properties": {
+    "tenant_id": { "type": "string", "description": "Workspace this record belongs to. Every server query must filter by this." },
+    "project_id": { "type": "string", "description": "Project it belongs to" },
+    "code": { "type": "string", "description": "Short code used to match imported results to variants, e.g. K7Q2 (variants K7Q2-A, K7Q2-B)" },
+    "title": { "type": "string", "description": "Test name" },
+    "idea": { "type": "string", "description": "The video idea all variants share" },
+    "platforms": { "type": "array", "description": "reels, shorts, tiktok", "items": { "type": "string" } },
+    "target_seconds": { "type": "number", "description": "Length the variants aim for" },
+    "primary_metric": { "type": "string", "description": "The main number the test is meant to move, e.g. retention_3s" },
+    "variants": {
+      "type": "array",
+      "description": "Variants: { id, name, is_control, hook_type, hook_text, beats [{seconds, shows, says}], captions [{at, text}], cta, hypothesis {change, direction, metric, because}, source, storyboard_id, exported_at }",
+      "items": { "type": "object" }
+    },
+    "created_by": { "type": "string", "description": "Creator email" },
+    "updated_by": { "type": "string", "description": "Last editor email" }
+  },
+  "required": ["tenant_id", "project_id", "code", "title"],
+  "rls": {
+    "create": { "user_condition": { "role": "admin" } },
+    "read": { "user_condition": { "role": "admin" } },
+    "update": { "user_condition": { "role": "admin" } },
+    "delete": { "user_condition": { "role": "admin" } }
+  }
+}

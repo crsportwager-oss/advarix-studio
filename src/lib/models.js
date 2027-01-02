@@ -106,6 +106,22 @@ export const MODELS = [
     // Used in the Ads tab. Needs a price; set launched after the owner's first real variant job.
     launched: false,
   },
+  {
+    id: "base44.viral-variants",
+    kind: "viral",
+    label: "Short-video variants",
+    description: "Drafts variants of a vertical video idea, each with a hook, beats, captions and a hypothesis to test.",
+    // One variant is one hook, beat plan, captions and hypothesis.
+    unit: "variant",
+    unitLabel: "video variant",
+    maxCount: 4,
+    maxReferences: 0,
+    capabilities: { presets: false, ratios: false, resolution: false, seed: false, exportFormats: [] },
+    provider: "Base44 AI gateway (automatic model)",
+    termsVerified: false,
+    // Used in the Shorts tab. Needs a price; set launched after the owner's first real variant job.
+    launched: false,
+  },
 
 ];
 

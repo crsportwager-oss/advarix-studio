@@ -56,7 +56,7 @@
     "pricePerUnit": 5
   },
   "exportEscalations": {
-    "file": "﻿\"Date (UTC)\",\"Rule\"\r\n\"2027-03-10 09:00\",\"Overdue tasks\"",
+    "file": "\ufeff\"Date (UTC)\",\"Rule\"\r\n\"2027-03-10 09:00\",\"Overdue tasks\"",
     "filename": "advarix-escalations-events-golden-touch-cosmetics-2027-03-10.csv",
     "type": "text/csv;charset=utf-8",
     "rows": 1,
@@ -89,7 +89,7 @@
         "category": "reviews",
         "target_type": null,
         "target_id": null,
-        "target_name": "Spring glow launch — round 1",
+        "target_name": "Spring glow launch \u2014 round 1",
         "detail": {}
       },
       {
@@ -102,7 +102,7 @@
         "category": "reviews",
         "target_type": null,
         "target_id": null,
-        "target_name": "Spring glow launch — round 1",
+        "target_name": "Spring glow launch \u2014 round 1",
         "detail": {}
       },
       {
@@ -115,7 +115,7 @@
         "category": "reviews",
         "target_type": null,
         "target_id": null,
-        "target_name": "Spring glow launch — round 1",
+        "target_name": "Spring glow launch \u2014 round 1",
         "detail": {
           "assets": 2,
           "expires_in_days": 7,
@@ -213,7 +213,7 @@
         "category": "rights",
         "target_type": null,
         "target_id": null,
-        "target_name": "Stock photo — Unsplash+",
+        "target_name": "Stock photo \u2014 Unsplash+",
         "detail": {
           "created": true,
           "commercial_use": true
@@ -433,8 +433,8 @@
         "id": "br2",
         "project_id": "p1",
         "version": 2,
-        "goal": "Launch the Holiday Glow vitamin C serum to women aged 25–40 in Canada and drive pre-orders before December 15. Position it as a miracle for dull winter skin.",
-        "audience": "Women 25–40 in Toronto, Calgary and Vancouver who follow skincare creators and buy premium but not luxury.",
+        "goal": "Launch the Holiday Glow vitamin C serum to women aged 25\u201340 in Canada and drive pre-orders before December 15. Position it as a miracle for dull winter skin.",
+        "audience": "Women 25\u201340 in Toronto, Calgary and Vancouver who follow skincare creators and buy premium but not luxury.",
         "formats": [
           "video",
           "image",
@@ -476,8 +476,8 @@
         "id": "br1",
         "project_id": "p1",
         "version": 1,
-        "goal": "Launch the Holiday Glow vitamin C serum to women aged 25–40 in Canada and drive pre-orders before December 15. Position it as a miracle for dull winter skin.",
-        "audience": "Women 25–40 in Toronto, Calgary and Vancouver who follow skincare creators and buy premium but not luxury.",
+        "goal": "Launch the Holiday Glow vitamin C serum to women aged 25\u201340 in Canada and drive pre-orders before December 15. Position it as a miracle for dull winter skin.",
+        "audience": "Women 25\u201340 in Toronto, Calgary and Vancouver who follow skincare creators and buy premium but not luxury.",
         "formats": [
           "video",
           "image",
@@ -806,7 +806,7 @@
     "assets": [
       {
         "id": "a1",
-        "name": "Hero — rose gold serum.png",
+        "name": "Hero \u2014 rose gold serum.png",
         "type": "image"
       },
       {
@@ -987,8 +987,8 @@
   },
   "getDigestPreview": {
     "subject": "Your daily summary from Golden Touch Cosmetics: 5 updates",
-    "html": "<!DOCTYPE html><html><head><meta name=\"color-scheme\" content=\"light\"><style>a{pointer-events:none;cursor:default}</style></head><body style=\"margin:0;background:#f4f5f8;padding:24px;font:15px/1.5 -apple-system,'Segoe UI',Roboto,Arial,sans-serif;color:#141826\">\n<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\"><tr><td align=\"center\">\n<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"max-width:560px;background:#ffffff;border-radius:12px;border:1px solid #e3e5ec\">\n<tr><td style=\"padding:24px 28px 8px;font-weight:700;font-size:16px;color:#4f46e5\">Advarix Studio</td></tr>\n<tr><td style=\"padding:8px 28px\">\n<p style=\"margin:0 0 12px\">Here&#39;s what&#39;s new in Golden Touch Cosmetics since your last summary that you haven&#39;t read yet.</p>\n\n<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"margin:0 0 16px\"><tr><td style=\"padding:10px 0;border-bottom:1px solid #e3e5ec\"><div style=\"font-weight:600\">A teammate mentioned you</div><div style=\"color:#4b5063;font-size:14px\">Sample project: could you check the hero image before Friday?</div></td></tr><tr><td style=\"padding:10px 0;border-bottom:1px solid #e3e5ec\"><div style=\"font-weight:600\">3 new replies</div><div style=\"color:#4b5063;font-size:14px\">Sample project: Sounds good, I&#39;ll update the colours.</div></td></tr><tr><td style=\"padding:10px 0;border-bottom:1px solid #e3e5ec\"><div style=\"font-weight:600\">A teammate assigned you a task</div><div style=\"color:#4b5063;font-size:14px\">Write the launch captions · due tomorrow · Sample project</div></td></tr><tr><td style=\"padding:10px 0;border-bottom:1px solid #e3e5ec\"><div style=\"font-weight:600\">An outside reviewer asked for changes on a review</div><div style=\"color:#4b5063;font-size:14px\">Banner v2 · Sample project: The logo needs more space around it.</div></td></tr><tr><td style=\"padding:10px 0;border-bottom:1px solid #e3e5ec\"><div style=\"font-weight:600\">Due today</div><div style=\"color:#4b5063;font-size:14px\">Export final assets</div></td></tr></table>\n<p style=\"margin:16px 0 24px\"><a href=\"https://studio.example.com/w/ws_demo/inbox\" style=\"display:inline-block;background:#06b6d4;color:#04121a;text-decoration:none;font-weight:600;padding:10px 18px;border-radius:8px\">Open your inbox</a></p>\n</td></tr>\n<tr><td style=\"padding:16px 28px 24px;border-top:1px solid #e3e5ec;font-size:12px;color:#6b7083\">\nYou&#39;re getting this because you chose a daily summary of notification emails for Golden Touch Cosmetics. <a href=\"https://studio.example.com/unsubscribe-link-appears-here\" style=\"color:#6b7083\">Stop these emails</a>.\n</td></tr></table></td></tr></table></body></html>",
-    "text": "Here's what's new in Golden Touch Cosmetics since your last summary that you haven't read yet.\n\n• A teammate mentioned you\n  Sample project: could you check the hero image before Friday?\n• 3 new replies\n  Sample project: Sounds good, I'll update the colours.\n• A teammate assigned you a task\n  Write the launch captions · due tomorrow · Sample project\n• An outside reviewer asked for changes on a review\n  Banner v2 · Sample project: The logo needs more space around it.\n• Due today\n  Export final assets\n\nOpen your inbox: https://studio.example.com/w/ws_demo/inbox\n\n—\nYou're getting this because you chose a daily summary of notification emails for Golden Touch Cosmetics.\nStop these emails: https://studio.example.com/unsubscribe-link-appears-here",
+    "html": "<!DOCTYPE html><html><head><meta name=\"color-scheme\" content=\"light\"><style>a{pointer-events:none;cursor:default}</style></head><body style=\"margin:0;background:#f4f5f8;padding:24px;font:15px/1.5 -apple-system,'Segoe UI',Roboto,Arial,sans-serif;color:#141826\">\n<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\"><tr><td align=\"center\">\n<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"max-width:560px;background:#ffffff;border-radius:12px;border:1px solid #e3e5ec\">\n<tr><td style=\"padding:24px 28px 8px;font-weight:700;font-size:16px;color:#4f46e5\">Advarix Studio</td></tr>\n<tr><td style=\"padding:8px 28px\">\n<p style=\"margin:0 0 12px\">Here&#39;s what&#39;s new in Golden Touch Cosmetics since your last summary that you haven&#39;t read yet.</p>\n\n<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"margin:0 0 16px\"><tr><td style=\"padding:10px 0;border-bottom:1px solid #e3e5ec\"><div style=\"font-weight:600\">A teammate mentioned you</div><div style=\"color:#4b5063;font-size:14px\">Sample project: could you check the hero image before Friday?</div></td></tr><tr><td style=\"padding:10px 0;border-bottom:1px solid #e3e5ec\"><div style=\"font-weight:600\">3 new replies</div><div style=\"color:#4b5063;font-size:14px\">Sample project: Sounds good, I&#39;ll update the colours.</div></td></tr><tr><td style=\"padding:10px 0;border-bottom:1px solid #e3e5ec\"><div style=\"font-weight:600\">A teammate assigned you a task</div><div style=\"color:#4b5063;font-size:14px\">Write the launch captions \u00b7 due tomorrow \u00b7 Sample project</div></td></tr><tr><td style=\"padding:10px 0;border-bottom:1px solid #e3e5ec\"><div style=\"font-weight:600\">An outside reviewer asked for changes on a review</div><div style=\"color:#4b5063;font-size:14px\">Banner v2 \u00b7 Sample project: The logo needs more space around it.</div></td></tr><tr><td style=\"padding:10px 0;border-bottom:1px solid #e3e5ec\"><div style=\"font-weight:600\">Due today</div><div style=\"color:#4b5063;font-size:14px\">Export final assets</div></td></tr></table>\n<p style=\"margin:16px 0 24px\"><a href=\"https://studio.example.com/w/ws_demo/inbox\" style=\"display:inline-block;background:#06b6d4;color:#04121a;text-decoration:none;font-weight:600;padding:10px 18px;border-radius:8px\">Open your inbox</a></p>\n</td></tr>\n<tr><td style=\"padding:16px 28px 24px;border-top:1px solid #e3e5ec;font-size:12px;color:#6b7083\">\nYou&#39;re getting this because you chose a daily summary of notification emails for Golden Touch Cosmetics. <a href=\"https://studio.example.com/unsubscribe-link-appears-here\" style=\"color:#6b7083\">Stop these emails</a>.\n</td></tr></table></td></tr></table></body></html>",
+    "text": "Here's what's new in Golden Touch Cosmetics since your last summary that you haven't read yet.\n\n\u2022 A teammate mentioned you\n  Sample project: could you check the hero image before Friday?\n\u2022 3 new replies\n  Sample project: Sounds good, I'll update the colours.\n\u2022 A teammate assigned you a task\n  Write the launch captions \u00b7 due tomorrow \u00b7 Sample project\n\u2022 An outside reviewer asked for changes on a review\n  Banner v2 \u00b7 Sample project: The logo needs more space around it.\n\u2022 Due today\n  Export final assets\n\nOpen your inbox: https://studio.example.com/w/ws_demo/inbox\n\n\u2014\nYou're getting this because you chose a daily summary of notification emails for Golden Touch Cosmetics.\nStop these emails: https://studio.example.com/unsubscribe-link-appears-here",
     "count": 5,
     "empty": false,
     "emailAllowed": true,
@@ -1043,7 +1043,7 @@
           "lead": "Hi! {actor} tagged you in a comment on {project}. A quick look keeps the launch on track."
         }
       },
-      "signoff": "— The {workspace} team"
+      "signoff": "\u2014 The {workspace} team"
     }
   },
   "getEscalationAnalytics": {
@@ -1224,22 +1224,22 @@
       },
       {
         "key": "h4",
-        "label": "1–4 hours",
+        "label": "1\u20134 hours",
         "count": 3
       },
       {
         "key": "d1",
-        "label": "4–24 hours",
+        "label": "4\u201324 hours",
         "count": 8
       },
       {
         "key": "d3",
-        "label": "1–3 days",
+        "label": "1\u20133 days",
         "count": 8
       },
       {
         "key": "d7",
-        "label": "3–7 days",
+        "label": "3\u20137 days",
         "count": 9
       },
       {
@@ -2246,7 +2246,7 @@
         "label": "Payments",
         "status": "missing",
         "detail": "Base44 payments isn't connected, or didn't answer.",
-        "fix": "Connect Stripe or Base44 Payments in the Base44 dashboard, in test mode first (Blockers 16–18).",
+        "fix": "Connect Stripe or Base44 Payments in the Base44 dashboard, in test mode first (Blockers 16\u201318).",
         "unlocks": "Buying credits and plans"
       },
       {
@@ -2466,7 +2466,7 @@
     "assets": [
       {
         "id": "a1",
-        "name": "Hero — rose gold serum.png",
+        "name": "Hero \u2014 rose gold serum.png",
         "type": "image"
       },
       {
@@ -2514,7 +2514,7 @@
       {
         "id": "a1",
         "project_id": "p1",
-        "name": "Hero — rose gold serum.png",
+        "name": "Hero \u2014 rose gold serum.png",
         "type": "image",
         "mime_type": "image/jpeg",
         "status": "ready",
@@ -2850,7 +2850,7 @@
     "licences": [
       {
         "id": "L1",
-        "name": "Stocksy — spring product shots",
+        "name": "Stocksy \u2014 spring product shots",
         "type": "Royalty-free",
         "licensor": "Stocksy United",
         "source": "marketplace",
@@ -2890,7 +2890,7 @@
       },
       {
         "id": "L4",
-        "name": "Press photo — editorial",
+        "name": "Press photo \u2014 editorial",
         "type": "Editorial only",
         "licensor": "Toronto Star",
         "source": "upload",
@@ -3106,7 +3106,7 @@
     "links": [
       {
         "id": "l1",
-        "title": "Spring glow launch — round 1",
+        "title": "Spring glow launch \u2014 round 1",
         "message": "",
         "asset_ids": [
           "a1",
@@ -3213,8 +3213,8 @@
   },
   "previewEmailTemplate": {
     "subject": "A teammate needs your eyes on Sample project",
-    "html": "<!DOCTYPE html><html><head><meta name=\"color-scheme\" content=\"light\"><style>a{pointer-events:none;cursor:default}</style></head><body style=\"margin:0;background:#f4f5f8;padding:24px;font:15px/1.5 -apple-system,'Segoe UI',Roboto,Arial,sans-serif;color:#141826\">\n<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\"><tr><td align=\"center\">\n<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"max-width:560px;background:#ffffff;border-radius:12px;border:1px solid #e3e5ec\">\n<tr><td style=\"padding:24px 28px 8px;font-weight:700;font-size:16px;color:#4f46e5\">Advarix Studio</td></tr>\n<tr><td style=\"padding:8px 28px\">\n<p style=\"margin:0 0 12px\">Hi! A teammate tagged you in a comment on Sample project. A quick look keeps the launch on track.</p>\n<p style=\"margin:0 0 16px;padding:12px 14px;background:#f4f5f8;border-left:3px solid #06b6d4;border-radius:6px;white-space:pre-wrap\">Could you check the hero image before Friday?</p>\n\n<p style=\"margin:16px 0 24px\"><a href=\"https://studio.example.com/w/ws_demo/projects/sample?tab=comments\" style=\"display:inline-block;background:#06b6d4;color:#04121a;text-decoration:none;font-weight:600;padding:10px 18px;border-radius:8px\">Open the comments</a></p>\n<p style=\"margin:0 0 20px;color:#4b5063\">— The Golden Touch Cosmetics team</p>\n</td></tr>\n<tr><td style=\"padding:16px 28px 24px;border-top:1px solid #e3e5ec;font-size:12px;color:#6b7083\">\nYou&#39;re getting this because emails about mentions are on for Golden Touch Cosmetics. <a href=\"https://studio.example.com/unsubscribe-link-appears-here\" style=\"color:#6b7083\">Stop these emails</a>.\n</td></tr></table></td></tr></table></body></html>",
-    "text": "Hi! A teammate tagged you in a comment on Sample project. A quick look keeps the launch on track.\n\n\"Could you check the hero image before Friday?\"\n\nOpen the comments: https://studio.example.com/w/ws_demo/projects/sample?tab=comments\n\n— The Golden Touch Cosmetics team\n\n—\nYou're getting this because emails about mentions are on for Golden Touch Cosmetics.\nStop these emails: https://studio.example.com/unsubscribe-link-appears-here",
+    "html": "<!DOCTYPE html><html><head><meta name=\"color-scheme\" content=\"light\"><style>a{pointer-events:none;cursor:default}</style></head><body style=\"margin:0;background:#f4f5f8;padding:24px;font:15px/1.5 -apple-system,'Segoe UI',Roboto,Arial,sans-serif;color:#141826\">\n<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\"><tr><td align=\"center\">\n<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"max-width:560px;background:#ffffff;border-radius:12px;border:1px solid #e3e5ec\">\n<tr><td style=\"padding:24px 28px 8px;font-weight:700;font-size:16px;color:#4f46e5\">Advarix Studio</td></tr>\n<tr><td style=\"padding:8px 28px\">\n<p style=\"margin:0 0 12px\">Hi! A teammate tagged you in a comment on Sample project. A quick look keeps the launch on track.</p>\n<p style=\"margin:0 0 16px;padding:12px 14px;background:#f4f5f8;border-left:3px solid #06b6d4;border-radius:6px;white-space:pre-wrap\">Could you check the hero image before Friday?</p>\n\n<p style=\"margin:16px 0 24px\"><a href=\"https://studio.example.com/w/ws_demo/projects/sample?tab=comments\" style=\"display:inline-block;background:#06b6d4;color:#04121a;text-decoration:none;font-weight:600;padding:10px 18px;border-radius:8px\">Open the comments</a></p>\n<p style=\"margin:0 0 20px;color:#4b5063\">\u2014 The Golden Touch Cosmetics team</p>\n</td></tr>\n<tr><td style=\"padding:16px 28px 24px;border-top:1px solid #e3e5ec;font-size:12px;color:#6b7083\">\nYou&#39;re getting this because emails about mentions are on for Golden Touch Cosmetics. <a href=\"https://studio.example.com/unsubscribe-link-appears-here\" style=\"color:#6b7083\">Stop these emails</a>.\n</td></tr></table></td></tr></table></body></html>",
+    "text": "Hi! A teammate tagged you in a comment on Sample project. A quick look keeps the launch on track.\n\n\"Could you check the hero image before Friday?\"\n\nOpen the comments: https://studio.example.com/w/ws_demo/projects/sample?tab=comments\n\n\u2014 The Golden Touch Cosmetics team\n\n\u2014\nYou're getting this because emails about mentions are on for Golden Touch Cosmetics.\nStop these emails: https://studio.example.com/unsubscribe-link-appears-here",
     "problems": {},
     "standard": {
       "subject": "A teammate mentioned you in Sample project",
@@ -3223,8 +3223,8 @@
   },
   "previewEscalationDigest": {
     "subject": "Weekly escalation summary for Golden Touch Cosmetics: 6 new, 4 still open",
-    "html": "<!DOCTYPE html><html><head><meta name=\"color-scheme\" content=\"light\"><style>a{pointer-events:none;cursor:default}</style></head><body style=\"margin:0;background:#f4f5f8;padding:24px;font:15px/1.5 -apple-system,'Segoe UI',Roboto,Arial,sans-serif;color:#141826\">\n<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\"><tr><td align=\"center\">\n<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"max-width:560px;background:#ffffff;border-radius:12px;border:1px solid #e3e5ec\">\n<tr><td style=\"padding:24px 28px 8px;font-weight:700;font-size:16px;color:#4f46e5\">Advarix Studio</td></tr>\n<tr><td style=\"padding:8px 28px\">\n<p style=\"margin:0 0 12px\">In the last week, escalation rules in Golden Touch Cosmetics flagged 6 tasks (6 escalations). 2 have been done or assigned since. 4 escalated tasks are still open:</p>\n<p style=\"margin:0 0 16px;padding:12px 14px;background:#f4f5f8;border-left:3px solid #06b6d4;border-radius:6px;white-space:pre-wrap\">Overdue tasks: 5 escalations, 2 done or assigned since\nNobody assigned: 1 escalation, 0 done or assigned since</p>\n<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"margin:0 0 16px\"><tr><td style=\"padding:10px 0;border-bottom:1px solid #e3e5ec\"><div style=\"font-weight:600\">Export final assets</div><div style=\"color:#4b5063;font-size:14px\">7 days overdue · Holiday gift sets</div></td></tr><tr><td style=\"padding:10px 0;border-bottom:1px solid #e3e5ec\"><div style=\"font-weight:600\">Draft email copy</div><div style=\"color:#4b5063;font-size:14px\">6 days overdue · Spring launch</div></td></tr><tr><td style=\"padding:10px 0;border-bottom:1px solid #e3e5ec\"><div style=\"font-weight:600\">Retouch hero image</div><div style=\"color:#4b5063;font-size:14px\">5 days overdue · Holiday gift sets</div></td></tr><tr><td style=\"padding:10px 0;border-bottom:1px solid #e3e5ec\"><div style=\"font-weight:600\">Approve banner v2</div><div style=\"color:#4b5063;font-size:14px\">4 days overdue · Spring launch · no one assigned</div></td></tr></table>\n<p style=\"margin:16px 0 24px\"><a href=\"https://studio.example.com/w/ws_demo/escalation-history\" style=\"display:inline-block;background:#06b6d4;color:#04121a;text-decoration:none;font-weight:600;padding:10px 18px;border-radius:8px\">Open the escalation history</a></p>\n\n</td></tr>\n<tr><td style=\"padding:16px 28px 24px;border-top:1px solid #e3e5ec;font-size:12px;color:#6b7083\">\nYou&#39;re getting this because you chose a weekly escalation summary for Golden Touch Cosmetics, as an owner or admin. <a href=\"https://studio.example.com/unsubscribe-link-appears-here\" style=\"color:#6b7083\">Stop these emails</a>.\n</td></tr></table></td></tr></table></body></html>",
-    "text": "In the last week, escalation rules in Golden Touch Cosmetics flagged 6 tasks (6 escalations). 2 have been done or assigned since. 4 escalated tasks are still open:\n\n\"Overdue tasks: 5 escalations, 2 done or assigned since\nNobody assigned: 1 escalation, 0 done or assigned since\"\n\n• Export final assets\n  7 days overdue · Holiday gift sets\n• Draft email copy\n  6 days overdue · Spring launch\n• Retouch hero image\n  5 days overdue · Holiday gift sets\n• Approve banner v2\n  4 days overdue · Spring launch · no one assigned\n\nOpen the escalation history: https://studio.example.com/w/ws_demo/escalation-history\n\n—\nYou're getting this because you chose a weekly escalation summary for Golden Touch Cosmetics, as an owner or admin.\nStop these emails: https://studio.example.com/unsubscribe-link-appears-here",
+    "html": "<!DOCTYPE html><html><head><meta name=\"color-scheme\" content=\"light\"><style>a{pointer-events:none;cursor:default}</style></head><body style=\"margin:0;background:#f4f5f8;padding:24px;font:15px/1.5 -apple-system,'Segoe UI',Roboto,Arial,sans-serif;color:#141826\">\n<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\"><tr><td align=\"center\">\n<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"max-width:560px;background:#ffffff;border-radius:12px;border:1px solid #e3e5ec\">\n<tr><td style=\"padding:24px 28px 8px;font-weight:700;font-size:16px;color:#4f46e5\">Advarix Studio</td></tr>\n<tr><td style=\"padding:8px 28px\">\n<p style=\"margin:0 0 12px\">In the last week, escalation rules in Golden Touch Cosmetics flagged 6 tasks (6 escalations). 2 have been done or assigned since. 4 escalated tasks are still open:</p>\n<p style=\"margin:0 0 16px;padding:12px 14px;background:#f4f5f8;border-left:3px solid #06b6d4;border-radius:6px;white-space:pre-wrap\">Overdue tasks: 5 escalations, 2 done or assigned since\nNobody assigned: 1 escalation, 0 done or assigned since</p>\n<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"margin:0 0 16px\"><tr><td style=\"padding:10px 0;border-bottom:1px solid #e3e5ec\"><div style=\"font-weight:600\">Export final assets</div><div style=\"color:#4b5063;font-size:14px\">7 days overdue \u00b7 Holiday gift sets</div></td></tr><tr><td style=\"padding:10px 0;border-bottom:1px solid #e3e5ec\"><div style=\"font-weight:600\">Draft email copy</div><div style=\"color:#4b5063;font-size:14px\">6 days overdue \u00b7 Spring launch</div></td></tr><tr><td style=\"padding:10px 0;border-bottom:1px solid #e3e5ec\"><div style=\"font-weight:600\">Retouch hero image</div><div style=\"color:#4b5063;font-size:14px\">5 days overdue \u00b7 Holiday gift sets</div></td></tr><tr><td style=\"padding:10px 0;border-bottom:1px solid #e3e5ec\"><div style=\"font-weight:600\">Approve banner v2</div><div style=\"color:#4b5063;font-size:14px\">4 days overdue \u00b7 Spring launch \u00b7 no one assigned</div></td></tr></table>\n<p style=\"margin:16px 0 24px\"><a href=\"https://studio.example.com/w/ws_demo/escalation-history\" style=\"display:inline-block;background:#06b6d4;color:#04121a;text-decoration:none;font-weight:600;padding:10px 18px;border-radius:8px\">Open the escalation history</a></p>\n\n</td></tr>\n<tr><td style=\"padding:16px 28px 24px;border-top:1px solid #e3e5ec;font-size:12px;color:#6b7083\">\nYou&#39;re getting this because you chose a weekly escalation summary for Golden Touch Cosmetics, as an owner or admin. <a href=\"https://studio.example.com/unsubscribe-link-appears-here\" style=\"color:#6b7083\">Stop these emails</a>.\n</td></tr></table></td></tr></table></body></html>",
+    "text": "In the last week, escalation rules in Golden Touch Cosmetics flagged 6 tasks (6 escalations). 2 have been done or assigned since. 4 escalated tasks are still open:\n\n\"Overdue tasks: 5 escalations, 2 done or assigned since\nNobody assigned: 1 escalation, 0 done or assigned since\"\n\n\u2022 Export final assets\n  7 days overdue \u00b7 Holiday gift sets\n\u2022 Draft email copy\n  6 days overdue \u00b7 Spring launch\n\u2022 Retouch hero image\n  5 days overdue \u00b7 Holiday gift sets\n\u2022 Approve banner v2\n  4 days overdue \u00b7 Spring launch \u00b7 no one assigned\n\nOpen the escalation history: https://studio.example.com/w/ws_demo/escalation-history\n\n\u2014\nYou're getting this because you chose a weekly escalation summary for Golden Touch Cosmetics, as an owner or admin.\nStop these emails: https://studio.example.com/unsubscribe-link-appears-here",
     "empty": false
   },
   "previewEscalationRules": {
@@ -4802,10 +4802,10 @@
         "reference": "R-RDEMO02"
       }
     ],
-    "target": "5–10 business days after approval, depending on your bank or card provider"
+    "target": "5\u201310 business days after approval, depending on your bank or card provider"
   },
   "listRefundOptions": {
-    "target": "5–10 business days after approval, depending on your bank or card provider",
+    "target": "5\u201310 business days after approval, depending on your bank or card provider",
     "purchases": [
       {
         "kind": "subscription",
@@ -6186,7 +6186,7 @@
                 "check_state": "passed"
               }
             ],
-            "export_caption": "Ad · Paid partnership with Golden Touch Cosmetics. AI-generated: Nia Nova is a virtual influencer, not a real person.\n\nI've been using this bar every day.",
+            "export_caption": "Ad \u00b7 Paid partnership with Golden Touch Cosmetics. AI-generated: Nia Nova is a virtual influencer, not a real person.\n\nI've been using this bar every day.",
             "problems": [
               "\"I've been using\" has the influencer claim personal experience of the product. A virtual influencer hasn't used it, so that would be a fabricated endorsement; describe the product instead."
             ]
@@ -6375,7 +6375,7 @@
               "check_state": "passed"
             }
           ],
-          "export_caption": "Ad · Paid partnership with Golden Touch Cosmetics. AI-generated: Nia Nova is a virtual influencer, not a real person.\n\nI've been using this bar every day.",
+          "export_caption": "Ad \u00b7 Paid partnership with Golden Touch Cosmetics. AI-generated: Nia Nova is a virtual influencer, not a real person.\n\nI've been using this bar every day.",
           "problems": [
             "\"I've been using\" has the influencer claim personal experience of the product. A virtual influencer hasn't used it, so that would be a fabricated endorsement; describe the product instead."
           ]
@@ -6437,7 +6437,7 @@
           "check_state": "passed"
         }
       ],
-      "export_caption": "Ad · Paid partnership with Golden Touch Cosmetics. AI-generated: Nia Nova is a virtual influencer, not a real person.\n\nI've been using this bar every day.",
+      "export_caption": "Ad \u00b7 Paid partnership with Golden Touch Cosmetics. AI-generated: Nia Nova is a virtual influencer, not a real person.\n\nI've been using this bar every day.",
       "problems": [
         "\"I've been using\" has the influencer claim personal experience of the product. A virtual influencer hasn't used it, so that would be a fabricated endorsement; describe the product instead."
       ]
@@ -6773,6 +6773,794 @@
       "source": "https://support.google.com/google-ads/answer/9823397",
       "checked_at": "2027-01-02T00:00:00.000Z",
       "overridden": true
+    }
+  },
+  "getViralTests": {
+    "tests": [
+      {
+        "id": "vt1",
+        "code": "K7Q2",
+        "title": "Shea bar, winter hands",
+        "idea": "Show how our whipped shea helps cracked winter hands, filmed at the market stall.",
+        "platforms": [
+          "tiktok",
+          "reels",
+          "shorts"
+        ],
+        "target_seconds": 15,
+        "primary_metric": "retention_3s",
+        "variants": [
+          {
+            "id": "qa",
+            "name": "Question hook",
+            "is_control": false,
+            "hook_type": "question",
+            "hook_text": "Why do your hands crack every January?",
+            "beats": [
+              {
+                "seconds": 2,
+                "shows": "Cracked hands close-up",
+                "says": "Why do your hands crack every January?"
+              },
+              {
+                "seconds": 3,
+                "shows": "A scoop of whipped shea",
+                "says": ""
+              },
+              {
+                "seconds": 5,
+                "shows": "Hands glowing at the market stall",
+                "says": "Whipped shea, made in Toronto."
+              },
+              {
+                "seconds": 5,
+                "shows": "The bar on the counter",
+                "says": ""
+              }
+            ],
+            "captions": [
+              {
+                "at": 0,
+                "text": "Every January?"
+              },
+              {
+                "at": 5,
+                "text": "Whipped shea, made in Toronto"
+              }
+            ],
+            "cta": "Find it at the link in our bio",
+            "hypothesis": {
+              "change": "A question hook",
+              "direction": "raise",
+              "metric": "retention_3s",
+              "because": "It opens a loop viewers want closed"
+            },
+            "source": "manual",
+            "storyboard_id": null,
+            "exported_at": null
+          },
+          {
+            "id": "ra",
+            "name": "Result first",
+            "is_control": true,
+            "hook_type": "result_first",
+            "hook_text": "Soft hands, one week later",
+            "beats": [
+              {
+                "seconds": 2,
+                "shows": "Cracked hands close-up",
+                "says": "Soft hands, one week later"
+              },
+              {
+                "seconds": 3,
+                "shows": "A scoop of whipped shea",
+                "says": ""
+              },
+              {
+                "seconds": 5,
+                "shows": "Hands glowing at the market stall",
+                "says": "Whipped shea, made in Toronto."
+              },
+              {
+                "seconds": 5,
+                "shows": "The bar on the counter",
+                "says": ""
+              }
+            ],
+            "captions": [
+              {
+                "at": 0,
+                "text": "Every January?"
+              },
+              {
+                "at": 5,
+                "text": "Whipped shea, made in Toronto"
+              }
+            ],
+            "cta": "Find it at the link in our bio",
+            "hypothesis": {
+              "change": "Showing the result first",
+              "direction": "raise",
+              "metric": "retention_3s",
+              "because": ""
+            },
+            "source": "manual",
+            "storyboard_id": null,
+            "exported_at": null
+          },
+          {
+            "id": "nb",
+            "name": "Story draft",
+            "is_control": false,
+            "hook_type": "story",
+            "hook_text": "I almost closed the stall last winter",
+            "beats": [
+              {
+                "seconds": 2,
+                "shows": "Cracked hands close-up",
+                "says": "I almost closed the stall last winter"
+              },
+              {
+                "seconds": 3,
+                "shows": "A scoop of whipped shea",
+                "says": ""
+              },
+              {
+                "seconds": 5,
+                "shows": "Hands glowing at the market stall",
+                "says": "Whipped shea, made in Toronto."
+              },
+              {
+                "seconds": 5,
+                "shows": "The bar on the counter",
+                "says": ""
+              }
+            ],
+            "captions": [
+              {
+                "at": 0,
+                "text": "Every January?"
+              },
+              {
+                "at": 5,
+                "text": "Whipped shea, made in Toronto"
+              }
+            ],
+            "cta": "Find it at the link in our bio",
+            "hypothesis": {
+              "change": "",
+              "direction": "raise",
+              "metric": null,
+              "because": ""
+            },
+            "source": "ai",
+            "storyboard_id": null,
+            "exported_at": null
+          }
+        ],
+        "updated_date": "2027-01-02T10:00:00.000Z"
+      }
+    ],
+    "results": [
+      {
+        "id": "pr1",
+        "test_id": "vt1",
+        "variant_id": "qa",
+        "import_id": "imp1",
+        "source": "upload",
+        "file_name": "tiktok-analytics.csv",
+        "platform": "tiktok",
+        "post_ref": null,
+        "posted_on": "2027-01-01",
+        "imported_by": "owner@example.com",
+        "created_date": "2027-01-02T11:00:00.000Z",
+        "views": 1200,
+        "retention_3s": 0.62,
+        "avg_watch_seconds": 7,
+        "completion_rate": null,
+        "likes": null,
+        "comments": null,
+        "shares": 30,
+        "saves": 12,
+        "follows": null,
+        "clicks": null
+      },
+      {
+        "id": "pr2",
+        "test_id": "vt1",
+        "variant_id": "ra",
+        "import_id": "imp1",
+        "source": "upload",
+        "file_name": "tiktok-analytics.csv",
+        "platform": "tiktok",
+        "post_ref": null,
+        "posted_on": "2027-01-01",
+        "imported_by": "owner@example.com",
+        "created_date": "2027-01-02T11:00:00.000Z",
+        "views": 1000,
+        "retention_3s": 0.48,
+        "avg_watch_seconds": 7,
+        "completion_rate": null,
+        "likes": null,
+        "comments": null,
+        "shares": 30,
+        "saves": 12,
+        "follows": null,
+        "clicks": null
+      }
+    ],
+    "recommendations": [
+      {
+        "metric": "retention_3s",
+        "attr": "hook_type",
+        "value": "question",
+        "lift": 0.2,
+        "variants": 2,
+        "tests": 2,
+        "views": 2100
+      },
+      {
+        "metric": "retention_3s",
+        "attr": "pacing",
+        "value": "steady",
+        "lift": 0.05,
+        "variants": 3,
+        "tests": 2,
+        "views": 3000
+      }
+    ],
+    "bannedTerms": [
+      "miracle"
+    ],
+    "canEdit": true
+  },
+  "saveViralTest": {
+    "test": {
+      "id": "vt1",
+      "code": "K7Q2",
+      "title": "Shea bar, winter hands",
+      "idea": "Show how our whipped shea helps cracked winter hands, filmed at the market stall.",
+      "platforms": [
+        "tiktok",
+        "reels",
+        "shorts"
+      ],
+      "target_seconds": 15,
+      "primary_metric": "retention_3s",
+      "variants": [
+        {
+          "id": "qa",
+          "name": "Question hook",
+          "is_control": false,
+          "hook_type": "question",
+          "hook_text": "Why do your hands crack every January?",
+          "beats": [
+            {
+              "seconds": 2,
+              "shows": "Cracked hands close-up",
+              "says": "Why do your hands crack every January?"
+            },
+            {
+              "seconds": 3,
+              "shows": "A scoop of whipped shea",
+              "says": ""
+            },
+            {
+              "seconds": 5,
+              "shows": "Hands glowing at the market stall",
+              "says": "Whipped shea, made in Toronto."
+            },
+            {
+              "seconds": 5,
+              "shows": "The bar on the counter",
+              "says": ""
+            }
+          ],
+          "captions": [
+            {
+              "at": 0,
+              "text": "Every January?"
+            },
+            {
+              "at": 5,
+              "text": "Whipped shea, made in Toronto"
+            }
+          ],
+          "cta": "Find it at the link in our bio",
+          "hypothesis": {
+            "change": "A question hook",
+            "direction": "raise",
+            "metric": "retention_3s",
+            "because": "It opens a loop viewers want closed"
+          },
+          "source": "manual",
+          "storyboard_id": null,
+          "exported_at": null
+        },
+        {
+          "id": "ra",
+          "name": "Result first",
+          "is_control": true,
+          "hook_type": "result_first",
+          "hook_text": "Soft hands, one week later",
+          "beats": [
+            {
+              "seconds": 2,
+              "shows": "Cracked hands close-up",
+              "says": "Soft hands, one week later"
+            },
+            {
+              "seconds": 3,
+              "shows": "A scoop of whipped shea",
+              "says": ""
+            },
+            {
+              "seconds": 5,
+              "shows": "Hands glowing at the market stall",
+              "says": "Whipped shea, made in Toronto."
+            },
+            {
+              "seconds": 5,
+              "shows": "The bar on the counter",
+              "says": ""
+            }
+          ],
+          "captions": [
+            {
+              "at": 0,
+              "text": "Every January?"
+            },
+            {
+              "at": 5,
+              "text": "Whipped shea, made in Toronto"
+            }
+          ],
+          "cta": "Find it at the link in our bio",
+          "hypothesis": {
+            "change": "Showing the result first",
+            "direction": "raise",
+            "metric": "retention_3s",
+            "because": ""
+          },
+          "source": "manual",
+          "storyboard_id": null,
+          "exported_at": null
+        },
+        {
+          "id": "nb",
+          "name": "Story draft",
+          "is_control": false,
+          "hook_type": "story",
+          "hook_text": "I almost closed the stall last winter",
+          "beats": [
+            {
+              "seconds": 2,
+              "shows": "Cracked hands close-up",
+              "says": "I almost closed the stall last winter"
+            },
+            {
+              "seconds": 3,
+              "shows": "A scoop of whipped shea",
+              "says": ""
+            },
+            {
+              "seconds": 5,
+              "shows": "Hands glowing at the market stall",
+              "says": "Whipped shea, made in Toronto."
+            },
+            {
+              "seconds": 5,
+              "shows": "The bar on the counter",
+              "says": ""
+            }
+          ],
+          "captions": [
+            {
+              "at": 0,
+              "text": "Every January?"
+            },
+            {
+              "at": 5,
+              "text": "Whipped shea, made in Toronto"
+            }
+          ],
+          "cta": "Find it at the link in our bio",
+          "hypothesis": {
+            "change": "",
+            "direction": "raise",
+            "metric": null,
+            "because": ""
+          },
+          "source": "ai",
+          "storyboard_id": null,
+          "exported_at": null
+        }
+      ],
+      "updated_date": "2027-01-02T10:00:00.000Z"
+    }
+  },
+  "saveVariant": {
+    "test": {
+      "id": "vt1",
+      "code": "K7Q2",
+      "title": "Shea bar, winter hands",
+      "idea": "Show how our whipped shea helps cracked winter hands, filmed at the market stall.",
+      "platforms": [
+        "tiktok",
+        "reels",
+        "shorts"
+      ],
+      "target_seconds": 15,
+      "primary_metric": "retention_3s",
+      "variants": [
+        {
+          "id": "qa",
+          "name": "Question hook",
+          "is_control": false,
+          "hook_type": "question",
+          "hook_text": "Why do your hands crack every January?",
+          "beats": [
+            {
+              "seconds": 2,
+              "shows": "Cracked hands close-up",
+              "says": "Why do your hands crack every January?"
+            },
+            {
+              "seconds": 3,
+              "shows": "A scoop of whipped shea",
+              "says": ""
+            },
+            {
+              "seconds": 5,
+              "shows": "Hands glowing at the market stall",
+              "says": "Whipped shea, made in Toronto."
+            },
+            {
+              "seconds": 5,
+              "shows": "The bar on the counter",
+              "says": ""
+            }
+          ],
+          "captions": [
+            {
+              "at": 0,
+              "text": "Every January?"
+            },
+            {
+              "at": 5,
+              "text": "Whipped shea, made in Toronto"
+            }
+          ],
+          "cta": "Find it at the link in our bio",
+          "hypothesis": {
+            "change": "A question hook",
+            "direction": "raise",
+            "metric": "retention_3s",
+            "because": "It opens a loop viewers want closed"
+          },
+          "source": "manual",
+          "storyboard_id": null,
+          "exported_at": null
+        },
+        {
+          "id": "ra",
+          "name": "Result first",
+          "is_control": true,
+          "hook_type": "result_first",
+          "hook_text": "Soft hands, one week later",
+          "beats": [
+            {
+              "seconds": 2,
+              "shows": "Cracked hands close-up",
+              "says": "Soft hands, one week later"
+            },
+            {
+              "seconds": 3,
+              "shows": "A scoop of whipped shea",
+              "says": ""
+            },
+            {
+              "seconds": 5,
+              "shows": "Hands glowing at the market stall",
+              "says": "Whipped shea, made in Toronto."
+            },
+            {
+              "seconds": 5,
+              "shows": "The bar on the counter",
+              "says": ""
+            }
+          ],
+          "captions": [
+            {
+              "at": 0,
+              "text": "Every January?"
+            },
+            {
+              "at": 5,
+              "text": "Whipped shea, made in Toronto"
+            }
+          ],
+          "cta": "Find it at the link in our bio",
+          "hypothesis": {
+            "change": "Showing the result first",
+            "direction": "raise",
+            "metric": "retention_3s",
+            "because": ""
+          },
+          "source": "manual",
+          "storyboard_id": null,
+          "exported_at": null
+        },
+        {
+          "id": "nb",
+          "name": "Story draft",
+          "is_control": false,
+          "hook_type": "story",
+          "hook_text": "I almost closed the stall last winter",
+          "beats": [
+            {
+              "seconds": 2,
+              "shows": "Cracked hands close-up",
+              "says": "I almost closed the stall last winter"
+            },
+            {
+              "seconds": 3,
+              "shows": "A scoop of whipped shea",
+              "says": ""
+            },
+            {
+              "seconds": 5,
+              "shows": "Hands glowing at the market stall",
+              "says": "Whipped shea, made in Toronto."
+            },
+            {
+              "seconds": 5,
+              "shows": "The bar on the counter",
+              "says": ""
+            }
+          ],
+          "captions": [
+            {
+              "at": 0,
+              "text": "Every January?"
+            },
+            {
+              "at": 5,
+              "text": "Whipped shea, made in Toronto"
+            }
+          ],
+          "cta": "Find it at the link in our bio",
+          "hypothesis": {
+            "change": "",
+            "direction": "raise",
+            "metric": null,
+            "because": ""
+          },
+          "source": "ai",
+          "storyboard_id": null,
+          "exported_at": null
+        }
+      ],
+      "updated_date": "2027-01-02T10:00:00.000Z"
+    },
+    "variantId": "qa"
+  },
+  "deleteVariant": {
+    "test": {
+      "id": "vt1",
+      "code": "K7Q2",
+      "title": "Shea bar, winter hands",
+      "idea": "Show how our whipped shea helps cracked winter hands, filmed at the market stall.",
+      "platforms": [
+        "tiktok",
+        "reels",
+        "shorts"
+      ],
+      "target_seconds": 15,
+      "primary_metric": "retention_3s",
+      "variants": [
+        {
+          "id": "qa",
+          "name": "Question hook",
+          "is_control": false,
+          "hook_type": "question",
+          "hook_text": "Why do your hands crack every January?",
+          "beats": [
+            {
+              "seconds": 2,
+              "shows": "Cracked hands close-up",
+              "says": "Why do your hands crack every January?"
+            },
+            {
+              "seconds": 3,
+              "shows": "A scoop of whipped shea",
+              "says": ""
+            },
+            {
+              "seconds": 5,
+              "shows": "Hands glowing at the market stall",
+              "says": "Whipped shea, made in Toronto."
+            },
+            {
+              "seconds": 5,
+              "shows": "The bar on the counter",
+              "says": ""
+            }
+          ],
+          "captions": [
+            {
+              "at": 0,
+              "text": "Every January?"
+            },
+            {
+              "at": 5,
+              "text": "Whipped shea, made in Toronto"
+            }
+          ],
+          "cta": "Find it at the link in our bio",
+          "hypothesis": {
+            "change": "A question hook",
+            "direction": "raise",
+            "metric": "retention_3s",
+            "because": "It opens a loop viewers want closed"
+          },
+          "source": "manual",
+          "storyboard_id": null,
+          "exported_at": null
+        },
+        {
+          "id": "ra",
+          "name": "Result first",
+          "is_control": true,
+          "hook_type": "result_first",
+          "hook_text": "Soft hands, one week later",
+          "beats": [
+            {
+              "seconds": 2,
+              "shows": "Cracked hands close-up",
+              "says": "Soft hands, one week later"
+            },
+            {
+              "seconds": 3,
+              "shows": "A scoop of whipped shea",
+              "says": ""
+            },
+            {
+              "seconds": 5,
+              "shows": "Hands glowing at the market stall",
+              "says": "Whipped shea, made in Toronto."
+            },
+            {
+              "seconds": 5,
+              "shows": "The bar on the counter",
+              "says": ""
+            }
+          ],
+          "captions": [
+            {
+              "at": 0,
+              "text": "Every January?"
+            },
+            {
+              "at": 5,
+              "text": "Whipped shea, made in Toronto"
+            }
+          ],
+          "cta": "Find it at the link in our bio",
+          "hypothesis": {
+            "change": "Showing the result first",
+            "direction": "raise",
+            "metric": "retention_3s",
+            "because": ""
+          },
+          "source": "manual",
+          "storyboard_id": null,
+          "exported_at": null
+        },
+        {
+          "id": "nb",
+          "name": "Story draft",
+          "is_control": false,
+          "hook_type": "story",
+          "hook_text": "I almost closed the stall last winter",
+          "beats": [
+            {
+              "seconds": 2,
+              "shows": "Cracked hands close-up",
+              "says": "I almost closed the stall last winter"
+            },
+            {
+              "seconds": 3,
+              "shows": "A scoop of whipped shea",
+              "says": ""
+            },
+            {
+              "seconds": 5,
+              "shows": "Hands glowing at the market stall",
+              "says": "Whipped shea, made in Toronto."
+            },
+            {
+              "seconds": 5,
+              "shows": "The bar on the counter",
+              "says": ""
+            }
+          ],
+          "captions": [
+            {
+              "at": 0,
+              "text": "Every January?"
+            },
+            {
+              "at": 5,
+              "text": "Whipped shea, made in Toronto"
+            }
+          ],
+          "cta": "Find it at the link in our bio",
+          "hypothesis": {
+            "change": "",
+            "direction": "raise",
+            "metric": null,
+            "because": ""
+          },
+          "source": "ai",
+          "storyboard_id": null,
+          "exported_at": null
+        }
+      ],
+      "updated_date": "2027-01-02T10:00:00.000Z"
+    }
+  },
+  "deleteViralTest": {
+    "ok": true
+  },
+  "exportVariant": {
+    "code": "K7Q2-A",
+    "srt": "1\n00:00:00,000 --> 00:00:04,000\nEvery January?\n",
+    "plan": "Shea bar, winter hands: Question hook (K7Q2-A)\n",
+    "filename": "Shea-bar-winter-hands-K7Q2-A"
+  },
+  "makeVariantStoryboard": {
+    "storyboardId": "sb9",
+    "panels": 2
+  },
+  "importResults": {
+    "importId": "imp2",
+    "imported": 2,
+    "skipped": [
+      "Row 4: no variant with the code \"Z9\"."
+    ]
+  },
+  "recordResult": {
+    "importId": "imp3",
+    "imported": 1,
+    "skipped": []
+  },
+  "removeResults": {
+    "removed": 2
+  },
+  "estimateViralVariants": {
+    "job": {
+      "id": "gen_v1",
+      "state": "estimated",
+      "count": 2,
+      "estimated_credits": 20,
+      "charged_credits": null,
+      "variant_ids": [],
+      "error_message": null
+    }
+  },
+  "approveViralVariants": {
+    "job": {
+      "id": "gen_v1",
+      "state": "succeeded",
+      "count": 2,
+      "estimated_credits": 20,
+      "charged_credits": 20,
+      "variant_ids": [
+        "x1",
+        "x2"
+      ],
+      "error_message": null
     }
   }
 }

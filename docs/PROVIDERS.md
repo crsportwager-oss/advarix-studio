@@ -48,6 +48,17 @@ How it works: the product's name, description, facts and price, the chosen appro
 
 Reading product pages (Section 25, no AI): Studio fetches the page itself, over https only, after the member confirms the site is theirs or they may use it. Host names are looked up with DNS over HTTPS at `cloudflare-dns.com` (the worker runtime has no DNS of its own), and the page is refused if any address is private, loopback, link-local or shared; every redirect is checked the same way, at most 3, and pages over 1.5 MB or that aren't HTML are refused. The environment's network must allow `cloudflare-dns.com` and the shop sites members read from.
 
+## Switching on short-video variants (Base44 AI gateway)
+
+The Shorts tab's "Write variants" (Section 26) is built and tested against a stand-in for the gateway, with no paid calls. Until it has a price it refuses before anything is reserved. To switch it on:
+
+1. Find what one request for up to 4 variants costs in Base44 AI credits, and what those credits cost you.
+2. Set its price per variant in Admin › Model prices (or `npm run set-price -- --model base44.viral-variants --unit variant --credits <n> --direct-cost-usd <cost per variant> --lowest-credit-price-usd <cheapest credit price>` on the ledger host). Members are charged only for variants added to the test.
+3. Write two variants for a test with a clear idea. Each should arrive with a hook, beats, captions and a hypothesis; a variant with no hypothesis, or one that promises reach, is dropped and not charged.
+4. Set `launched: true` on the short-video variants model in `src/lib/models.js`.
+
+How it works: the test's idea, platforms, length and main number, the names and hooks of its existing variants, the brand voice and banned words, and the patterns from the workspace's own results go to the gateway, marked as data. Nothing else about the workspace is sent.
+
 ## Switching on video (Runway)
 
 **Switched on 2027-01-01.** Priced from Gen-4.5's $0.12 a second (Runway's API pricing page) with the standard formula: 144 credits a second. The owner's test 5-second clip was charged the quoted 720 credits.

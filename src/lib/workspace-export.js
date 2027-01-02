@@ -41,6 +41,8 @@ export const EXPORT_TABLES = {
   virtual_influencers: { entity: "VirtualInfluencer", label: "Virtual influencers" },
   products: { entity: "Product", label: "Products" },
   testimonials: { entity: "Testimonial", label: "Testimonials" },
+  viral_tests: { entity: "ViralTest", label: "Short-video tests" },
+  performance_results: { entity: "PerformanceResult", label: "Short-video results" },
   identity_checks: { entity: "IdentityCheck", label: "Identity checks" },
   credit_purchases: { entity: "CreditPurchase", label: "Credit purchases" },
   subscriptions: { entity: "Subscription", label: "Subscriptions" },

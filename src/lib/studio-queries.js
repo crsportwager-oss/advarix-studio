@@ -7,6 +7,7 @@ import { getStoryboard, getStoryboards } from "@/lib/storyboard-fns";
 import { getCharacterHistory, getCharacters } from "@/lib/character-fns";
 import { getInfluencers } from "@/lib/influencer-fns";
 import { getProducts } from "@/lib/product-fns";
+import { getViralTests } from "@/lib/viral-fns";
 import { getPlans, listPlansAdmin } from "@/lib/plan-fns";
 import { getBudgets } from "@/lib/budget-fns";
 import { getReview, listReviews } from "@/lib/review-fns";
@@ -121,6 +122,8 @@ export const charactersQuery = (tenantId) =>
   queryOptions({ queryKey: ["ws", tenantId, "characters"], queryFn: () => getCharacters({ data: { tenantId } }) });
 export const influencersQuery = (tenantId) =>
   queryOptions({ queryKey: ["ws", tenantId, "influencers"], queryFn: () => getInfluencers({ data: { tenantId } }) });
+export const shortsQuery = (tenantId, projectId) =>
+  queryOptions({ queryKey: ["ws", tenantId, "project", projectId, "shorts"], queryFn: () => getViralTests({ data: { tenantId, projectId } }) });
 export const productsQuery = (tenantId) =>
   queryOptions({ queryKey: ["ws", tenantId, "products"], queryFn: () => getProducts({ data: { tenantId } }) });
 export const characterHistoryQuery = (tenantId, characterId) =>

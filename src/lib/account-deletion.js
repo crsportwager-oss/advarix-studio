@@ -11,7 +11,7 @@ export const PERSON_CLEAR = [
   ["Generation", "requested_by"], ["Generation", "approved_by"],
   ["Script", "created_by"], ["Script", "updated_by"], ["ScriptVersion", "created_by"],
   ["Storyboard", "created_by"], ["Storyboard", "updated_by"],
-  ["Character", "created_by"], ["Character", "updated_by"], ["IdentityCheck", "reviewed_by"], ["VirtualInfluencer", "created_by"], ["Product", "created_by"], ["Product", "updated_by"], ["Testimonial", "created_by"], ["VirtualInfluencer", "updated_by"],
+  ["Character", "created_by"], ["Character", "updated_by"], ["IdentityCheck", "reviewed_by"], ["VirtualInfluencer", "created_by"], ["Product", "created_by"], ["Product", "updated_by"], ["Testimonial", "created_by"], ["ViralTest", "created_by"], ["ViralTest", "updated_by"], ["PerformanceResult", "imported_by"], ["VirtualInfluencer", "updated_by"],
   ["ConsentRecord", "recorded_by"], ["ConsentRecord", "withdrawn_by"],
   ["ReviewLink", "created_by_email"], ["ReviewLink", "revoked_by"],
   ["Task", "assignee_email"], ["Task", "created_by_email"], ["Task", "completed_by"],
