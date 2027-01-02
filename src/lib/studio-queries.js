@@ -1,5 +1,6 @@
 import { infiniteQueryOptions, queryOptions } from "@tanstack/react-query";
 import { listAds } from "@/lib/ad-fns";
+import { getAudioMixes } from "@/lib/audio-fns";
 import { getBilling, listCreditPacks } from "@/lib/billing-fns";
 import { getCreateOptions, listGenerations } from "@/lib/job-fns";
 import { getScript, getScriptsOverview } from "@/lib/script-fns";
@@ -122,6 +123,8 @@ export const charactersQuery = (tenantId) =>
   queryOptions({ queryKey: ["ws", tenantId, "characters"], queryFn: () => getCharacters({ data: { tenantId } }) });
 export const influencersQuery = (tenantId) =>
   queryOptions({ queryKey: ["ws", tenantId, "influencers"], queryFn: () => getInfluencers({ data: { tenantId } }) });
+export const audioQuery = (tenantId, projectId) =>
+  queryOptions({ queryKey: ["ws", tenantId, "project", projectId, "audio"], queryFn: () => getAudioMixes({ data: { tenantId, projectId } }) });
 export const shortsQuery = (tenantId, projectId) =>
   queryOptions({ queryKey: ["ws", tenantId, "project", projectId, "shorts"], queryFn: () => getViralTests({ data: { tenantId, projectId } }) });
 export const productsQuery = (tenantId) =>

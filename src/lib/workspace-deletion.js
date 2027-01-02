@@ -13,7 +13,7 @@ export const BILLING_SUBSCRIPTION = new Set(["started", "pending", "active"]);
 
 /** Erased when the undo window ends. Every workspace-owned entity is either here or in KEEP_STRIPPED. */
 export const ERASE_ENTITIES = [
-  "Comment", "ReviewComment", "ReviewLink", "Task", "Ad", "AdPublish", "AdAccountConnection", "Generation", "ScriptVersion", "Script", "Storyboard", "PerformanceResult", "ViralTest", "VirtualInfluencer", "Testimonial", "Product", "IdentityCheck", "Character", "AssetVersion", "Asset", "Collection",
+  "Comment", "ReviewComment", "ReviewLink", "Task", "Ad", "AdPublish", "AdAccountConnection", "Generation", "ScriptVersion", "Script", "Storyboard", "AudioMix", "PerformanceResult", "ViralTest", "VirtualInfluencer", "Testimonial", "Product", "IdentityCheck", "Character", "AssetVersion", "Asset", "Collection",
   "Brief", "Project", "ApprovedClaim", "ConsentRecord", "Licence", "Brand", "EscalationEvent",
   "InboxItem", "EmailNotification", "PushSubscription", "Team", "ActivityEvent", "Membership",
 ];

@@ -1,0 +1,32 @@
+// Access: platform admins only. Workspace members reach this data through server functions
+// that check their membership and role first (see docs/BASE44_LAYOUT.md, "Access rules").
+{
+  "name": "AudioMix",
+  "type": "object",
+  "description": "A multi-track audio mix (Section 27): narration, dialogue, music, effects and ambience on one timeline, each track with its rights record.",
+  "properties": {
+    "tenant_id": { "type": "string", "description": "Workspace this record belongs to. Every server query must filter by this." },
+    "project_id": { "type": "string", "description": "Project it belongs to" },
+    "title": { "type": "string", "description": "Mix name" },
+    "use": { "type": "string", "enum": ["advertising", "social_media", "website", "internal"], "default": "advertising", "description": "What the finished audio is for; a real person's voice needs their consent for this use" },
+    "target_id": { "type": "string", "description": "Loudness target: social_video, streaming, apple_music, podcast, broadcast_ebu, broadcast_atsc or none" },
+    "reference_asset_id": { "type": "string", "description": "Video the mix is synced to; its length sets the mix's length" },
+    "length_seconds": { "type": "number", "description": "Length from the reference video, if any" },
+    "tracks": {
+      "type": "array",
+      "description": "Tracks: { id, asset_id, name, kind, start, trim_in, trim_out, gain_db, pan, fade_in, fade_out, mute, solo, cleanup, consent_id, rights { source, provider, model, voice, licence, consent, ok, reason, attribution, checked_at } }",
+      "items": { "type": "object" }
+    },
+    "last_exported_at": { "type": "string", "format": "date-time", "description": "When it was last exported" },
+    "export_count": { "type": "number", "description": "Exports so far" },
+    "created_by": { "type": "string", "description": "Creator email" },
+    "updated_by": { "type": "string", "description": "Last editor email" }
+  },
+  "required": ["tenant_id", "project_id", "title"],
+  "rls": {
+    "create": { "user_condition": { "role": "admin" } },
+    "read": { "user_condition": { "role": "admin" } },
+    "update": { "user_condition": { "role": "admin" } },
+    "delete": { "user_condition": { "role": "admin" } }
+  }
+}

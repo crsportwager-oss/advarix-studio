@@ -42,6 +42,7 @@ export const EXPORT_TABLES = {
   products: { entity: "Product", label: "Products" },
   testimonials: { entity: "Testimonial", label: "Testimonials" },
   viral_tests: { entity: "ViralTest", label: "Short-video tests" },
+  audio_mixes: { entity: "AudioMix", label: "Audio mixes" },
   performance_results: { entity: "PerformanceResult", label: "Short-video results" },
   identity_checks: { entity: "IdentityCheck", label: "Identity checks" },
   credit_purchases: { entity: "CreditPurchase", label: "Credit purchases" },

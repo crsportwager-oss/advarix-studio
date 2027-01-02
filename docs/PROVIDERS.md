@@ -89,6 +89,17 @@ Voice is built and tested against a stand-in for ElevenLabs, with no paid calls.
 
 How it works: the script is the words spoken, up to 2,000 characters, priced per 100 characters (worked out on the server). The brand kit's banned words are checked in the script. A voice-over comes back in seconds, so it runs like an image: approve, record, save the MP3 to the project's assets, and charge. A refusal or failure charges nothing. **Only stock voices are offered.** Cloned voices (a real person's voice) are hidden until a consent check against that person's Rights record is built, because cloning needs their consent for voice use.
 
+### Switching on sound effects and ambience (Audio tab)
+
+Built and tested against a stand-in, with no paid calls. It uses the same `ELEVENLABS_API_KEY` as voice, and ElevenLabs' sound generation endpoint. To switch it on:
+
+1. Set its price per second of sound on the ledger host, from ElevenLabs' confirmed cost:
+   `npm run set-price -- --model elevenlabs.sfx --unit second --credits <n> --direct-cost-usd <cost per second> --lowest-credit-price-usd <cheapest credit price>`.
+2. Make one short sound from a project's Audio tab. If it's rejected, check `soundEffect` in `src/lib/providers/elevenlabs-client.js` (the length range, 0.5 to 22 seconds, is assumed) against ElevenLabs' current API reference.
+3. Set `launched: true` on the sound effect model in `src/lib/models.js`.
+
+How it works: the description (up to 300 characters) is checked by the text safety check, priced per started second, approved, made, saved to the project as a generated file and charged. A refusal or failure charges nothing. The file's provenance names the provider and model, which the track's rights record shows.
+
 ## Image safety check (OpenAI moderation)
 
 Built and tested against a stand-in for OpenAI's moderation endpoint, with no real calls. It's required before launch (Section 30), and Setup status lists it as missing until the key is set. To switch it on:
