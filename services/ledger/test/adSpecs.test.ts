@@ -1,16 +1,22 @@
 /** Ad builder rules: platform text limits, creative shapes, rights, brand words and the ad sheet. */
 import { describe, expect, it } from 'vitest';
 // @ts-expect-error plain JavaScript module from the Base44 app
+import { adFingerprint } from '../../../src/lib/ad-claims.js';
+// @ts-expect-error plain JavaScript module from the Base44 app
 import { AD_PLATFORMS, adSheet, adSheetName, checkAd, checkAdFor, creativeRights, isHttpsUrl, placementProblem, shapeOf } from '../../../src/lib/ad-specs.js';
 
 const ok = { ok: true };
 const img = (id: string, width: number, height: number, extra: Record<string, unknown> = {}) => ({ id, name: `${id}.png`, type: 'image', width, height, size_bytes: 500_000, rights: ok, ...extra });
 const vid = (id: string, width: number, height: number, seconds: number) => ({ id, name: `${id}.mp4`, type: 'video', width, height, duration_seconds: seconds, size_bytes: 9_000_000, rights: ok });
-const ad = (over: Record<string, unknown> = {}) => ({
-  name: 'Spring serum', platforms: ['meta', 'google', 'tiktok'], primary_text: 'Glow that lasts all day.', headline: 'Meet the serum',
-  long_headline: 'Meet the Golden Touch serum, made for every skin tone', description: 'Light, fast-absorbing, fragrance free.',
-  business_name: 'Golden Touch', cta: 'shop_now', destination_url: 'https://goldentouch.example/serum', ...over,
-});
+const ad = (over: Record<string, unknown> = {}) => {
+  const a = {
+    name: 'Spring serum', platforms: ['meta', 'google', 'tiktok'], primary_text: 'Glow that lasts all day.', headline: 'Meet the serum',
+    long_headline: 'Meet the Golden Touch serum, made for every skin tone', description: 'Light, fast-absorbing, fragrance free.',
+    business_name: 'Golden Touch', cta: 'shop_now', destination_url: 'https://goldentouch.example/serum', ...over,
+  };
+  // Every export needs a brand approval of this exact version (Section 25).
+  return { ...a, approval: { at: '2027-01-01T00:00:00Z', fingerprint: adFingerprint(a) } };
+};
 const msgs = (r: { errors: { message: string }[] }) => r.errors.map((e) => e.message);
 
 describe('shapes and placements', () => {
@@ -70,7 +76,7 @@ describe('checks per platform', () => {
   it('blocks files without rights and the brand kit\'s banned words', () => {
     const noRights = [{ ...files[0], rights: { ok: false, reason: "The licence doesn't allow commercial use." } }];
     expect(msgs(checkAdFor('meta', ad(), noRights))).toEqual(["sq.png: The licence doesn't allow commercial use."]);
-    expect(msgs(checkAdFor('meta', ad({ headline: 'A miracle cure' }), files, { bannedTerms: ['miracle', 'cheap'] }))).toEqual(['Your brand kit bans: miracle.']);
+    expect(msgs(checkAdFor('meta', ad({ headline: 'A miracle cure' }), files, { bannedTerms: ['miracle', 'cheap'] }))).toEqual(['Your brand kit bans: miracle.', expect.stringMatching(/^"cure" is a health claim with no evidence linked/)]);
   });
 });
 

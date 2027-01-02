@@ -1,0 +1,30 @@
+// Access: platform admins only. Workspace members reach this data through server functions
+// that check their membership and role first (see docs/BASE44_LAYOUT.md, "Access rules").
+{
+  "name": "Product",
+  "type": "object",
+  "description": "Authorized product data for ads (Section 25), typed in or imported from a website the workspace owns or may use",
+  "properties": {
+    "tenant_id": { "type": "string", "description": "Workspace this record belongs to. Every server query must filter by this." },
+    "brand_id": { "type": "string", "description": "Brand kit it belongs to, where its approved claims are kept" },
+    "name": { "type": "string", "description": "Product name" },
+    "description": { "type": "string", "description": "What it is" },
+    "features": { "type": "array", "description": "Plain facts about it", "items": { "type": "string" } },
+    "price": { "type": "number", "description": "Price, used as evidence for price claims" },
+    "currency": { "type": "string", "description": "ISO currency code" },
+    "url": { "type": "string", "description": "Product page" },
+    "source": { "type": "string", "enum": ["manual", "website"], "description": "Typed in, or read from the product page" },
+    "imported_at": { "type": "string", "format": "date-time", "description": "When the page was read" },
+    "site_authorized_by": { "type": "string", "description": "Membership id of the member who confirmed the workspace owns or may use the site" },
+    "site_authorized_at": { "type": "string", "format": "date-time", "description": "When they confirmed it" },
+    "created_by": { "type": "string", "description": "Creator email" },
+    "updated_by": { "type": "string", "description": "Last editor email" }
+  },
+  "required": ["tenant_id", "brand_id", "name"],
+  "rls": {
+    "create": { "user_condition": { "role": "admin" } },
+    "read": { "user_condition": { "role": "admin" } },
+    "update": { "user_condition": { "role": "admin" } },
+    "delete": { "user_condition": { "role": "admin" } }
+  }
+}

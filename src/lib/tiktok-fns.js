@@ -4,7 +4,7 @@ import { noteAuthFailure } from "@/lib/ad-connection-auth";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { logActivity } from "@/lib/activity.server";
-import { bannedTermsOf, creativesOf } from "@/lib/ad-data.server";
+import { adCheckOptions, bannedTermsOf, creativesOf } from "@/lib/ad-data.server";
 import { requireUser } from "@/lib/auth-middleware";
 import { decryptToken, sha256Hex, signState } from "@/lib/providers/meta-ads";
 import { TIKTOK, TikTokError, revokeTikTokToken, tiktokConnectUrl } from "@/lib/providers/tiktok-ads";
@@ -124,7 +124,7 @@ export const uploadAdToTikTokFn = createServerFn({ method: "POST" })
     try {
       const result = await uploadAdToTikTok({
         entities, workspaceId: workspace.id, ad, chosen, avatar, displayName: data.displayName,
-        bannedTerms: await bannedTermsOf(entities, workspace.id, project),
+        bannedTerms: await bannedTermsOf(entities, workspace.id, project), checkOptions: await adCheckOptions(entities, workspace.id, project, ad),
         conn: await tiktokConnectionOf(entities, workspace.id), settings: await settingsOrNull(),
         email: normalizeEmail(context.user.email),
       });

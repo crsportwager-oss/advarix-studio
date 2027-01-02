@@ -9,7 +9,7 @@ export const P = "proj_1";
 export const ME = { id: "u1", email: "owner@example.com", full_name: "Demo Owner", role: "admin" };
 
 // Server function ids are base64url JSON naming the export, e.g. getInbox_createServerFn_handler.
-const fnName = (url) => {
+export const fnName = (url) => {
   try {
     const id = new URL(url).pathname.split("/_serverFn/")[1];
     return JSON.parse(Buffer.from(decodeURIComponent(id), "base64url").toString()).export.split("_createServerFn")[0];
@@ -40,11 +40,11 @@ export { expect };
 
 export const SCREENS = [
   "/workspaces", "/account", "/help", "/help/credits", "/help/consent-and-licences", "/admin/support", "/admin", `/w/${T}`, `/w/${T}/onboarding`, `/w/${T}/projects`, `/w/${T}/projects/${P}`,
-  `/w/${T}/projects/${P}?tab=brief`, `/w/${T}/projects/${P}?tab=tasks`, `/w/${T}/projects/${P}?tab=ads`, `/w/${T}/projects/${P}?tab=comments`, `/w/${T}/projects/${P}?tab=create`, `/w/${T}/projects/${P}?tab=scripts`, `/w/${T}/projects/${P}?tab=storyboard`, `/w/${T}/characters`, `/w/${T}/influencers`,
+  `/w/${T}/projects/${P}?tab=brief`, `/w/${T}/projects/${P}?tab=tasks`, `/w/${T}/projects/${P}?tab=ads`, `/w/${T}/projects/${P}?tab=comments`, `/w/${T}/projects/${P}?tab=create`, `/w/${T}/projects/${P}?tab=scripts`, `/w/${T}/projects/${P}?tab=storyboard`, `/w/${T}/characters`, `/w/${T}/influencers`, `/w/${T}/products`,
   `/w/${T}/assets`, `/w/${T}/brands`, `/w/${T}/rights`, `/w/${T}/rights?tab=licences`, `/w/${T}/team`, `/w/${T}/credits`,
   `/w/${T}/budgets`, `/w/${T}/plan`, `/w/${T}/activity`, `/w/${T}/work`, `/w/${T}/inbox`, `/w/${T}/notifications`,
   `/w/${T}/settings`, `/w/${T}/email-templates`, `/w/${T}/escalations`, `/w/${T}/escalation-history`, `/w/${T}/escalation-analytics`,
-  "/admin/plans", "/admin/credit-packs", "/admin/pricing", "/admin/profit", "/admin/competitors", "/admin/safety", "/admin/setup", "/admin/legal", "/admin/legal?doc=terms", "/admin/refunds", "/admin/refunds?id=rr_demo_01", "/admin/tax",
+  "/admin/plans", "/admin/credit-packs", "/admin/pricing", "/admin/profit", "/admin/competitors", "/admin/safety", "/admin/setup", "/admin/legal", "/admin/legal?doc=terms", "/admin/refunds", "/admin/refunds?id=rr_demo_01", "/admin/tax", "/admin/ad-presets",
 ];
 export const AUTH_SCREENS = ["/login", "/register", "/forgot-password", "/reset-password", "/"];
 

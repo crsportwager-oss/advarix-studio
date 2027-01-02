@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link, createFileRoute } from "@tanstack/react-router";
-import { AlertTriangle, BadgeCheck, ChevronRight, Coins, Inbox, Info, ListChecks, RefreshCw, Scale, ShieldAlert, Tags, TrendingUp, Gavel, Undo2, Receipt } from "lucide-react";
+import { AlertTriangle, BadgeCheck, ChevronRight, Coins, Inbox, Info, ListChecks, Megaphone, RefreshCw, Scale, ShieldAlert, Tags, TrendingUp, Gavel, Undo2, Receipt } from "lucide-react";
 import { StaffSection } from "@/components/studio/StaffSection";
 import { AccountMenu } from "@/components/studio/AccountMenu";
 import { AdvarixLogo } from "@/components/studio/Brand";
@@ -28,6 +28,7 @@ const PAGES = [
   { to: "/admin/credit-packs", icon: Coins, label: "Credit packs", hint: "What workspaces can buy" },
   { to: "/admin/plans", icon: BadgeCheck, label: "Plans", hint: "Monthly subscriptions" },
   { to: "/admin/pricing", icon: Tags, label: "Model prices", hint: "Credits per image, second or voice-over" },
+  { to: "/admin/ad-presets", icon: Megaphone, label: "Ad presets", hint: "Platform text limits and file sizes" },
   { to: "/admin/profit", icon: TrendingUp, label: "Profit report", hint: "Revenue, costs, margins and alerts" },
   { to: "/admin/competitors", icon: Scale, label: "Competitors", hint: "Their public prices, and suggestions to review" },
   { to: "/admin/refunds", icon: Undo2, label: "Refunds", hint: "Customers' refund requests and decisions" },

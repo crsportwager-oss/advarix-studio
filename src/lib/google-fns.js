@@ -4,7 +4,7 @@ import { noteAuthFailure } from "@/lib/ad-connection-auth";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { logActivity } from "@/lib/activity.server";
-import { bannedTermsOf, creativesOf } from "@/lib/ad-data.server";
+import { adCheckOptions, bannedTermsOf, creativesOf } from "@/lib/ad-data.server";
 import { requireUser } from "@/lib/auth-middleware";
 import { GOOGLE_DISCONNECT_PATCH, GOOGLE_SEND_LOCK_MINUTES, googleClientFor, googleConnectionOf, googleConnectionView, googlePublishView, sendAdToGoogle, settleStaleGoogleSend } from "@/lib/google-publishing";
 import { GOOGLE_ADS, GoogleAdsError, accessibleAccounts, googleConnectUrl, revokeGoogleToken } from "@/lib/providers/google-ads";
@@ -127,7 +127,7 @@ export const publishAdToGoogle = createServerFn({ method: "POST" })
     if (chosen.length !== (ad.asset_ids ?? []).length) throw new AccessError("A chosen file is no longer available. Choose again and save.", 400);
     try {
       const result = await sendAdToGoogle({
-        entities, workspaceId: workspace.id, ad, chosen, bannedTerms: await bannedTermsOf(entities, workspace.id, project),
+        entities, workspaceId: workspace.id, ad, chosen, bannedTerms: await bannedTermsOf(entities, workspace.id, project), checkOptions: await adCheckOptions(entities, workspace.id, project, ad),
         conn: await googleConnectionOf(entities, workspace.id), settings: await settingsOrNull(),
         input: { dailyBudget: data.dailyBudget, maxCpc: data.maxCpc, countries: data.countries, notEuPolitical: data.notEuPolitical },
         email: normalizeEmail(context.user.email),

@@ -6,6 +6,8 @@ import { TIKTOK, exchangeTikTokCode, libraryName, mapTikTokError, revokeTikTokTo
 import { TIKTOK_CONNECT_ERRORS, bigTikTokVideos, completeTikTokConnect, isTikTokAvatar, disconnectTikTokOf, settleStaleTikTokSend, tiktokConnectionView, uploadAdToTikTok } from '../../../src/lib/tiktok-publishing.js';
 // @ts-expect-error plain JavaScript module from the Base44 app
 import { decryptToken, encryptToken, sha256Hex, signState } from '../../../src/lib/providers/meta-ads.js';
+// @ts-expect-error plain JavaScript module from the Base44 app
+import { adFingerprint } from '../../../src/lib/ad-claims.js';
 
 type Rec = Record<string, any>;
 const NOW = Date.parse('2027-01-01T12:00:00Z');
@@ -140,6 +142,9 @@ describe('TikTok API client', () => {
   });
 });
 
+// Sending needs a brand approval of the exact version (Section 25); these ads carry one.
+const approved = <T extends Record<string, unknown>>(a: T) => ({ ...a, approval: { at: '2027-01-01T00:00:00Z', fingerprint: adFingerprint(a) } });
+
 const AD = { id: 'ad1', project_id: 'p1', name: 'Spring serum', platforms: ['tiktok'], primary_text: 'Glow all day with our new serum', cta: 'shop_now', destination_url: 'https://goldentouch.example/serum', asset_ids: ['v1', 'v2'] };
 const vid = (id: string, over: Rec = {}) => ({ id, name: `${id}.mp4`, type: 'video', width: 1080, height: 1920, duration_seconds: 15, size_bytes: 5_000_000, rights: { ok: true }, preview_url: `https://files.example/${id}.mp4`, ...over });
 const LOGO = { id: 'logo', name: 'logo.png', type: 'image', width: 500, height: 500, size_bytes: 1000, rights: { ok: true }, preview_url: 'https://files.example/logo.png' };
@@ -157,7 +162,7 @@ describe('uploading an ad to TikTok', () => {
     const conn = 'conn' in over ? over.conn : await connected();
     const f = fakeEntities({ AdAccountConnection: conn ? [conn] : [], ...(over.seed ?? {}) });
     const t = over.tiktok ?? tiktok();
-    const r = await uploadAdToTikTok({ entities: f.entities, workspaceId: 'ws1', ad: over.ad ?? AD, chosen: over.chosen ?? [vid('v1'), vid('v2')], avatar: 'avatar' in over ? over.avatar : LOGO,
+    const r = await uploadAdToTikTok({ entities: f.entities, workspaceId: 'ws1', ad: approved(over.ad ?? AD), chosen: over.chosen ?? [vid('v1'), vid('v2')], avatar: 'avatar' in over ? over.avatar : LOGO,
       displayName: over.displayName ?? 'Golden Touch', bannedTerms: [], conn, settings: SETTINGS, email: 'owner@example.com', fetchFn: t.fetchFn, now: NOW });
     return { ...f, t, r };
   };

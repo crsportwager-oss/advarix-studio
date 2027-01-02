@@ -10,6 +10,7 @@
 //   ±1% of the shape (Google's API definitions, ResponsiveDisplayAdInfo).
 // - TikTok Ads, video ads: ad text up to 100 characters, no emoji; 9:16 video at least 540×960,
 //   5 to 60 seconds, with sound.
+import { adEvidenceProblems } from "@/lib/ad-claims";
 import { findBannedTerms } from "@/lib/brand-check";
 import { checkCommercialUse, checkConsent } from "@/lib/rights";
 import { contentSafetyProblems } from "@/lib/content-safety";
@@ -86,6 +87,55 @@ export const AD_FIELDS = {
   business_name: "Business name",
 };
 
+// Editable export presets (Section 25): staff can update a platform's limits from Admin › Ad presets when the
+// platform changes its published specs, without a release. Only these numbers can be changed; each
+// override is bounded so a typo can't switch a check off.
+export const PRESET_BOUNDS = { chars: [1, 5000], px: [1, 10000], mb: [1, 4096], seconds: [1, 3600], tolerance: [0, 0.1] };
+const inRange = (v, [lo, hi]) => (typeof v === "number" && Number.isFinite(v) && v >= lo && v <= hi ? v : undefined);
+
+/** Clean a preset override: { fields: { f: { max, advise } }, placements: { id: { min, seconds, maxMb, tolerance } }, source, checked_at }. */
+export function cleanPreset(platformId, raw) {
+  const base = AD_PLATFORMS[platformId];
+  if (!base || !raw || typeof raw !== "object") return null;
+  const fields = {};
+  for (const f of Object.keys(base.fields)) {
+    const r = raw.fields?.[f];
+    if (!r) continue;
+    const max = inRange(r.max, PRESET_BOUNDS.chars), advise = inRange(r.advise, PRESET_BOUNDS.chars);
+    if (max !== undefined || advise !== undefined) fields[f] = { ...(max !== undefined ? { max } : {}), ...(advise !== undefined ? { advise } : {}) };
+  }
+  const placements = {};
+  for (const pl of base.placements) {
+    const r = raw.placements?.[pl.id];
+    if (!r) continue;
+    const out = {};
+    if (Array.isArray(r.min) && r.min.length === 2 && r.min.every((n) => inRange(n, PRESET_BOUNDS.px) !== undefined)) out.min = [r.min[0], r.min[1]];
+    if (Array.isArray(r.seconds) && r.seconds.length === 2 && r.seconds.every((n) => inRange(n, PRESET_BOUNDS.seconds) !== undefined) && r.seconds[0] <= r.seconds[1]) out.seconds = [r.seconds[0], r.seconds[1]];
+    if (inRange(r.maxMb, PRESET_BOUNDS.mb) !== undefined) out.maxMb = r.maxMb;
+    if (inRange(r.tolerance, PRESET_BOUNDS.tolerance) !== undefined) out.tolerance = r.tolerance;
+    if (Object.keys(out).length) placements[pl.id] = out;
+  }
+  const source = typeof raw.source === "string" && /^https:\/\//.test(raw.source) ? raw.source.slice(0, 500) : null;
+  const checked_at = typeof raw.checked_at === "string" && !Number.isNaN(Date.parse(raw.checked_at)) ? raw.checked_at : null;
+  return { fields, placements, source, checked_at };
+}
+
+/** A platform's spec with any saved preset applied on top of the built-in figures. */
+export function platformSpec(platformId, presets = {}) {
+  const base = AD_PLATFORMS[platformId];
+  const o = cleanPreset(platformId, presets?.[platformId]);
+  if (!o) return base;
+  return {
+    ...base,
+    fields: Object.fromEntries(Object.entries(base.fields).map(([f, r]) => [f, { ...r, ...(o.fields[f] ?? {}) }])),
+    placements: base.placements.map((pl) => {
+      const x = o.placements[pl.id] ?? {};
+      return { ...pl, ...(x.min ? { min: x.min } : {}), ...(x.seconds ? { seconds: x.seconds } : {}), ...(x.maxMb ? { maxBytes: x.maxMb * 1024 * 1024 } : {}), ...(x.tolerance !== undefined ? { tolerance: x.tolerance } : {}) };
+    }),
+    preset: { source: o.source, checked_at: o.checked_at },
+  };
+}
+
 const EMOJI = /\p{Extended_Pictographic}/u;
 const len = (s) => [...String(s ?? "").trim()].length;
 
@@ -134,8 +184,8 @@ export const isHttpsUrl = (v) => {
  * { ok, reason } worked out on the server (licence for uploads, consent for people shown).
  * Returns { ready, errors: [{ field, message }], warnings: [...], placements: [{ id, label, assets: [ids] }] }.
  */
-export function checkAdFor(platformId, ad, creatives, { bannedTerms = [] } = {}) {
-  const p = AD_PLATFORMS[platformId];
+export function checkAdFor(platformId, ad, creatives, { bannedTerms = [], evidence = {}, presets = {} } = {}) {
+  const p = platformSpec(platformId, presets);
   const errors = [];
   const warnings = [];
   for (const [field, rule] of Object.entries(p.fields)) {
@@ -153,6 +203,10 @@ export function checkAdFor(platformId, ad, creatives, { bannedTerms = [] } = {})
   const banned = findBannedTerms(texts, bannedTerms);
   if (banned.length) errors.push({ field: "copy", message: `Your brand kit bans: ${banned.join(", ")}.` });
   for (const problem of contentSafetyProblems({ texts })) errors.push({ field: "copy", message: problem.message });
+  // Claims, testimonials, the UGC label and brand approval (Section 25), on every platform's text.
+  const ev = adEvidenceProblems(ad, { ...evidence, generated: creatives.some((a) => a.generated) });
+  errors.push(...ev.errors);
+  warnings.push(...ev.warnings);
 
   if (!creatives.length) errors.push({ field: "creatives", message: "Choose at least one image or video." });
   for (const a of creatives) {

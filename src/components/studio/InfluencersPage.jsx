@@ -236,7 +236,7 @@ function PostRow({ tenantId, d, influencer, post: p, onEdit }) {
   );
 }
 
-function EvidenceUpload({ tenantId, value, onChange, label }) {
+export function EvidenceUpload({ tenantId, value, onChange, label }) {
   const input = useRef(null);
   const upload = useMutation({
     mutationFn: (file) => {

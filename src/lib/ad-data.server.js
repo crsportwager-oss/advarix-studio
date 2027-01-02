@@ -37,3 +37,31 @@ export const bannedTermsOf = async (entities, workspaceId, project) => {
   return brand?.tenant_id === workspaceId ? brand.banned_terms ?? [] : [];
 };
 
+
+export const AD_PRESETS_KEY = "ad_presets";
+
+/** Staff-edited export presets (Admin › Ad presets), applied over the built-in platform figures. */
+export async function adPresetsOf(entities) {
+  const [row] = await entities.PlatformSetting.filter({ key: AD_PRESETS_KEY }, "-updated_date", 1).catch(() => []);
+  return row?.value ?? {};
+}
+
+/**
+ * Everything the ad checks need beyond the ad itself (Section 25): banned words, the linked approved
+ * claims, testimonials and product (only this workspace's), the project's brand, and the export presets.
+ */
+export async function adCheckOptions(entities, workspaceId, project, ad) {
+  const own = async (entity, id) => {
+    if (!id) return null;
+    const r = await entities[entity].get(id).catch(() => null);
+    return r && r.tenant_id === workspaceId ? r : null;
+  };
+  const [bannedTerms, claims, testimonials, product, presets] = await Promise.all([
+    bannedTermsOf(entities, workspaceId, project),
+    Promise.all((ad.claim_ids ?? []).map((id) => own("ApprovedClaim", id))),
+    Promise.all((ad.testimonial_ids ?? []).map((id) => own("Testimonial", id))),
+    own("Product", ad.product_id),
+    adPresetsOf(entities),
+  ]);
+  return { bannedTerms, presets, evidence: { claims, testimonials, product, brandId: project.brand_id ?? null } };
+}

@@ -1,7 +1,8 @@
 // Ads tab: build ads from the project's images and videos, see each platform's checks live, and
 // download a ready-to-upload ad sheet per platform once everything passes. No credits are used.
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, CheckCircle2, Download, Film, Loader2, Megaphone, Plus, Trash2, XCircle } from "lucide-react";
+import { Link } from "@tanstack/react-router";
+import { AlertTriangle, BadgeCheck, CheckCircle2, Download, Film, Loader2, Megaphone, Plus, Sparkles, Trash2, XCircle } from "lucide-react";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { GoogleSend } from "@/components/studio/GoogleSend";
@@ -15,7 +16,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { AD_FIELDS, AD_LIMITS, AD_PLATFORMS, CTAS, checkAd, shapeLabel, shapeOf } from "@/lib/ad-specs";
+import { AdApproval, AdEvidence, WriteVariants, evidenceFor } from "@/components/studio/AdStudioParts";
+import { AD_FIELDS, AD_LIMITS, AD_PLATFORMS, CTAS, checkAd, platformSpec, shapeLabel, shapeOf } from "@/lib/ad-specs";
 import { deleteAd, downloadAdSheet, saveAd } from "@/lib/ad-fns";
 import { adsQuery } from "@/lib/studio-queries";
 import { cn } from "@/lib/utils";
@@ -23,14 +25,15 @@ import { cn } from "@/lib/utils";
 const blank = (businessName) => ({
   name: "", platforms: ["meta"], primary_text: "", headline: "", long_headline: "", description: "",
   business_name: (businessName ?? "").slice(0, 25), cta: "learn_more", destination_url: "https://", asset_ids: [],
+  style: "social", product_id: null, claim_ids: [], testimonial_ids: [], approval: null,
 });
 const FIELD_ROWS = { primary_text: 3, description: 2 };
 const len = (s) => [...String(s ?? "").trim()].length;
 
 /** The limits the chosen platforms set on one field, e.g. "Meta 40 · Google Ads 30 (max)". */
-function fieldLimits(field, platforms) {
+function fieldLimits(field, platforms, presets) {
   return platforms.map((p) => {
-    const rule = AD_PLATFORMS[p].fields[field];
+    const rule = platformSpec(p, presets).fields[field];
     if (!rule) return null;
     return { platform: AD_PLATFORMS[p].short, limit: rule.max ?? rule.advise, hard: Boolean(rule.max) };
   }).filter(Boolean);
@@ -53,13 +56,14 @@ export function AdsPanel({ tenantId, projectId }) {
 
   if (query.isPending) return <Loading label="Loading ads…" />;
   if (query.isError) return <ErrorState error={query.error} onRetry={query.refetch} />;
-  const { ads, creatives, bannedTerms, businessName, canEdit } = query.data;
+  const d = query.data;
+  const { ads, creatives, bannedTerms, businessName, canEdit } = d;
 
   if (editing) {
     const ad = editing === "new" ? null : ads.find((a) => a.id === editing);
     return (
       <AdEditor key={editing} tenantId={tenantId} projectId={projectId} ad={ad} creatives={creatives} bannedTerms={bannedTerms}
-        businessName={businessName} canEdit={canEdit} onDone={() => setEditing(null)} onSaved={(id) => setEditing(id)} />
+        businessName={businessName} canEdit={canEdit} d={d} onDone={() => setEditing(null)} onSaved={(id) => setEditing(id)} />
     );
   }
 
@@ -70,7 +74,12 @@ export function AdsPanel({ tenantId, projectId }) {
           <h2 className="font-medium">Ads</h2>
           <p className="text-sm text-muted-foreground">Build ads from this project's images and videos. Studio checks them against each platform's rules, then gives you an ad sheet to upload to Meta, Google Ads or TikTok. No credits are used.</p>
         </div>
-        {canEdit && <Button onClick={() => setEditing("new")}><Plus className="h-4 w-4" />New ad</Button>}
+        {canEdit && (
+          <div className="flex flex-wrap gap-2">
+            <WriteVariants tenantId={tenantId} projectId={projectId} d={d} />
+            <Button onClick={() => setEditing("new")}><Plus className="h-4 w-4" />New ad</Button>
+          </div>
+        )}
       </div>
       {ads.length === 0 ? (
         <EmptyState icon={Megaphone} title="No ads yet" description={canEdit ? "Start one from your finished images and videos." : "Editors can build ads here."} />
@@ -78,12 +87,16 @@ export function AdsPanel({ tenantId, projectId }) {
         <ul className="space-y-2">
           {ads.map((ad) => {
             const chosen = creatives.filter((c) => ad.asset_ids.includes(c.id));
-            const checks = checkAd(ad, chosen, { bannedTerms });
+            const checks = checkAd(ad, chosen, { bannedTerms, presets: d.presets, evidence: evidenceFor(ad, d) });
             return (
               <li key={ad.id}>
                 <button type="button" onClick={() => setEditing(ad.id)} className="w-full rounded-lg border border-border p-3 text-left hover:bg-secondary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="font-medium">{ad.name}</span>
+                    <span className="flex items-center gap-2 font-medium">
+                      {ad.name}
+                      {ad.source === "ai" && <Badge variant="outline"><Sparkles className="mr-1 h-3 w-3" aria-hidden="true" />AI draft</Badge>}
+                      {ad.approval?.current && <Badge variant="outline" className="text-emerald-400"><BadgeCheck className="mr-1 h-3 w-3" aria-hidden="true" />Approved</Badge>}
+                    </span>
                     <span className="flex flex-wrap gap-1.5">
                       {ad.platforms.map((p) => (
                         <Badge key={p} variant="secondary" className={checks[p]?.ready ? "text-emerald-400" : "text-amber-400"}>
@@ -105,13 +118,13 @@ export function AdsPanel({ tenantId, projectId }) {
   );
 }
 
-function AdEditor({ tenantId, projectId, ad, creatives, bannedTerms, businessName, canEdit, onDone, onSaved }) {
+function AdEditor({ tenantId, projectId, ad, creatives, bannedTerms, businessName, canEdit, d, onDone, onSaved }) {
   const qc = useQueryClient();
   const [form, setForm] = useState(() => (ad ? { ...ad } : blank(businessName)));
   const [dirty, setDirty] = useState(!ad);
   const set = (k) => (v) => { setForm((f) => ({ ...f, [k]: v })); setDirty(true); };
   const chosen = useMemo(() => form.asset_ids.map((id) => creatives.find((c) => c.id === id)).filter(Boolean), [form.asset_ids, creatives]);
-  const checks = useMemo(() => checkAd(form, chosen, { bannedTerms }), [form, chosen, bannedTerms]);
+  const checks = useMemo(() => checkAd(form, chosen, { bannedTerms, presets: d.presets, evidence: evidenceFor(form, d) }), [form, chosen, bannedTerms, d]);
   const fields = Object.keys(AD_FIELDS).filter((f) => form.platforms.some((p) => AD_PLATFORMS[p].fields[f]));
   const refresh = () => qc.invalidateQueries({ queryKey: ["ws", tenantId, "project", projectId, "ads"] });
 
@@ -119,6 +132,7 @@ function AdEditor({ tenantId, projectId, ad, creatives, bannedTerms, businessNam
     mutationFn: () => saveAd({ data: { tenantId, projectId, adId: ad?.id ?? null, ad: {
       name: form.name, platforms: form.platforms, primary_text: form.primary_text, headline: form.headline, long_headline: form.long_headline,
       description: form.description, business_name: form.business_name, cta: form.cta, destination_url: form.destination_url, asset_ids: form.asset_ids,
+      style: form.style ?? "social", product_id: form.product_id ?? null, claim_ids: form.claim_ids ?? [], testimonial_ids: form.testimonial_ids ?? [],
     } } }),
     onSuccess: async (r) => { await refresh(); setDirty(false); toast.success("Ad saved"); if (!ad) onSaved(r.ad.id); },
     onError: (e) => toast.error(friendlyError(e)),
@@ -165,7 +179,7 @@ function AdEditor({ tenantId, projectId, ad, creatives, bannedTerms, businessNam
             </div>
           </div>
           {fields.map((f) => {
-            const limits = fieldLimits(f, form.platforms);
+            const limits = fieldLimits(f, form.platforms, d.presets);
             const n = len(form[f]);
             const Field = FIELD_ROWS[f] ? Textarea : Input;
             return (
@@ -197,6 +211,7 @@ function AdEditor({ tenantId, projectId, ad, creatives, bannedTerms, businessNam
               <Input id="ad-url" type="url" inputMode="url" maxLength={AD_LIMITS.URL} value={form.destination_url} onChange={(e) => set("destination_url")(e.target.value)} aria-invalid={errorFields.has("destination_url") || undefined} />
             </div>
           </div>
+          <AdEvidence tenantId={tenantId} d={d} form={form} set={set} generated={chosen.some((c) => c.generated)} />
           <div className="space-y-2">
             <p className="text-sm font-medium">Images and videos <span className="font-normal text-muted-foreground">(up to {AD_LIMITS.MAX_CREATIVES})</span></p>
             {creatives.length === 0 ? (
@@ -239,6 +254,7 @@ function AdEditor({ tenantId, projectId, ad, creatives, bannedTerms, businessNam
         </fieldset>
 
         <aside className="space-y-3" aria-label="Platform checks">
+          <AdApproval tenantId={tenantId} projectId={projectId} d={d} ad={ad} form={form} chosen={chosen} dirty={dirty} onApproval={(a) => setForm((f) => ({ ...f, approval: a }))} />
           {form.platforms.length === 0 && <p className="text-sm text-muted-foreground">Choose at least one platform.</p>}
           {form.platforms.map((p) => {
             const c = checks[p];

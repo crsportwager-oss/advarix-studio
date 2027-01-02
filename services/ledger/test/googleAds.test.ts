@@ -8,6 +8,8 @@ import { GOOGLE_CONNECT_ERRORS, completeGoogleConnect, disconnectGoogleOf, googl
 import { decryptToken, encryptToken, sha256Hex, signState } from '../../../src/lib/providers/meta-ads.js';
 // @ts-expect-error plain JavaScript module from the Base44 app
 import { checkAdFor, placementProblem, AD_PLATFORMS } from '../../../src/lib/ad-specs.js';
+// @ts-expect-error plain JavaScript module from the Base44 app
+import { adFingerprint } from '../../../src/lib/ad-claims.js';
 
 type Rec = Record<string, any>;
 const NOW = Date.parse('2027-01-01T12:00:00Z');
@@ -162,6 +164,9 @@ describe('Google Ads API client', () => {
   });
 });
 
+// Sending needs a brand approval of the exact version (Section 25); these ads carry one.
+const approved = <T extends Record<string, unknown>>(a: T) => ({ ...a, approval: { at: '2027-01-01T00:00:00Z', fingerprint: adFingerprint(a) } });
+
 const AD = { id: 'ad1', project_id: 'p1', name: 'Spring serum', platforms: ['google'], headline: 'Meet the serum', long_headline: 'Glow all day with our new serum', description: 'Made in Canada.', business_name: 'Golden Touch', cta: 'shop_now', destination_url: 'https://goldentouch.example/serum', asset_ids: ['land', 'sq'] };
 const LAND = { id: 'land', name: 'banner.jpg', type: 'image', width: 1200, height: 628, size_bytes: 1000, rights: { ok: true }, preview_url: 'https://files.example/land.jpg' };
 const SQ = { id: 'sq', name: 'hero.jpg', type: 'image', width: 1080, height: 1080, size_bytes: 1000, rights: { ok: true }, preview_url: 'https://files.example/sq.jpg' };
@@ -214,7 +219,7 @@ describe('sending an ad to Google Ads', () => {
   const send = async (over: Rec = {}) => {
     const f = fakeEntities(over.seed ?? {});
     const g = over.google ?? google();
-    const r = await sendAdToGoogle({ entities: f.entities, workspaceId: 'ws1', ad: over.ad ?? AD, chosen: over.chosen ?? [LAND, SQ], bannedTerms: [], conn: 'conn' in over ? over.conn : await connected(), settings: SETTINGS,
+    const r = await sendAdToGoogle({ entities: f.entities, workspaceId: 'ws1', ad: approved(over.ad ?? AD), chosen: over.chosen ?? [LAND, SQ], bannedTerms: [], conn: 'conn' in over ? over.conn : await connected(), settings: SETTINGS,
       input: { dailyBudget: 20, maxCpc: 1.5, countries: ['ca'], notEuPolitical: true, ...over.input }, email: 'owner@example.com', fetchFn: g.fetchFn, now: NOW });
     return { ...f, g, r };
   };
@@ -275,7 +280,7 @@ describe('sending an ad to Google Ads', () => {
     const revoked = fakeGoogle([[/POST oauth2\.googleapis\.com\/token/, () => new Response(JSON.stringify({ error: 'invalid_grant' }), { status: 400 })]]);
     const conn = await connected();
     const f = fakeEntities({ AdAccountConnection: [conn] });
-    await expect(sendAdToGoogle({ entities: f.entities, workspaceId: 'ws1', ad: AD, chosen: [LAND, SQ], bannedTerms: [], conn, settings: SETTINGS, input: { dailyBudget: 20, maxCpc: 1, countries: ['CA'], notEuPolitical: true }, email: 'o@example.com', fetchFn: revoked.fetchFn, now: NOW })).rejects.toMatchObject({ kind: 'auth' });
+    await expect(sendAdToGoogle({ entities: f.entities, workspaceId: 'ws1', ad: approved(AD), chosen: [LAND, SQ], bannedTerms: [], conn, settings: SETTINGS, input: { dailyBudget: 20, maxCpc: 1, countries: ['CA'], notEuPolitical: true }, email: 'o@example.com', fetchFn: revoked.fetchFn, now: NOW })).rejects.toMatchObject({ kind: 'auth' });
     // The refusal is noted by the server function around the send (no record was made yet); noteAuthFailure is tested directly.
     // @ts-expect-error plain JavaScript module from the Base44 app
     const { noteAuthFailure } = await import('../../../src/lib/ad-connection-auth.js');
@@ -302,6 +307,6 @@ describe('sending an ad to Google Ads', () => {
   });
 
   it('keeps the ad check in step with what Google accepts', () => {
-    expect(checkAdFor('google', AD, [LAND, SQ]).ready).toBe(true);
+    expect(checkAdFor('google', approved(AD), [LAND, SQ]).ready).toBe(true);
   });
 });

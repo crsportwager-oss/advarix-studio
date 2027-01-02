@@ -32,6 +32,23 @@
       "description": "Chosen creatives: this project's images and videos",
       "items": { "type": "string" }
     },
+    "style": { "type": "string", "enum": ["social", "display", "commercial", "ugc", "demo"], "description": "Kind of ad (Section 25)" },
+    "product_id": { "type": "string", "description": "Product the ad is for" },
+    "claim_ids": { "type": "array", "description": "Approved claims (with evidence) supporting the copy", "items": { "type": "string" } },
+    "testimonial_ids": { "type": "array", "description": "Real testimonials used, word for word", "items": { "type": "string" } },
+    "variant_group": { "type": "string", "description": "Ads written together as campaign variants share this" },
+    "source": { "type": "string", "enum": ["manual", "ai"], "description": "Written by a member, or by the AI copywriter" },
+    "approval": {
+      "type": "object",
+      "description": "Brand approval of one exact version of the ad",
+      "properties": {
+        "by": { "type": "string", "description": "Membership id of the approver" },
+        "at": { "type": "string", "format": "date-time" },
+        "fingerprint": { "type": "string", "description": "What was approved; any change needs a new approval" },
+        "reviewed_claims": { "type": "array", "items": { "type": "string" }, "description": "Claims without linked evidence the approver reviewed" },
+        "note": { "type": "string" }
+      }
+    },
     "created_by_email": { "type": "string", "description": "Who created it" },
     "updated_by_email": { "type": "string", "description": "Who last saved it" },
     "last_exported_at": { "type": "string", "format": "date-time", "description": "When an ad sheet was last downloaded" }

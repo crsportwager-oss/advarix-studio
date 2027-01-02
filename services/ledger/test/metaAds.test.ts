@@ -6,6 +6,8 @@ import { META, connectUrl, decryptToken, encryptToken, metaClient, publishPaused
 import { CONNECT_ERRORS, advanceMetaPublish, completeConnect, connectionView, disconnectMetaOf, sendAdToMeta, settleStaleSend } from '../../../src/lib/meta-publishing.js';
 // @ts-expect-error plain JavaScript module from the Base44 app
 import { PERSON_CLEAR } from '../../../src/lib/account-deletion.js';
+// @ts-expect-error plain JavaScript module from the Base44 app
+import { adFingerprint } from '../../../src/lib/ad-claims.js';
 
 type Rec = Record<string, any>;
 const SECRET = 'app-secret-0123456789abcdef';
@@ -112,6 +114,9 @@ describe('Meta client', () => {
   });
 });
 
+// Sending needs a brand approval of the exact version (Section 25); these ads carry one.
+const approved = <T extends Record<string, unknown>>(a: T) => ({ ...a, approval: { at: '2027-01-01T00:00:00Z', fingerprint: adFingerprint(a) } });
+
 const AD = { id: 'ad1', project_id: 'p1', name: 'Spring serum', platforms: ['meta'], primary_text: 'Glow all day.', headline: 'Meet the serum', description: '', cta: 'shop_now', destination_url: 'https://goldentouch.example/serum', asset_ids: ['sq', 'tall'] };
 const SQ = { id: 'sq', name: 'hero.jpg', type: 'image', width: 1080, height: 1080, size_bytes: 1000, rights: { ok: true }, preview_url: 'https://files.example/sq.jpg' };
 const TALL = { id: 'tall', name: 'story.jpg', type: 'image', width: 1080, height: 1920, size_bytes: 1000, rights: { ok: true }, preview_url: 'https://files.example/tall.jpg' };
@@ -217,7 +222,7 @@ describe('sending an ad', () => {
   const run = async (o: Rec = {}) => {
     const { store, entities } = fakeEntities(o.seed ?? {});
     const meta = o.meta ?? happyMeta();
-    const result = await sendAdToMeta({ entities, workspaceId: 'ws1', ad: o.ad ?? AD, chosen: o.chosen ?? [SQ, TALL], bannedTerms: [], conn: o.conn ?? (await connected()), settings: SETTINGS, input: { ...input, ...(o.input ?? {}) }, email: 'owner@example.com', fetchFn: meta.fetchFn, now: NOW });
+    const result = await sendAdToMeta({ entities, workspaceId: 'ws1', ad: approved(o.ad ?? AD), chosen: o.chosen ?? [SQ, TALL], bannedTerms: [], conn: o.conn ?? (await connected()), settings: SETTINGS, input: { ...input, ...(o.input ?? {}) }, email: 'owner@example.com', fetchFn: meta.fetchFn, now: NOW });
     return { store, meta, result };
   };
   it('sends every fitting image and records the paused campaign', async () => {
@@ -277,7 +282,7 @@ describe('sending videos', () => {
   it('makes the image ads at once and hands Meta the video link, then waits', async () => {
     const { store, entities } = fakeEntities();
     const meta = happyMeta();
-    const r = await sendAdToMeta({ entities, workspaceId: 'ws1', ad: AD_V, chosen: [SQ, VIDEO], bannedTerms: [], conn: await conn(), settings: SETTINGS, input: { dailyBudget: 20, countries: ['CA'], notSpecialCategory: true }, email: 'owner@example.com', fetchFn: meta.fetchFn, now: NOW });
+    const r = await sendAdToMeta({ entities, workspaceId: 'ws1', ad: approved(AD_V), chosen: [SQ, VIDEO], bannedTerms: [], conn: await conn(), settings: SETTINGS, input: { dailyBudget: 20, countries: ['CA'], notSpecialCategory: true }, email: 'owner@example.com', fetchFn: meta.fetchFn, now: NOW });
     expect(r.publish).toMatchObject({ status: 'sending', ad_count: 1, videos_processing: 1, ads_manager_url: null });
     const upload = meta.calls.find((c) => c.url.endsWith('/advideos'))!;
     expect(upload.params.get('file_url')).toBe('https://files.example/v.mp4');

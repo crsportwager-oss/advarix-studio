@@ -3327,7 +3327,20 @@
         ],
         "created_by_email": "owner@example.com",
         "updated_date": "2026-12-31T19:00:00.000Z",
-        "last_exported_at": null
+        "last_exported_at": null,
+        "style": "social",
+        "product_id": null,
+        "claim_ids": [],
+        "testimonial_ids": [],
+        "variant_group": null,
+        "source": "manual",
+        "approval": {
+          "at": "2026-12-31T19:30:00.000Z",
+          "fingerprint": "4a44cd72ac9bec7c",
+          "reviewed_claims": [],
+          "note": "",
+          "current": true
+        }
       },
       {
         "id": "ad2",
@@ -3347,7 +3360,20 @@
         ],
         "created_by_email": "owner@example.com",
         "updated_date": "2026-12-31T18:00:00.000Z",
-        "last_exported_at": null
+        "last_exported_at": null,
+        "style": "social",
+        "product_id": null,
+        "claim_ids": [],
+        "testimonial_ids": [],
+        "variant_group": null,
+        "source": "manual",
+        "approval": {
+          "at": "2026-12-31T18:30:00.000Z",
+          "fingerprint": "8effccfb6944e19d",
+          "reviewed_claims": [],
+          "note": "",
+          "current": true
+        }
       }
     ],
     "creatives": [
@@ -3413,7 +3439,55 @@
       "miracle"
     ],
     "businessName": "Golden Touch Cosmetics",
-    "canEdit": true
+    "canEdit": true,
+    "brandId": "b1",
+    "canApprove": true,
+    "presets": {},
+    "products": [
+      {
+        "id": "prod1",
+        "name": "Shea butter bar",
+        "price": 24,
+        "currency": "CAD",
+        "url": "https://goldentouch.example/shea"
+      }
+    ],
+    "claims": [
+      {
+        "id": "cl1",
+        "brand_id": "b1",
+        "claim_text": "Made with 100% cold-pressed shea butter.",
+        "evidence_asset_ids": [
+          "ev1"
+        ],
+        "approved_by": "yes",
+        "expires_at": null,
+        "usable": true
+      },
+      {
+        "id": "cl3",
+        "brand_id": "b1",
+        "claim_text": "Rated 4.9 stars on Google.",
+        "evidence_asset_ids": [
+          "ev3"
+        ],
+        "approved_by": "yes",
+        "expires_at": "2026-11-30T23:59:59.000Z",
+        "usable": false
+      }
+    ],
+    "testimonials": [
+      {
+        "id": "t1",
+        "quote": "My daughter asks for it by name.",
+        "attribution": "Sarah M., Toronto",
+        "product_id": "prod1",
+        "status": "active",
+        "evidence_asset_id": "yes",
+        "permission_confirmed_by": "yes",
+        "usable": true
+      }
+    ]
   },
   "saveAd": {
     "ad": {
@@ -6423,5 +6497,282 @@
   "uploadInfluencerEvidence": {
     "evidenceAssetId": "ev9",
     "name": "kente-authorization.pdf"
+  },
+  "approveAd": {
+    "ad": {
+      "id": "ad1",
+      "name": "Spring serum launch",
+      "platforms": [
+        "meta",
+        "google"
+      ],
+      "primary_text": "Glow that lasts from morning meetings to evening plans.",
+      "headline": "Meet the serum",
+      "long_headline": "Meet the Golden Touch serum, made for every skin tone",
+      "description": "Light, fast-absorbing, fragrance free.",
+      "business_name": "Golden Touch",
+      "cta": "shop_now",
+      "destination_url": "https://goldentouch.example/serum",
+      "asset_ids": [
+        "a_sq",
+        "a_wide"
+      ],
+      "created_by_email": "owner@example.com",
+      "updated_date": "2026-12-31T19:00:00.000Z",
+      "last_exported_at": null,
+      "style": "social",
+      "product_id": null,
+      "claim_ids": [],
+      "testimonial_ids": [],
+      "variant_group": null,
+      "source": "manual",
+      "approval": {
+        "at": "2026-12-31T19:30:00.000Z",
+        "fingerprint": "4a44cd72ac9bec7c",
+        "reviewed_claims": [],
+        "note": "",
+        "current": true
+      }
+    }
+  },
+  "estimateAdVariants": {
+    "job": {
+      "id": "gen_ad1",
+      "state": "estimated",
+      "kind": "adcopy",
+      "count": 3,
+      "estimated_credits": 30,
+      "ad_ids": [],
+      "error_message": null
+    }
+  },
+  "approveAdVariants": {
+    "job": {
+      "id": "gen_ad1",
+      "state": "succeeded",
+      "kind": "adcopy",
+      "count": 3,
+      "estimated_credits": 30,
+      "ad_ids": [
+        "ad5",
+        "ad6",
+        "ad7"
+      ],
+      "error_message": null,
+      "final_credits": 30
+    }
+  },
+  "cancelGeneration": {
+    "ok": true
+  },
+  "getProducts": {
+    "brands": [
+      {
+        "id": "b1",
+        "name": "Golden Touch"
+      }
+    ],
+    "products": [
+      {
+        "id": "prod1",
+        "brand_id": "b1",
+        "name": "Shea butter bar",
+        "description": "Whipped shea for dry winter skin.",
+        "features": [
+          "Size: 120 g"
+        ],
+        "price": 24,
+        "currency": "CAD",
+        "url": "https://goldentouch.example/shea",
+        "source": "website",
+        "imported_at": "2026-12-30T15:00:00.000Z",
+        "site_authorized_at": "2026-12-30T15:00:00.000Z"
+      }
+    ],
+    "claims": [
+      {
+        "id": "cl1",
+        "brand_id": "b1",
+        "claim_text": "Made with 100% cold-pressed shea butter.",
+        "evidence": 1,
+        "expires_at": null,
+        "problem": null
+      },
+      {
+        "id": "cl3",
+        "brand_id": "b1",
+        "claim_text": "Rated 4.9 stars on Google.",
+        "evidence": 1,
+        "expires_at": "2026-11-30T23:59:59.000Z",
+        "problem": "This claim expired on 30 Nov 2026. Review its evidence and approve it again."
+      }
+    ],
+    "testimonials": [
+      {
+        "id": "t1",
+        "brand_id": "b1",
+        "product_id": "prod1",
+        "quote": "My daughter asks for it by name.",
+        "attribution": "Sarah M., Toronto",
+        "source": "Google review",
+        "status": "active",
+        "permission_confirmed_at": "2026-12-29T12:00:00.000Z",
+        "problem": null
+      }
+    ],
+    "canEdit": true,
+    "canApproveClaims": true
+  },
+  "importProductPage": {
+    "product": {
+      "name": "Cocoa body butter",
+      "description": "Rich cocoa and shea for the whole family.",
+      "brand": "Golden Touch",
+      "price": 28,
+      "currency": "CAD",
+      "features": [
+        "Size: 200 ml"
+      ],
+      "url": "https://goldentouch.example/cocoa"
+    }
+  },
+  "saveProduct": {
+    "product": {
+      "id": "prod2",
+      "brand_id": "b1",
+      "name": "Cocoa body butter"
+    }
+  },
+  "deleteProduct": {
+    "ok": true
+  },
+  "recordTestimonial": {
+    "testimonial": {
+      "id": "t2",
+      "brand_id": "b1",
+      "quote": "x",
+      "attribution": "y",
+      "status": "active"
+    }
+  },
+  "withdrawTestimonial": {
+    "ok": true
+  },
+  "getAdPresets": {
+    "platforms": [
+      {
+        "id": "meta",
+        "label": "Meta (Facebook and Instagram)",
+        "fields": [
+          {
+            "id": "primary_text",
+            "label": "Primary text",
+            "max": null,
+            "advise": 125,
+            "default_max": null,
+            "default_advise": 125
+          },
+          {
+            "id": "headline",
+            "label": "Headline",
+            "max": null,
+            "advise": 40,
+            "default_max": null,
+            "default_advise": 40
+          },
+          {
+            "id": "description",
+            "label": "Description",
+            "max": null,
+            "advise": null,
+            "default_max": null,
+            "default_advise": null
+          }
+        ],
+        "placements": [
+          {
+            "id": "feed",
+            "label": "Feed",
+            "min": null,
+            "seconds": null,
+            "maxMb": null,
+            "tolerance": null
+          },
+          {
+            "id": "stories",
+            "label": "Stories and Reels",
+            "min": null,
+            "seconds": null,
+            "maxMb": null,
+            "tolerance": null
+          }
+        ],
+        "source": null,
+        "checked_at": null,
+        "overridden": false
+      },
+      {
+        "id": "google",
+        "label": "Google Ads (responsive display)",
+        "fields": [
+          {
+            "id": "headline",
+            "label": "Headline",
+            "max": 25,
+            "advise": null,
+            "default_max": 30,
+            "default_advise": null
+          }
+        ],
+        "placements": [
+          {
+            "id": "landscape",
+            "label": "Landscape 1.91:1",
+            "min": [
+              600,
+              314
+            ],
+            "seconds": null,
+            "maxMb": 5,
+            "tolerance": null
+          }
+        ],
+        "source": "https://support.google.com/google-ads/answer/9823397",
+        "checked_at": "2027-01-02T00:00:00.000Z",
+        "overridden": true
+      }
+    ]
+  },
+  "saveAdPreset": {
+    "platform": {
+      "id": "google",
+      "label": "Google Ads (responsive display)",
+      "fields": [
+        {
+          "id": "headline",
+          "label": "Headline",
+          "max": 25,
+          "advise": null,
+          "default_max": 30,
+          "default_advise": null
+        }
+      ],
+      "placements": [
+        {
+          "id": "landscape",
+          "label": "Landscape 1.91:1",
+          "min": [
+            600,
+            314
+          ],
+          "seconds": null,
+          "maxMb": 5,
+          "tolerance": null
+        }
+      ],
+      "source": "https://support.google.com/google-ads/answer/9823397",
+      "checked_at": "2027-01-02T00:00:00.000Z",
+      "overridden": true
+    }
   }
 }
