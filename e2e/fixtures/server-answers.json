@@ -5323,7 +5323,10 @@
             "stale": false
           },
           "final": null,
-          "jobs": []
+          "jobs": [],
+          "audio": "Afrobeat bed starts",
+          "depends_on": [],
+          "transition": "cut"
         },
         {
           "id": "p2",
@@ -5345,7 +5348,12 @@
           "approved": false,
           "preview": null,
           "final": null,
-          "jobs": []
+          "jobs": [],
+          "audio": "",
+          "depends_on": [
+            "p1"
+          ],
+          "transition": "dissolve"
         },
         {
           "id": "p3",
@@ -5367,12 +5375,51 @@
           "approved": false,
           "preview": null,
           "final": null,
-          "jobs": []
+          "jobs": [],
+          "audio": "",
+          "depends_on": [],
+          "transition": "fade"
         }
       ],
       "approved": 1,
       "seconds": 20,
-      "updated_date": "2027-01-02T11:00:00.000Z"
+      "updated_date": "2027-01-02T11:00:00.000Z",
+      "scenes": [
+        {
+          "id": "s1",
+          "heading": "Kitchen, morning",
+          "location": "Loft kitchen",
+          "time_of_day": "Morning",
+          "lighting": "",
+          "wardrobe": "Ama: white hoodie",
+          "props": "Copper bottle",
+          "character_state": "",
+          "notes": ""
+        },
+        {
+          "id": "s2",
+          "heading": "Street",
+          "location": "Queen St W",
+          "time_of_day": "Noon",
+          "lighting": "",
+          "wardrobe": "",
+          "props": "",
+          "character_state": "",
+          "notes": ""
+        },
+        {
+          "id": "s3",
+          "heading": "End card",
+          "location": "",
+          "time_of_day": "",
+          "lighting": "",
+          "wardrobe": "",
+          "props": "",
+          "character_state": "",
+          "notes": ""
+        }
+      ],
+      "graph_version": 4
     },
     "script": {
       "id": "sc1",
@@ -5412,7 +5459,182 @@
       }
     ],
     "canRun": true,
-    "canApprove": true
+    "canApprove": true,
+    "graph": {
+      "duration": 20,
+      "scenes": [
+        {
+          "id": "s1",
+          "heading": "Kitchen, morning",
+          "location": "Loft kitchen",
+          "time_of_day": "Morning",
+          "shot_ids": [
+            "p1"
+          ],
+          "start": 0,
+          "duration": 5
+        },
+        {
+          "id": "s2",
+          "heading": "Street",
+          "location": "Queen St W",
+          "time_of_day": "Noon",
+          "shot_ids": [
+            "p2"
+          ],
+          "start": 5,
+          "duration": 10
+        },
+        {
+          "id": "s3",
+          "heading": "End card",
+          "location": "",
+          "time_of_day": "",
+          "shot_ids": [
+            "p3"
+          ],
+          "start": 15,
+          "duration": 5
+        }
+      ],
+      "shots": [
+        {
+          "id": "p1",
+          "number": 1,
+          "scene_id": "s1",
+          "start": 0,
+          "end": 5,
+          "duration": 5,
+          "heading": "Kitchen, morning",
+          "characters": "",
+          "character_asset_ids": [],
+          "location": "Bright Toronto loft kitchen",
+          "dialogue": "Every sip keeps the Black dollar home.",
+          "audio": "Afrobeat bed starts",
+          "transition": "cut",
+          "depends_on": [],
+          "line_ids": [
+            "l1",
+            "l2"
+          ],
+          "revision": 2
+        },
+        {
+          "id": "p2",
+          "number": 2,
+          "scene_id": "s2",
+          "start": 5,
+          "end": 15,
+          "duration": 10,
+          "heading": "Street",
+          "characters": "Ama, late 20s, white hoodie",
+          "character_asset_ids": [],
+          "location": "Queen St W",
+          "dialogue": "Ama: Where did you get that bottle?",
+          "audio": "",
+          "transition": "dissolve",
+          "depends_on": [
+            "p1"
+          ],
+          "line_ids": [
+            "l3"
+          ],
+          "revision": 1
+        },
+        {
+          "id": "p3",
+          "number": 3,
+          "scene_id": "s3",
+          "start": 15,
+          "end": 20,
+          "duration": 5,
+          "heading": "End card",
+          "characters": "",
+          "character_asset_ids": [],
+          "location": "",
+          "dialogue": "[On screen] Shop at afroconnect.ca",
+          "audio": "",
+          "transition": "fade",
+          "depends_on": [],
+          "line_ids": [
+            "l4"
+          ],
+          "revision": 1
+        }
+      ],
+      "edges": [
+        {
+          "from": "p1",
+          "to": "p2",
+          "kind": "sequence"
+        },
+        {
+          "from": "p2",
+          "to": "p3",
+          "kind": "sequence"
+        },
+        {
+          "from": "p1",
+          "to": "p2",
+          "kind": "depends"
+        }
+      ],
+      "problems": []
+    },
+    "schedule": {
+      "rows": [
+        {
+          "id": "p1",
+          "number": 1,
+          "scene_id": "s1",
+          "heading": "Kitchen, morning",
+          "duration": 5,
+          "approved": true,
+          "state": "ready",
+          "waiting_for": [],
+          "credits": 720
+        },
+        {
+          "id": "p2",
+          "number": 2,
+          "scene_id": "s2",
+          "heading": "Street",
+          "duration": 10,
+          "approved": false,
+          "state": "approve",
+          "waiting_for": [
+            1
+          ],
+          "credits": 1440
+        },
+        {
+          "id": "p3",
+          "number": 3,
+          "scene_id": "s3",
+          "heading": "End card",
+          "duration": 5,
+          "approved": false,
+          "state": "approve",
+          "waiting_for": [],
+          "credits": 720
+        }
+      ],
+      "done": 0,
+      "total": 3,
+      "remainingCredits": 2880,
+      "next": {
+        "id": "p1",
+        "number": 1,
+        "scene_id": "s1",
+        "heading": "Kitchen, morning",
+        "duration": 5,
+        "approved": true,
+        "state": "ready",
+        "waiting_for": [],
+        "credits": 720
+      },
+      "readyToAssemble": false
+    }
   },
   "createStoryboard": {
     "storyboard": {
@@ -5483,5 +5705,29 @@
       "brand_style": "Brand style: Soft natural light, warm neutral backgrounds. Use the brand colour palette #D4AF37, #1A1A1A.",
       "reference_asset_ids": []
     }
+  },
+  "saveScene": {
+    "scene": {
+      "id": "s2",
+      "heading": "Street",
+      "location": "Queen St W",
+      "time_of_day": "Noon",
+      "lighting": "",
+      "wardrobe": "",
+      "props": "",
+      "character_state": "",
+      "notes": ""
+    },
+    "changedShots": 1
+  },
+  "deleteScene": {
+    "ok": true
+  },
+  "moveSceneFn": {
+    "order": [
+      "p2",
+      "p1",
+      "p3"
+    ]
   }
 }

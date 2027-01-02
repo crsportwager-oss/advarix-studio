@@ -13,10 +13,12 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
+import { ScheduleView, ShotGraphView } from "@/components/studio/ShotGraphViews";
 import { approveGeneration, cancelGeneration, estimateGeneration } from "@/lib/job-fns";
 import { createStoryboard, deletePanel, deleteStoryboard, movePanelFn, savePanel, setPanelApproval } from "@/lib/storyboard-fns";
-import { PANEL_DURATIONS, PANEL_LIMITS, STORYBOARD_RATIOS, finalCredits, storyboardTotals } from "@/lib/storyboard-rules";
+import { PANEL_DURATIONS, PANEL_LIMITS, STORYBOARD_RATIOS, TRANSITIONS, finalCredits, storyboardTotals } from "@/lib/storyboard-rules";
 import { storyboardQuery, storyboardsQuery } from "@/lib/studio-queries";
 import { cn } from "@/lib/utils";
 
@@ -109,6 +111,7 @@ function Board({ tenantId, projectId, storyboardId, onBack }) {
   const q = useQuery(storyboardQuery(tenantId, storyboardId));
   const [editing, setEditing] = useState(null); // panel being edited, or { afterPanelId } for a new one
   const [paying, setPaying] = useState(null); // { panel, stage, skipApproval }
+  const [view, setView] = useState("panels");
   const refresh = () => queryClient.invalidateQueries({ queryKey: ["ws", tenantId] });
   const onError = (e) => toast.error(friendlyError(e));
   const move = useMutation({ mutationFn: ({ panelId, step }) => movePanelFn({ data: { tenantId, storyboardId, panelId, step } }), onSuccess: refresh, onError });
@@ -118,7 +121,8 @@ function Board({ tenantId, projectId, storyboardId, onBack }) {
 
   if (q.isPending) return <Loading />;
   if (q.error) return <ErrorState error={q.error} onRetry={q.refetch} />;
-  const { storyboard: sb, prices, videoOn, balance, billing, references, canRun, canApprove, script } = q.data;
+  const { storyboard: sb, graph, schedule, prices, videoOn, balance, billing, references, canRun, canApprove, script } = q.data;
+  const sceneOf = Object.fromEntries(sb.scenes.map((x) => [x.id, x]));
   const totals = storyboardTotals(sb.panels, prices.finalPerSecond);
   const changedLines = script ? Object.values(script.missing).filter((m) => m.length).length : 0;
 
@@ -150,10 +154,24 @@ function Board({ tenantId, projectId, storyboardId, onBack }) {
         {changedLines > 0 && <Notice className="mt-3">{changedLines === 1 ? "A panel uses" : `${changedLines} panels use`} script lines that have since been changed or removed. Check them against the script.</Notice>}
       </div>
 
+      {graph.problems.length > 0 && (
+        <Notice>
+          <span className="font-medium">Check the shot order:</span>
+          <span className="mt-1 block space-y-0.5">{graph.problems.map((x, i) => <span key={i} className="block">{x.message}</span>)}</span>
+        </Notice>
+      )}
+
+      <Tabs value={view} onValueChange={setView}>
+        <TabsList>
+          <TabsTrigger value="panels">Panels</TabsTrigger>
+          <TabsTrigger value="graph">Shot graph</TabsTrigger>
+          <TabsTrigger value="schedule">Schedule</TabsTrigger>
+        </TabsList>
+        <TabsContent value="panels" className="space-y-4">
       <ol className={cn("grid gap-4", sb.ratio === "portrait" ? "sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4" : "md:grid-cols-2 xl:grid-cols-3")}>
         {sb.panels.map((p, i) => (
           <PanelCard key={p.id} index={i} count={sb.panels.length} panel={p} ratio={sb.ratio} prices={prices} videoOn={videoOn} canRun={canRun && billing === "connected"} canEdit={canRun} canApprove={canApprove}
-            missing={script?.missing?.[p.id] ?? []} busy={move.isPending || approval.isPending || remove.isPending}
+            scene={sceneOf[p.scene_id]} missing={script?.missing?.[p.id] ?? []} busy={move.isPending || approval.isPending || remove.isPending}
             onEdit={() => setEditing(p)} onMove={(step) => move.mutate({ panelId: p.id, step })}
             onApprove={(approved) => approval.mutate({ panel: p, approved })}
             onDelete={() => { if (window.confirm(`Delete shot ${i + 1}?`)) remove.mutate(p.id); }}
@@ -164,14 +182,24 @@ function Board({ tenantId, projectId, storyboardId, onBack }) {
       {canRun && sb.panels.length < PANEL_LIMITS.panels && (
         <Button variant="outline" onClick={() => setEditing({ afterPanelId: null })}><Plus className="mr-1 h-4 w-4" aria-hidden="true" />Add panel</Button>
       )}
+        </TabsContent>
+        <TabsContent value="graph">
+          <ShotGraphView tenantId={tenantId} storyboardId={storyboardId} storyboard={sb} graph={graph} canEdit={canRun} onChanged={refresh}
+            onEditShot={(id) => setEditing(sb.panels.find((p) => p.id === id))} onAddShot={(sceneId) => setEditing({ afterPanelId: null, scene_id: sceneId })} />
+        </TabsContent>
+        <TabsContent value="schedule">
+          <ScheduleView storyboard={sb} schedule={schedule} graph={graph} videoOn={videoOn} canRun={canRun && billing === "connected"}
+            onRender={(id) => { const p = sb.panels.find((x) => x.id === id); setPaying({ panel: p, stage: "final", skipApproval: false }); }} />
+        </TabsContent>
+      </Tabs>
 
-      {editing && <PanelEditor tenantId={tenantId} storyboardId={storyboardId} panel={editing.id ? editing : null} afterPanelId={editing.afterPanelId ?? null} references={references} onClose={() => setEditing(null)} onSaved={async () => { setEditing(null); await refresh(); }} />}
+      {editing && <PanelEditor tenantId={tenantId} storyboardId={storyboardId} panel={editing.id ? editing : null} afterPanelId={editing.afterPanelId ?? null} defaultSceneId={editing.scene_id ?? null} scenes={sb.scenes} panels={sb.panels} references={references} onClose={() => setEditing(null)} onSaved={async () => { setEditing(null); await refresh(); }} />}
       {paying && <PayDialog tenantId={tenantId} projectId={projectId} storyboardId={storyboardId} {...paying} balance={balance} onClose={() => setPaying(null)} onDone={async () => { setPaying(null); await refresh(); }} />}
     </div>
   );
 }
 
-function PanelCard({ index, count, panel: p, ratio, prices, videoOn, canRun, canEdit, canApprove, missing, busy, onEdit, onMove, onApprove, onDelete, onAddAfter, onPay }) {
+function PanelCard({ index, count, panel: p, scene, ratio, prices, videoOn, canRun, canEdit, canApprove, missing, busy, onEdit, onMove, onApprove, onDelete, onAddAfter, onPay }) {
   const [skip, setSkip] = useState(false);
   const previewJob = p.jobs.find((j) => j.stage === "preview" && j.state !== "estimated");
   const finalJob = p.jobs.find((j) => j.stage === "final" && j.state !== "estimated");
@@ -199,11 +227,13 @@ function PanelCard({ index, count, panel: p, ratio, prices, videoOn, canRun, can
           <h3 className="font-medium">{p.heading || `Shot ${index + 1}`}</h3>
           {p.approved ? <Badge className="shrink-0 bg-primary/15 text-primary hover:bg-primary/15"><CheckCircle2 className="mr-1 h-3 w-3" aria-hidden="true" />Approved</Badge> : <Badge variant="secondary" className="shrink-0">Not approved</Badge>}
         </div>
+        {scene && <p className="text-xs text-muted-foreground">Scene: {scene.heading || "Untitled"}{scene.time_of_day ? ` · ${scene.time_of_day}` : ""}{index > 0 && p.transition !== "cut" ? ` · ${TRANSITIONS[p.transition]} in` : ""}</p>}
         {p.description ? <p className="line-clamp-3 text-muted-foreground">{p.description}</p> : <p className="text-xs text-amber-400">Add a description before making a preview.</p>}
         <dl className="space-y-0.5 text-xs text-muted-foreground">
           {p.camera && <div><dt className="inline font-medium text-foreground">Camera: </dt><dd className="inline">{p.camera}</dd></div>}
           {p.lighting && <div><dt className="inline font-medium text-foreground">Lighting: </dt><dd className="inline">{p.lighting}</dd></div>}
           {p.characters && <div><dt className="inline font-medium text-foreground">Characters: </dt><dd className="inline">{p.characters}{p.character_asset_ids.length ? ` (${p.character_asset_ids.length} reference image${p.character_asset_ids.length === 1 ? "" : "s"})` : ""}</dd></div>}
+          {p.audio && <div><dt className="inline font-medium text-foreground">Audio: </dt><dd className="inline">{p.audio}</dd></div>}
           {p.dialogue && <div><dt className="inline font-medium text-foreground">Dialogue: </dt><dd className="inline whitespace-pre-line">{p.dialogue.length > 140 ? `${p.dialogue.slice(0, 140)}…` : p.dialogue}</dd></div>}
         </dl>
         {p.preview?.stale && <p className="text-xs text-amber-400">The preview is from before the panel was last changed.</p>}
@@ -247,16 +277,19 @@ function PanelCard({ index, count, panel: p, ratio, prices, videoOn, canRun, can
   );
 }
 
-const EMPTY_PANEL = { heading: "", description: "", characters: "", character_asset_ids: [], camera: "", lighting: "", environment: "", dialogue: "", duration_seconds: 5 };
+const EMPTY_PANEL = { heading: "", description: "", characters: "", character_asset_ids: [], camera: "", lighting: "", environment: "", dialogue: "", duration_seconds: 5, audio: "", depends_on: [], transition: "cut" };
 
-function PanelEditor({ tenantId, storyboardId, panel, afterPanelId, references, onClose, onSaved }) {
-  const [form, setForm] = useState(() => ({ ...EMPTY_PANEL, ...(panel ?? {}) }));
+function PanelEditor({ tenantId, storyboardId, panel, afterPanelId, defaultSceneId, scenes, panels, references, onClose, onSaved }) {
+  const [form, setForm] = useState(() => ({ ...EMPTY_PANEL, scene_id: defaultSceneId ?? (afterPanelId ? panels.find((p) => p.id === afterPanelId)?.scene_id : panels[panels.length - 1]?.scene_id) ?? scenes[0]?.id, ...(panel ?? {}) }));
+  const others = panels.map((p, i) => ({ id: p.id, n: i + 1, heading: p.heading })).filter((p) => p.id !== panel?.id);
+  const toggleDep = (did) => setForm((f) => ({ ...f, depends_on: f.depends_on.includes(did) ? f.depends_on.filter((x) => x !== did) : f.depends_on.length >= PANEL_LIMITS.dependsOn ? f.depends_on : [...f.depends_on, did] }));
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e?.target ? e.target.value : e }));
   const save = useMutation({
     mutationFn: () => savePanel({
       data: {
         tenantId, storyboardId, afterPanelId,
-        panel: { ...(panel ? { id: panel.id } : {}), heading: form.heading, description: form.description, characters: form.characters, character_asset_ids: form.character_asset_ids, camera: form.camera, lighting: form.lighting, environment: form.environment, dialogue: form.dialogue, duration_seconds: form.duration_seconds },
+        panel: { ...(panel ? { id: panel.id } : {}), heading: form.heading, description: form.description, characters: form.characters, character_asset_ids: form.character_asset_ids, camera: form.camera, lighting: form.lighting, environment: form.environment, dialogue: form.dialogue, duration_seconds: form.duration_seconds,
+          ...(form.scene_id ? { scene_id: form.scene_id } : {}), audio: form.audio, depends_on: form.depends_on, transition: form.transition },
       },
     }),
     onSuccess: (r) => { toast.success(panel && panel.approved && r.panel.approved_revision == null ? "Saved. The panel changed, so it needs approving again." : "Saved."); onSaved(); },
@@ -287,6 +320,37 @@ function PanelEditor({ tenantId, storyboardId, panel, afterPanelId, references, 
             {field("lighting", "Lighting", { placeholder: "e.g. Warm morning sun, soft shadows" })}
           </div>
           {field("dialogue", "Dialogue and narration", { rows: 3, placeholder: "Not drawn in the image; kept with the shot." })}
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <Label htmlFor="pe-scene">Scene</Label>
+              <Select value={form.scene_id ?? ""} onValueChange={set("scene_id")}>
+                <SelectTrigger id="pe-scene"><SelectValue placeholder="Choose a scene" /></SelectTrigger>
+                <SelectContent>{scenes.map((x) => <SelectItem key={x.id} value={x.id}>{x.heading || "Untitled scene"}</SelectItem>)}</SelectContent>
+              </Select>
+              <p className="text-xs text-muted-foreground">The shot keeps the scene's continuity: time of day, wardrobe, props.</p>
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="pe-transition">Into this shot</Label>
+              <Select value={form.transition} onValueChange={set("transition")}>
+                <SelectTrigger id="pe-transition"><SelectValue /></SelectTrigger>
+                <SelectContent>{Object.entries(TRANSITIONS).map(([k, l]) => <SelectItem key={k} value={k}>{l}</SelectItem>)}</SelectContent>
+              </Select>
+            </div>
+          </div>
+          {field("audio", "Music and sound", { placeholder: "e.g. Afrobeat bed continues, kettle click at 3 s" })}
+          {others.length > 0 && (
+            <fieldset className="space-y-1.5">
+              <legend className="text-sm font-medium">Continues from <span className="font-normal text-muted-foreground">(optional, up to {PANEL_LIMITS.dependsOn}; their videos are made first)</span></legend>
+              <div className="grid max-h-32 gap-1 overflow-y-auto sm:grid-cols-2">
+                {others.map((o) => (
+                  <label key={o.id} className="flex items-center gap-2 text-sm">
+                    <Checkbox checked={form.depends_on.includes(o.id)} onCheckedChange={() => toggleDep(o.id)} disabled={!form.depends_on.includes(o.id) && form.depends_on.length >= PANEL_LIMITS.dependsOn} />
+                    Shot {o.n}{o.heading ? `: ${o.heading}` : ""}
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+          )}
           <div className="space-y-1.5">
             <Label id="pe-duration-label">Length of the video</Label>
             <div className="flex gap-2" role="radiogroup" aria-labelledby="pe-duration-label">

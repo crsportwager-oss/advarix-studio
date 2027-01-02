@@ -61,6 +61,7 @@ export const ACTIONS = {
   "storyboard.create": ["creation", "made the storyboard"],
   "storyboard.edit": ["creation", "changed a panel in the storyboard"],
   "storyboard.reorder": ["creation", "reordered the storyboard"],
+  "storyboard.scene": ["creation", "changed a scene in the storyboard"],
   "storyboard.approve_panel": ["creation", "approved a panel in the storyboard"],
   "storyboard.unapprove_panel": ["creation", "withdrew approval of a panel in the storyboard"],
   "storyboard.delete": ["creation", "deleted the storyboard"],

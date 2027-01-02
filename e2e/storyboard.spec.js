@@ -72,3 +72,70 @@ test("panels can be approved, edited and moved", async ({ page }) => {
   await dialog.getByRole("button", { name: "Save panel" }).click();
   expect((await saved).postData()).toContain('"s":"ref1"');
 });
+
+test("the shot graph shows scenes with continuity, timing and links, and scenes can be edited", async ({ page, missing }) => {
+  await open(page);
+  await page.getByRole("tab", { name: "Shot graph" }).click();
+  const kitchen = page.getByRole("listitem", { name: "Scene 1: Kitchen, morning" });
+  await expect(kitchen.getByText("00:00–00:05 · 5 s · 1 shot")).toBeVisible();
+  await expect(kitchen.getByText("Ama: white hoodie")).toBeVisible();
+  await expect(kitchen.getByText("Audio: Afrobeat bed starts")).toBeVisible();
+  const street = page.getByRole("listitem", { name: "Scene 2: Street" });
+  await expect(street.getByText("Continues from shot 1")).toBeVisible();
+  await expect(street.getByText(/· 10 s · Dissolve in/)).toBeVisible();
+  await page.screenshot({ path: "test-results/shot-graph.png", fullPage: true });
+  const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "best-practice"]).analyze();
+  expect(violations.map((v) => `${v.id}: ${v.help}`)).toEqual([]);
+
+  await street.getByRole("button", { name: "Continuity" }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByText(/Added to the description of all 1 shot in this scene/)).toBeVisible();
+  await dialog.getByLabel("Time of day").fill("Dusk");
+  const sent = page.waitForRequest((r) => r.method() === "POST" && (r.postData() ?? "").includes('"s":"Dusk"'));
+  await dialog.getByRole("button", { name: "Save scene" }).click();
+  expect((await sent).postData()).toContain('"s":"s2"');
+  await expect(page.getByText("Saved. 1 shot changed, so it needs approving again.")).toBeVisible();
+
+  const moved = page.waitForRequest((r) => r.method() === "POST" && (r.postData() ?? "").includes('"sceneId","step"'));
+  await page.getByRole("button", { name: "Move scene 2 earlier" }).click();
+  expect((await moved).postData()).toContain('{"t":0,"s":-1}');
+  expect([...missing]).toEqual([]);
+});
+
+test("the schedule lists shots in render order with what's left to spend, and downloads the edit decision list", async ({ page }) => {
+  await open(page);
+  await page.getByRole("tab", { name: "Schedule" }).click();
+  await expect(page.getByText("0 of 3")).toBeVisible();
+  await expect(page.getByRole("table", { name: "Production schedule" }).getByRole("row")).toHaveCount(4);
+  await expect(page.getByRole("row", { name: /Shot 2: Street/ }).getByText("and waits for shot 1")).toBeVisible();
+  await page.screenshot({ path: "test-results/schedule.png", fullPage: true });
+  const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "best-practice"]).analyze();
+  expect(violations.map((v) => `${v.id}: ${v.help}`)).toEqual([]);
+
+  const download = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Edit decision list (.edl)" }).click();
+  const file = await download;
+  expect(file.suggestedFilename()).toBe("Copper-bottle-launch.edl");
+  const text = (await (await file.createReadStream()).toArray()).join("");
+  expect(text).toContain("TITLE: Copper bottle launch");
+  expect(text).toContain("002  AX002    AA/V  D    025 00:00:00:00 00:00:10:00 00:00:05:00 00:00:15:00");
+  expect(text).toContain("* FROM CLIP NAME: MISSING - Shot 2");
+
+  const sent = page.waitForRequest((r) => r.method() === "POST" && (r.postData() ?? "").includes('"s":"final"'));
+  await page.getByRole("button", { name: /Render shot 1 · 720 credits/ }).click();
+  expect((await sent).postData()).toContain('"s":"p1"');
+});
+
+test("a panel's scene, transition, audio and links are saved with it", async ({ page }) => {
+  await open(page);
+  await page.getByRole("button", { name: "Edit shot 3" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Music and sound").fill("Logo sting");
+  await dialog.getByRole("checkbox", { name: /Shot 2: Street/ }).click();
+  const saved = page.waitForRequest((r) => r.method() === "POST" && (r.postData() ?? "").includes("Logo sting"));
+  await dialog.getByRole("button", { name: "Save panel" }).click();
+  const body = (await saved).postData() ?? "";
+  expect(body).toContain('"s":"s3"'); // its scene
+  expect(body).toContain('"s":"fade"');
+  expect(body).toMatch(/"depends_on".*"s":"p2"/);
+});

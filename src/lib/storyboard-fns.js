@@ -8,8 +8,9 @@ import { logActivity } from "@/lib/activity.server";
 import { requireUser } from "@/lib/auth-middleware";
 import { isLedgerOffline, ledger } from "@/lib/ledger.server";
 import { FINAL_STATES, getModel, syncFromJob } from "@/lib/models";
+import { SCENE_LIMITS, applySceneEdit, buildShotGraph, ensureScenes, moveScene, productionSchedule, scenesFromScript, wouldCycle } from "@/lib/shot-graph";
 import { FINAL_MODEL, PREVIEW_MODEL, panelOutputs, usableForReference } from "@/lib/storyboard.server";
-import { PANEL_DURATIONS, PANEL_LIMITS, STORYBOARD_RATIOS, applyPanelEdit, cleanPanel, isApproved, missingLines, movePanel, panelsFromScript } from "@/lib/storyboard-rules";
+import { PANEL_DURATIONS, PANEL_LIMITS, STORYBOARD_RATIOS, TRANSITIONS, applyPanelEdit, cleanPanel, isApproved, missingLines, movePanel, panelsFromScript } from "@/lib/storyboard-rules";
 import { isEvidence, signedUrl } from "@/lib/uploads.server";
 import { AccessError, CAN, getOwned, normalizeEmail, requireWorkspaceRole } from "@/lib/workspace.server";
 
@@ -30,6 +31,23 @@ const panelInput = z.object({
   environment: z.string().max(PANEL_LIMITS.environment).default(""),
   dialogue: z.string().max(PANEL_LIMITS.dialogue).default(""),
   duration_seconds: z.number().int().refine((n) => PANEL_DURATIONS.includes(n), "Choose 5 or 10 seconds."),
+  // Shot graph (Section 20).
+  scene_id: z.string().min(1).max(40).optional(),
+  audio: z.string().max(PANEL_LIMITS.audio).default(""),
+  depends_on: z.array(panelId).max(PANEL_LIMITS.dependsOn).default([]),
+  transition: z.enum(Object.keys(TRANSITIONS)).default("cut"),
+});
+
+const sceneInput = z.object({
+  id: z.string().min(1).max(40).optional(),
+  heading: z.string().trim().min(1).max(SCENE_LIMITS.heading),
+  location: z.string().max(SCENE_LIMITS.location).default(""),
+  time_of_day: z.string().max(SCENE_LIMITS.time_of_day).default(""),
+  lighting: z.string().max(SCENE_LIMITS.lighting).default(""),
+  wardrobe: z.string().max(SCENE_LIMITS.wardrobe).default(""),
+  props: z.string().max(SCENE_LIMITS.props).default(""),
+  character_state: z.string().max(SCENE_LIMITS.character_state).default(""),
+  notes: z.string().max(SCENE_LIMITS.notes).default(""),
 });
 
 const summary = (s) => {
@@ -42,9 +60,20 @@ const summary = (s) => {
 };
 const jobView = (g) => ({ id: g.id, stage: g.panel_stage, state: g.state, estimated_credits: g.estimated_credits ?? null, skip_approval: Boolean(g.skip_approval) });
 
-async function saveBoard(entities, storyboard, panels, email) {
-  if (panels.length > PANEL_LIMITS.panels) throw Object.assign(new AccessError(`A storyboard can have at most ${PANEL_LIMITS.panels} panels.`, 422), { code: "VALIDATION_FAILED" });
-  return entities.Storyboard.update(storyboard.id, { panels, updated_by: email });
+const invalid = (message) => Object.assign(new AccessError(message, 422), { code: "VALIDATION_FAILED" });
+
+/**
+ * Store panels (and scenes), with the shot graph rebuilt from them, so every edit, reorder or scene
+ * change updates the stored graph (Section 22: "Reordering panels updates the shot graph").
+ */
+async function saveBoard(entities, storyboard, panels, email, scenes = storyboard.scenes) {
+  if (panels.length > PANEL_LIMITS.panels) throw invalid(`A storyboard can have at most ${PANEL_LIMITS.panels} panels.`);
+  const board = ensureScenes({ scenes, panels });
+  if (board.scenes.length > SCENE_LIMITS.scenes) throw invalid(`A storyboard can have at most ${SCENE_LIMITS.scenes} scenes.`);
+  return entities.Storyboard.update(storyboard.id, {
+    panels: board.panels, scenes: board.scenes, shot_graph: buildShotGraph(board),
+    graph_version: (storyboard.graph_version ?? 0) + 1, updated_by: email,
+  });
 }
 async function ownBoard(entities, workspace, storyboardId) {
   return getOwned(entities, "Storyboard", storyboardId, workspace.id);
@@ -75,7 +104,8 @@ export const getStoryboard = createServerFn({ method: "GET" })
   .validator(z.object({ tenantId: id, storyboardId: id }))
   .handler(async ({ data, context }) => {
     const { entities, workspace, membership } = await requireWorkspaceRole(context, data.tenantId, VIEW_ROLES);
-    const board = await ownBoard(entities, workspace, data.storyboardId);
+    const stored = await ownBoard(entities, workspace, data.storyboardId);
+    const board = { ...stored, ...ensureScenes(stored) };
     const email = normalizeEmail(context.user.email);
     const { videoConfigured } = await import("@/lib/providers/runway-video.server");
     const videoOn = videoConfigured();
@@ -143,10 +173,13 @@ export const getStoryboard = createServerFn({ method: "GET" })
       }
     }
 
+    const finalPrice = videoOn ? priceOf(FINAL_MODEL) : null;
     return {
-      storyboard: { ...summary(board), panels },
+      storyboard: { ...summary(board), panels, scenes: board.scenes, graph_version: board.graph_version ?? 0 },
+      graph: buildShotGraph(board),
+      schedule: productionSchedule(board, byPanel, finalPrice),
       script: scriptInfo,
-      prices: { preview: priceOf(PREVIEW_MODEL), finalPerSecond: videoOn ? priceOf(FINAL_MODEL) : null },
+      prices: { preview: priceOf(PREVIEW_MODEL), finalPerSecond: finalPrice },
       videoOn, balance, billing, references,
       canRun: CAN.edit.includes(membership.role),
       canApprove: APPROVE_ROLES.includes(membership.role),
@@ -162,16 +195,21 @@ export const createStoryboard = createServerFn({ method: "POST" })
     const project = await getOwned(entities, "Project", data.projectId, workspace.id);
     const email = normalizeEmail(context.user.email);
     let panels = [cleanPanel({})];
+    let scenes = [];
     let scriptLink = {};
     if (data.scriptId) {
       const script = await getOwned(entities, "Script", data.scriptId, workspace.id);
       if (script.project_id !== project.id) throw new AccessError("Not found.", 404);
       const [v] = await entities.ScriptVersion.filter({ tenant_id: workspace.id, script_id: script.id, number: script.current_version }, "-created_date", 1);
       const made = panelsFromScript(v?.scenes ?? [], script.language);
-      if (made.length) panels = made;
+      if (made.length) { panels = made; scenes = scenesFromScript(v?.scenes ?? []); }
       scriptLink = { script_id: script.id, script_version: script.current_version };
     }
-    const board = await entities.Storyboard.create({ tenant_id: workspace.id, project_id: project.id, title: data.title, ratio: data.ratio, panels, ...scriptLink, created_by: email, updated_by: email });
+    const made = ensureScenes({ scenes, panels });
+    const board = await entities.Storyboard.create({
+      tenant_id: workspace.id, project_id: project.id, title: data.title, ratio: data.ratio, ...made,
+      shot_graph: buildShotGraph(made), graph_version: 1, ...scriptLink, created_by: email, updated_by: email,
+    });
     await logActivity({ context, entities, tenantId: workspace.id, action: "storyboard.create", target: { type: "storyboard", id: board.id, name: board.title }, detail: { panels: panels.length, from_script: Boolean(data.scriptId) } });
     return { storyboard: summary(board) };
   });
@@ -185,8 +223,14 @@ export const savePanel = createServerFn({ method: "POST" })
   .validator(z.object({ tenantId: id, storyboardId: id, panel: panelInput, afterPanelId: panelId.nullable().default(null) }))
   .handler(async ({ data, context }) => {
     const { entities, workspace } = await requireWorkspaceRole(context, data.tenantId, CAN.edit);
-    const board = await ownBoard(entities, workspace, data.storyboardId);
-    const panels = board.panels ?? [];
+    const stored = await ownBoard(entities, workspace, data.storyboardId);
+    const board = { ...stored, ...ensureScenes(stored) };
+    const panels = board.panels;
+    if (data.panel.scene_id && !board.scenes.some((x) => x.id === data.panel.scene_id)) throw invalid("That scene isn't in this storyboard any more.");
+    for (const d of data.panel.depends_on) {
+      if (!panels.some((p) => p.id === d) || d === data.panel.id) throw invalid("A shot can only continue from another shot in this storyboard.");
+    }
+    if (data.panel.id && wouldCycle(panels, data.panel.id, data.panel.depends_on)) throw invalid("These links would go round in a loop (a shot would wait for itself). Remove one.");
     for (const assetId of data.panel.character_asset_ids) {
       const a = await getOwned(entities, "Asset", assetId, workspace.id);
       if (a.type !== "image" || a.status !== "ready" || isEvidence(a)) throw Object.assign(new AccessError(`"${a.name}" can't be a character reference; only ready images can.`, 422), { code: "VALIDATION_FAILED" });
@@ -202,7 +246,7 @@ export const savePanel = createServerFn({ method: "POST" })
       next = [...panels.slice(0, at || panels.length), saved, ...panels.slice(at || panels.length)];
     }
     const email = normalizeEmail(context.user.email);
-    await saveBoard(entities, board, next, email);
+    await saveBoard(entities, stored, next, email, board.scenes);
     if (!before || saved.revision !== before.revision) {
       await logActivity({ context, entities, tenantId: workspace.id, action: "storyboard.edit", target: { type: "storyboard", id: board.id, name: board.title }, detail: { panel: saved.id, revision: saved.revision, approval_withdrawn: Boolean(before && isApproved(before)) } });
     }
@@ -229,7 +273,8 @@ export const deletePanel = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { entities, workspace } = await requireWorkspaceRole(context, data.tenantId, CAN.edit);
     const board = await ownBoard(entities, workspace, data.storyboardId);
-    const next = (board.panels ?? []).filter((p) => p.id !== data.panelId);
+    // Shots that continued from it lose that link.
+    const next = (board.panels ?? []).filter((p) => p.id !== data.panelId).map((p) => ((p.depends_on ?? []).includes(data.panelId) ? { ...p, depends_on: p.depends_on.filter((d) => d !== data.panelId) } : p));
     await saveBoard(entities, board, next, normalizeEmail(context.user.email));
     await logActivity({ context, entities, tenantId: workspace.id, action: "storyboard.edit", target: { type: "storyboard", id: board.id, name: board.title }, detail: { panel: data.panelId, deleted: true } });
     return { ok: true };
@@ -250,6 +295,54 @@ export const setPanelApproval = createServerFn({ method: "POST" })
     await saveBoard(entities, board, next, normalizeEmail(context.user.email));
     await logActivity({ context, entities, tenantId: workspace.id, action: data.approved ? "storyboard.approve_panel" : "storyboard.unapprove_panel", target: { type: "storyboard", id: board.id, name: board.title }, detail: { panel: panel.id, revision: panel.revision } });
     return { approved: data.approved };
+  });
+
+/**
+ * Add or edit a scene's continuity record. Changing what its shots show (location, time of day,
+ * lighting, wardrobe, props, character state) gives each of them a new revision and withdraws approval.
+ */
+export const saveScene = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .validator(z.object({ tenantId: id, storyboardId: id, scene: sceneInput }))
+  .handler(async ({ data, context }) => {
+    const { entities, workspace } = await requireWorkspaceRole(context, data.tenantId, CAN.edit);
+    const stored = await ownBoard(entities, workspace, data.storyboardId);
+    const board = ensureScenes(stored);
+    if (data.scene.id && !board.scenes.some((x) => x.id === data.scene.id)) throw new AccessError("That scene isn't in this storyboard any more.", 404);
+    const r = applySceneEdit(board.scenes, board.panels, data.scene);
+    await saveBoard(entities, stored, r.panels, normalizeEmail(context.user.email), r.scenes);
+    const scene = data.scene.id ? r.scenes.find((x) => x.id === data.scene.id) : r.scenes[r.scenes.length - 1];
+    await logActivity({ context, entities, tenantId: workspace.id, action: "storyboard.scene", target: { type: "storyboard", id: stored.id, name: stored.title }, detail: { scene: scene.id, new: !data.scene.id, shots_changed: r.changed.length } });
+    return { scene, changedShots: r.changed.length };
+  });
+
+/** Delete an empty scene. A scene with shots keeps them safe: move or delete its shots first. */
+export const deleteScene = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .validator(z.object({ tenantId: id, storyboardId: id, sceneId: z.string().min(1).max(40) }))
+  .handler(async ({ data, context }) => {
+    const { entities, workspace } = await requireWorkspaceRole(context, data.tenantId, CAN.edit);
+    const stored = await ownBoard(entities, workspace, data.storyboardId);
+    const board = ensureScenes(stored);
+    if (board.panels.some((p) => p.scene_id === data.sceneId)) throw Object.assign(new AccessError("This scene still has shots. Move them to another scene or delete them first.", 409), { code: "CONFLICT" });
+    if (board.scenes.length <= 1) throw invalid("A storyboard needs at least one scene.");
+    await saveBoard(entities, stored, board.panels, normalizeEmail(context.user.email), board.scenes.filter((x) => x.id !== data.sceneId));
+    await logActivity({ context, entities, tenantId: workspace.id, action: "storyboard.scene", target: { type: "storyboard", id: stored.id, name: stored.title }, detail: { scene: data.sceneId, deleted: true } });
+    return { ok: true };
+  });
+
+/** Move a whole scene, with its shots kept together, one place earlier or later. */
+export const moveSceneFn = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .validator(z.object({ tenantId: id, storyboardId: id, sceneId: z.string().min(1).max(40), step: z.union([z.literal(-1), z.literal(1)]) }))
+  .handler(async ({ data, context }) => {
+    const { entities, workspace } = await requireWorkspaceRole(context, data.tenantId, CAN.edit);
+    const stored = await ownBoard(entities, workspace, data.storyboardId);
+    const board = ensureScenes(stored);
+    const r = moveScene(board.scenes, board.panels, data.sceneId, data.step);
+    await saveBoard(entities, stored, r.panels, normalizeEmail(context.user.email), r.scenes);
+    await logActivity({ context, entities, tenantId: workspace.id, action: "storyboard.reorder", target: { type: "storyboard", id: stored.id, name: stored.title }, detail: { scene: data.sceneId, step: data.step } });
+    return { order: r.panels.map((p) => p.id) };
   });
 
 /** Delete a storyboard. Previews and renders stay in the project's assets and billing history. */

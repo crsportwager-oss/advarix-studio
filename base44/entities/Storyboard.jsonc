@@ -35,10 +35,25 @@
     },
     "panels": {
       "type": "array",
-      "description": "Panels in shot order: { id, scene_id, line_ids, heading, description, characters, character_asset_ids, camera, lighting, environment, dialogue, duration_seconds, revision, approved_revision }",
+      "description": "Panels in shot order: { id, scene_id, line_ids, heading, description, characters, character_asset_ids, camera, lighting, environment, dialogue, duration_seconds, revision, approved_revision, audio, depends_on, transition }",
       "items": {
         "type": "object"
       }
+    },
+    "scenes": {
+      "type": "array",
+      "description": "Scenes with their continuity records (Section 20): { id, heading, location, time_of_day, lighting, wardrobe, props, character_state, notes }",
+      "items": {
+        "type": "object"
+      }
+    },
+    "shot_graph": {
+      "type": "object",
+      "description": "The shot graph rebuilt on every change (Section 20): scenes, shots with order, timing, characters, location, dialogue, audio, transition and dependencies, edges and problems"
+    },
+    "graph_version": {
+      "type": "number",
+      "description": "Goes up each time the panels, their order or the scenes change"
     },
     "created_by": {
       "type": "string",

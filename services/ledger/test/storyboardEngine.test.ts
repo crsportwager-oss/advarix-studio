@@ -161,7 +161,7 @@ describe('editing and order', () => {
   it('every Storyboard server function requires sign-in, validates input and checks the workspace role', () => {
     const src = readFileSync(new URL('../../../src/lib/storyboard-fns.js', import.meta.url), 'utf8');
     const fns = src.split('createServerFn(').slice(1);
-    expect(fns.length).toBe(8);
+    expect(fns.length).toBe(11);
     for (const f of fns) {
       expect(f).toMatch(/\.middleware\(\[requireUser\]\)/);
       expect(f).toMatch(/\.validator\(z\.object/);
