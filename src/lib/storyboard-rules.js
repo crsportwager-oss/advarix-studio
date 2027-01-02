@@ -8,10 +8,14 @@
 //   preview: one still image, the economical step, to check the shot before spending on video;
 //   final:   a video clip, allowed only once the panel is approved (unless the member chooses to skip
 //            approval for that render). Editing an approved panel withdraws its approval.
-// The panel order is the shot order (Section 20's shot graph will build on it).
+// The panel order is the shot order. Panels belong to scenes, whose continuity records (time of day,
+// wardrobe, props, lighting, character state) are added to every shot's description; the shot graph
+// built from both is in src/lib/shot-graph.js (Section 20).
 import { allLines, estimateSeconds } from "@/lib/script-rules";
 
-export const PANEL_LIMITS = { panels: 60, heading: 160, description: 800, characters: 300, camera: 200, lighting: 200, environment: 300, dialogue: 1000, characterRefs: 3 };
+export const PANEL_LIMITS = { panels: 60, heading: 160, description: 800, characters: 300, camera: 200, lighting: 200, environment: 300, dialogue: 1000, characterRefs: 3, audio: 300, dependsOn: 3 };
+// How a shot joins the one before it in the assembled film.
+export const TRANSITIONS = { cut: "Cut", dissolve: "Dissolve", fade: "Fade through black" };
 export const PANEL_DURATIONS = [5, 10];
 export const STORYBOARD_RATIOS = { landscape: "Landscape 16:9", portrait: "Portrait 9:16" };
 export const PANEL_TEXT_FIELDS = ["heading", "description", "characters", "camera", "lighting", "environment", "dialogue"];
@@ -29,19 +33,27 @@ export function cleanPanel(input, makeId = newId) {
     duration_seconds: PANEL_DURATIONS.includes(input?.duration_seconds) ? input.duration_seconds : PANEL_DURATIONS[0],
     revision: Number.isInteger(input?.revision) && input.revision > 0 ? input.revision : 1,
     approved_revision: Number.isInteger(input?.approved_revision) ? input.approved_revision : null,
+    // Shot graph fields (Section 20). They shape the schedule and the edit, not the picture, so changing
+    // them keeps the panel's approval.
+    audio: String(input?.audio ?? "").trim().slice(0, PANEL_LIMITS.audio),
+    depends_on: Array.isArray(input?.depends_on) ? [...new Set(input.depends_on.filter((x) => typeof x === "string" && /^[A-Za-z0-9_-]{1,40}$/.test(x)))].slice(0, PANEL_LIMITS.dependsOn) : [],
+    transition: Object.hasOwn(TRANSITIONS, input?.transition) ? input.transition : "cut",
   };
+  p.depends_on = p.depends_on.filter((x) => x !== p.id);
   for (const f of PANEL_TEXT_FIELDS) p[f] = f === "dialogue" || f === "description" ? String(input?.[f] ?? "").trim().slice(0, PANEL_LIMITS[f]) : clip(input?.[f], PANEL_LIMITS[f]);
   return p;
 }
 
 /** Whether what a panel shows changed (which withdraws its approval and dates its preview). */
 export const panelChanged = (before, after) =>
-  !before || PANEL_TEXT_FIELDS.some((f) => (before[f] ?? "") !== (after[f] ?? "")) || before.duration_seconds !== after.duration_seconds ||
+  !before || (before.scene_id ?? null) !== (after.scene_id ?? null) || PANEL_TEXT_FIELDS.some((f) => (before[f] ?? "") !== (after[f] ?? "")) || before.duration_seconds !== after.duration_seconds ||
   JSON.stringify(before.character_asset_ids ?? []) !== JSON.stringify(after.character_asset_ids ?? []);
 
 /** The saved panel: a new revision when its content changed, and then no longer approved. */
 export function applyPanelEdit(before, input) {
-  const next = cleanPanel({ ...input, id: before?.id ?? input?.id, scene_id: before?.scene_id ?? input?.scene_id, line_ids: before?.line_ids ?? input?.line_ids });
+  // Moving a panel to another scene changes its continuity, so it counts as a change.
+  const sceneId = input?.scene_id !== undefined ? input.scene_id : before?.scene_id;
+  const next = cleanPanel({ ...input, id: before?.id ?? input?.id, scene_id: sceneId, line_ids: before?.line_ids ?? input?.line_ids });
   if (!before) return { ...next, revision: 1, approved_revision: null };
   if (!panelChanged(before, next)) return { ...next, revision: before.revision, approved_revision: before.approved_revision ?? null };
   return { ...next, revision: before.revision + 1, approved_revision: null };
@@ -71,15 +83,25 @@ export function finalRenderBlock(panel, { skipApproval = false, revision = null 
   return isApproved(panel) ? null : "Approve this panel before rendering its video, or choose to skip approval for this render.";
 }
 
-/** The description sent to the image or video model for a panel. Dialogue isn't drawn, so it's left out. */
-export function panelPrompt(panel, stage = "preview", max = 2000) {
+/**
+ * The description sent to the image or video model for a panel, with its scene's continuity record so
+ * every shot in a scene keeps the same time of day, wardrobe, props and character state. The panel's own
+ * setting and lighting win over the scene's. Dialogue and audio aren't drawn, so they're left out.
+ */
+export function panelPrompt(panel, stage = "preview", max = 2000, scene = null) {
+  const setting = panel.environment || scene?.location;
+  const lighting = panel.lighting || scene?.lighting;
   const parts = [
     stage === "preview" ? "Storyboard frame, cinematic still:" : "Cinematic video shot:",
     panel.description,
-    panel.environment && `Setting: ${panel.environment}.`,
+    setting && `Setting: ${setting}.`,
+    scene?.time_of_day && `Time of day: ${scene.time_of_day}.`,
     panel.characters && `Characters: ${panel.characters}.`,
+    scene?.wardrobe && `Wardrobe: ${scene.wardrobe}.`,
+    scene?.character_state && `Character state: ${scene.character_state}.`,
+    scene?.props && `Props: ${scene.props}.`,
     panel.camera && `Camera: ${panel.camera}.`,
-    panel.lighting && `Lighting: ${panel.lighting}.`,
+    lighting && `Lighting: ${lighting}.`,
   ].filter(Boolean).map((s) => s.trim());
   return parts.join(" ").replace(/\.\./g, ".").slice(0, max);
 }

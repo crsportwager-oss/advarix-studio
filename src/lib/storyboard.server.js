@@ -3,6 +3,7 @@
 // Create tab; this module turns a panel into that request, built here from the stored panel, never
 // from what the browser sends.
 import { licenceStatus } from "@/lib/rights";
+import { dependencyBlock, ensureScenes } from "@/lib/shot-graph";
 import { finalRenderBlock, panelPrompt, panelReady } from "@/lib/storyboard-rules";
 import { AccessError, getOwned } from "@/lib/workspace.server";
 
@@ -46,26 +47,38 @@ export async function panelRequest({ entities, workspace, project, storyboardId,
   const panel = (storyboard.panels ?? []).find((p) => p.id === panelId);
   if (!panel) throw new AccessError("That panel isn't in this storyboard any more.", 404);
   if (!panelReady(panel)) throw blocked("Describe the panel (what happens or where) before making it.");
+  const scene = ensureScenes(storyboard).scenes.find((s) => s.id === panel.scene_id) ?? null;
   const link = { storyboard_id: storyboard.id, panel_id: panel.id, panel_stage: stage, panel_revision: panel.revision, skip_approval: stage === "final" && skipApproval };
 
   if (stage === "preview") {
-    return { modelId: PREVIEW_MODEL, prompt: panelPrompt(panel, "preview"), count: 1, ratio: null, referenceAssetIds: panel.character_asset_ids ?? [], link };
+    return { modelId: PREVIEW_MODEL, prompt: panelPrompt(panel, "preview", 2000, scene), count: 1, ratio: null, referenceAssetIds: panel.character_asset_ids ?? [], link };
   }
   const why = finalRenderBlock(panel, { skipApproval });
   if (why) throw blocked(why);
   const { byPanel } = await panelOutputs(entities, workspace, storyboard);
+  // A shot that continues from others renders after them (Section 20); skipping approval doesn't skip this.
+  const waits = dependencyBlock(panel, storyboard.panels, finalsOf(byPanel));
+  if (waits) throw blocked(waits);
   const preview = byPanel[panel.id]?.preview;
   let start = [];
   if (preview && preview.revision === panel.revision) {
     const asset = await entities.Asset.get(preview.asset_id).catch(() => null);
     if (asset?.tenant_id === workspace.id && asset.status === "ready" && (await usableForReference(entities, workspace, asset))) start = [asset.id];
   }
-  return { modelId: FINAL_MODEL, prompt: panelPrompt(panel, "final"), count: panel.duration_seconds, ratio: storyboard.ratio ?? "landscape", referenceAssetIds: start, link: { ...link, start_from_preview: start.length > 0 } };
+  return { modelId: FINAL_MODEL, prompt: panelPrompt(panel, "final", 2000, scene), count: panel.duration_seconds, ratio: storyboard.ratio ?? "landscape", referenceAssetIds: start, link: { ...link, start_from_preview: start.length > 0 } };
 }
 
-/** Run again when a final render is approved: the panel must still exist, be unchanged, and be approved unless approval was skipped. */
+const finalsOf = (byPanel) => Object.fromEntries(Object.entries(byPanel).map(([k, v]) => [k, v.final]));
+
+/**
+ * Run again when a final render is approved: the panel must still exist, be unchanged, be approved
+ * unless approval was skipped, and the shots it continues from must have current videos.
+ */
 export async function finalRenderStillAllowed(entities, workspace, gen) {
   const storyboard = await entities.Storyboard.get(gen.storyboard_id).catch(() => null);
   const panel = storyboard?.tenant_id === workspace.id ? (storyboard.panels ?? []).find((p) => p.id === gen.panel_id) : null;
-  return finalRenderBlock(panel, { skipApproval: Boolean(gen.skip_approval), revision: gen.panel_revision ?? null });
+  const why = finalRenderBlock(panel, { skipApproval: Boolean(gen.skip_approval), revision: gen.panel_revision ?? null });
+  if (why || !(panel.depends_on ?? []).length) return why;
+  const { byPanel } = await panelOutputs(entities, workspace, storyboard);
+  return dependencyBlock(panel, storyboard.panels, finalsOf(byPanel));
 }
