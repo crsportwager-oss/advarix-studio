@@ -9,6 +9,7 @@ its current pricing, its commercial-use terms and that the endpoint is still liv
 | Images | **Connected** | Base44 image generation (`Core.GenerateImage`, built into the platform) | None needed yet | — | Nothing extra; it bills the app's Base44 credits. Confirm its commercial terms (OWNER_CHECKLIST) |
 | Video | **Connected (2027-01-01)** | **Runway API**: strong quality, and one account also reaches other video models, which makes a later switch easier | Luma API; Google's video generation through the Gemini API (check which models are live: the Veo preview models were reported shut down in October 2026) | OpenAI's Sora API: reported discontinued on 24 September 2026 | A Runway developer account, billing and an API key |
 | Voice | **Connected (2027-01-01)** | **ElevenLabs API**: leading voice quality, 70+ languages, voice cloning and dubbing | Google Cloud Text-to-Speech (largest choice of voices and languages; needs a Google Cloud project) | OpenAI's text-to-speech models: reported scheduled for shutdown on 6 January 2027 | An ElevenLabs account on a plan that allows commercial use (free tiers don't), and an API key |
+| Music | **Built (2027-01-02), needs confirmed terms, a price and a live test** | **ElevenLabs API** (Eleven Music, `POST /v1/music`), using the same key as voice. Its terms describe the music as cleared for commercial use on paid plans | — | Providers whose terms don't clearly allow commercial use of outputs | A paid ElevenLabs plan whose Music Commercial Rights allow your uses; confirm them in Admin › Music terms, then set a price for `elevenlabs.music` |
 | Identity checks | **Built (2027-01-02), needs a price and a live test** | Base44 AI gateway (TanStack AI, model "automatic", image input) | A named vision model on the same gateway | — | Nothing extra; it bills the app's Base44 AI credits. Set a price for `base44.identity-check` |
 | Scripts | **Built (2027-01-02), needs a price** | Base44 AI gateway (TanStack AI, model "automatic"), built into the platform | A named model on the same gateway (costs more credits) | — | Nothing extra; it bills the app's Base44 AI credits. Set a price for `base44.script` |
 | Ads | **Ad builder available**; sending to Meta and Google Ads and uploading to TikTok built, each waiting for its account | The ad builder (Ads tab) checks ads against each platform's rules and gives an ad sheet per platform, with no provider and no credits. Later: made from Studio's own images, video and voice, with ad copy written by the **Claude API** (Anthropic). Sent to ad accounts through the **Meta Marketing API**, **Google Ads API** and **TikTok API for Business** | Start with one ad platform (Meta reaches Facebook and Instagram) | — | An Anthropic API key; a Meta developer app with Marketing API access; a Google Ads developer token; TikTok business onboarding (TikTok doesn't onboard personal accounts or individual developers) |
@@ -99,6 +100,33 @@ Built and tested against a stand-in, with no paid calls. It uses the same `ELEVE
 3. Set `launched: true` on the sound effect model in `src/lib/models.js`.
 
 How it works: the description (up to 300 characters) is checked by the text safety check, priced per started second, approved, made, saved to the project as a generated file and charged. A refusal or failure charges nothing. The file's provenance names the provider and model, which the track's rights record shows.
+
+## Switching on music (Music tab)
+
+Built and tested against a stand-in for ElevenLabs, with no paid calls. It uses the same `ELEVENLABS_API_KEY` as voice. Studio couldn't read ElevenLabs' pages directly while building this (January 2027), so everything below marked "as read" came from ElevenLabs' own pages as quoted in search results. Confirm each point on the live pages before switching on.
+
+What Section 9 asks to be recorded:
+
+| Item | As read (January 2027) | Confirm at |
+|---|---|---|
+| API publicly available | Yes: Eleven Music is in the public API, `POST https://api.elevenlabs.io/v1/music` | https://elevenlabs.io/docs/api-reference/music/compose |
+| Pricing | Not confirmed: priced per generation time on the plan. Set Studio's price from the real cost of one track | The ElevenLabs pricing page |
+| Limits | 3 seconds to 5 minutes per track (one page says 10 minutes; Studio uses 5). Output MP3 44.1 kHz 128 kbps | https://elevenlabs.io/docs/overview/capabilities/music |
+| Content policy | Prompts mustn't include artist names, song titles or existing lyrics; no output that mimics a recording artist's voice or likeness; not for political, religious or certain regulated uses; not for stock music libraries | https://elevenlabs.io/music-terms and https://elevenlabs.io/music-rights |
+| Commercial use | Paid self-serve plans: online and offline commercial use, except film, TV, radio and Studio Games (Enterprise only). Free tier: not cleared | https://elevenlabs.io/eleven-music-model-specific-terms |
+| Output ownership | Not confirmed: check whether the terms assign ownership of outputs or grant a licence, and record it in the notes on Admin › Music terms | https://elevenlabs.io/eleven-music-model-specific-terms |
+| Data retention | Not confirmed: check ElevenLabs' retention of prompts and outputs on the plan | ElevenLabs' privacy policy and data processing terms |
+
+To switch it on:
+
+1. Use a paid ElevenLabs plan whose Music Commercial Rights table allows your uses (advertising, social media, website).
+2. In **Admin › Music terms**, record the plan, the terms page and version you checked, the permitted uses, any credit line, and notes on ownership and retention. Until this is confirmed, music can't be priced or made. Withdrawing the confirmation stops new tracks at once.
+3. Set its price per second of music on the ledger host, from ElevenLabs' confirmed cost:
+   `npm run set-price -- --model elevenlabs.music --unit second --credits <n> --direct-cost-usd <cost per second> --lowest-credit-price-usd <cheapest credit price>`.
+4. Make one short instrumental from a project's Music tab. If it's rejected, check `compose` in `src/lib/providers/elevenlabs-client.js` (the field names, the `music_v1` model id and the length range are assumed) against ElevenLabs' current API reference.
+5. Set `launched: true` on the music model in `src/lib/models.js`.
+
+How it works: the controls (kind, moods, tempo, instruments, description, length, and optional vocals with the member's own confirmed lyrics) become the prompt. Before pricing and again before the job runs, Studio refuses requests that copy a specific song or ask for a named artist's voice or style, and the text safety check runs. A refusal from ElevenLabs (it recognises artists and songs too) is a policy failure and charges nothing. Each track is saved with its own Licence record, a snapshot of the confirmed terms, which anyone in the workspace can download as a text and JSON licence record from the Music tab. Tracks can be used in the Audio tab's mixes.
 
 ## Image safety check (OpenAI moderation)
 

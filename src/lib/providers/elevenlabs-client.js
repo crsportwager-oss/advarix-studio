@@ -13,6 +13,7 @@ export const ELEVEN = {
   base: "https://api.elevenlabs.io",
   model: "eleven_multilingual_v2",
   outputFormat: "mp3_44100_128",
+  musicModel: "music_v1",
   maxAudioBytes: 20 * 1024 * 1024,
   // Only stock voices: a cloned voice needs a consent check against the Rights records first.
   categories: new Set(["premade"]),
@@ -28,7 +29,7 @@ export class VoiceError extends Error {
   }
 }
 
-const REFUSED = /policy|moderation|violat|not allowed|prohibited|safety/i;
+const REFUSED = /policy|moderation|violat|not allowed|prohibited|safety|bad_prompt|copyright|artist|lyrics/i;
 
 /** The audio in a response, checked: not too large, not empty, and really audio. */
 async function readAudio(res) {
@@ -46,8 +47,10 @@ export function elevenLabsClient({ apiKey, fetchFn = fetch, sleep, now } = {}) {
   const retryOpts = (retryable) => ({ retryable, ...(sleep ? { sleep } : {}), ...(now ? { now } : {}) });
   const fail = async (res) => {
     const data = await res.json().catch(() => ({}));
-    const text = String(data?.detail?.message ?? data?.detail ?? data?.message ?? "");
-    return new VoiceError(res.status === 400 && REFUSED.test(text) ? "policy" : "technical", text.slice(0, 200) || `ElevenLabs answered ${res.status}`, res.status);
+    const d = data?.detail;
+    const text = String((typeof d === "object" ? d?.message ?? d?.status : d) ?? data?.message ?? "");
+    const refused = (res.status === 400 || res.status === 422) && (REFUSED.test(text) || REFUSED.test(String(d?.status ?? "")));
+    return new VoiceError(refused ? "policy" : "technical", text.slice(0, 200) || `ElevenLabs answered ${res.status}`, res.status);
   };
 
   return {
@@ -78,6 +81,27 @@ export function elevenLabsClient({ apiKey, fetchFn = fetch, sleep, now } = {}) {
           headers: { "xi-api-key": apiKey, "Content-Type": "application/json", Accept: "audio/mpeg" },
           body: JSON.stringify({ text, duration_seconds: seconds, prompt_influence: 0.3 }),
           signal: AbortSignal.timeout(120_000),
+        });
+        if (!r.ok) throw await fail(r);
+        return r;
+      }, retryOpts((e) => e?.kind !== "policy" && isSafeToRepeat(e)));
+      return readAudio(res);
+    },
+
+    /**
+     * Music from a description (Section 28); returns MP3 bytes. From ElevenLabs' docs (January 2027):
+     * POST /v1/music with { prompt, music_length_ms, model_id }. A prompt naming an artist or a song is
+     * refused with a "bad_prompt" detail, read here as a policy refusal (nothing is charged).
+     * VERIFY WITH A REAL KEY: the field names, the "music_v1" model id and the length range.
+     */
+    async compose({ prompt, seconds, instrumental }) {
+      const url = `${ELEVEN.base}/v1/music?output_format=${ELEVEN.outputFormat}`;
+      const res = await withRetry(async () => {
+        const r = await fetchFn(url, {
+          method: "POST",
+          headers: { "xi-api-key": apiKey, "Content-Type": "application/json", Accept: "audio/mpeg" },
+          body: JSON.stringify({ prompt, music_length_ms: Math.round(seconds * 1000), model_id: ELEVEN.musicModel, force_instrumental: instrumental }),
+          signal: AbortSignal.timeout(300_000),
         });
         if (!r.ok) throw await fail(r);
         return r;

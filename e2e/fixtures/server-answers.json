@@ -7980,5 +7980,139 @@
       "lufs": -16,
       "truePeak": -1
     }
+  },
+  "getMusic": {
+    "tracks": [
+      {
+        "id": "as_m1",
+        "name": "Golden Touch sting.mp3",
+        "duration_seconds": 15,
+        "created_date": "2027-01-02T11:00:00.000Z",
+        "checksum": "abababababababababababababababababababababababababababababababab",
+        "request": {
+          "kind": "jingle",
+          "title": "Golden Touch sting",
+          "moods": [
+            "uplifting",
+            "warm"
+          ],
+          "bpm": 118,
+          "instruments": [
+            "talking drum",
+            "claps"
+          ],
+          "description": "Bright highlife feel",
+          "seconds": 15,
+          "vocals": false,
+          "lyrics": "",
+          "lyrics_confirmed": false
+        },
+        "licence": {
+          "id": "lic_m1",
+          "name": "Eleven Music: Golden Touch sting",
+          "commercial_use": true,
+          "attribution_required": false,
+          "attribution_text": null,
+          "territory": "Worldwide"
+        },
+        "url": null
+      }
+    ],
+    "status": {
+      "configured": true,
+      "creditsPerSecond": 4,
+      "termsConfirmed": true,
+      "available": true
+    },
+    "terms": {
+      "plan": "Pro",
+      "permitted_uses": [
+        "Advertising and paid ads",
+        "Social media posts",
+        "Website and e-commerce"
+      ],
+      "excluded_uses": [
+        "Film, TV and radio broadcast",
+        "Video games"
+      ],
+      "attribution_text": null,
+      "terms_url": "https://elevenlabs.io/eleven-music-model-specific-terms"
+    },
+    "canEdit": true
+  },
+  "estimateMusic": {
+    "job": {
+      "id": "gen_m2",
+      "state": "estimated",
+      "count": 30,
+      "estimated_credits": 120,
+      "charged_credits": null,
+      "output_asset_ids": [],
+      "error_code": null,
+      "error_message": null
+    }
+  },
+  "approveMusic": {
+    "job": {
+      "id": "gen_m2",
+      "state": "succeeded",
+      "count": 30,
+      "estimated_credits": 120,
+      "charged_credits": 120,
+      "output_asset_ids": [
+        "as_m2"
+      ],
+      "error_code": null,
+      "error_message": null
+    }
+  },
+  "getMusicLicence": {
+    "filename": "Golden-Touch-sting-licence",
+    "json": {
+      "format": "advarix-music-licence/1",
+      "issued_at": "2027-01-02T12:00:00.000Z",
+      "track": {
+        "title": "Golden Touch sting",
+        "file": "Golden Touch sting.mp3",
+        "asset_id": "as_m1",
+        "sha256": "abababababababababababababababababababababababababababababababab",
+        "seconds": 15
+      },
+      "licence": {
+        "id": "lic_m1",
+        "commercial_use": true
+      }
+    },
+    "text": "MUSIC LICENCE RECORD\n\nTrack: Golden Touch sting\nSHA-256: abababababababababababababababababababababababababababababababab\n\nLicence lic_m1: Eleven Music: Golden Touch sting\nCommercial use: yes \u00b7 Territory: Worldwide\n"
+  },
+  "getMusicTerms": {
+    "terms": null,
+    "read": "As read on ElevenLabs' pages in January 2027: paid self-serve plans allow online and offline commercial use except film, TV, radio and Studio Games.",
+    "sources": [
+      {
+        "label": "Eleven Music model-specific terms",
+        "url": "https://elevenlabs.io/eleven-music-model-specific-terms"
+      }
+    ],
+    "uses": {
+      "advertising": "Advertising and paid ads",
+      "social_media": "Social media posts",
+      "website": "Website and e-commerce",
+      "podcast": "Podcasts and online video",
+      "internal": "Internal use",
+      "events": "Live events and in-store"
+    },
+    "excluded": {
+      "film_tv_radio": "Film, TV and radio broadcast",
+      "games": "Video games",
+      "music_library": "Selling or listing the music in stock music libraries or on streaming services as music",
+      "political": "Political campaigns"
+    },
+    "instruments": []
+  },
+  "saveMusicTerms": {
+    "terms": {
+      "plan": "Pro"
+    }
   }
 }

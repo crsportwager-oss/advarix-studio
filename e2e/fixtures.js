@@ -40,11 +40,11 @@ export { expect };
 
 export const SCREENS = [
   "/workspaces", "/account", "/help", "/help/credits", "/help/consent-and-licences", "/admin/support", "/admin", `/w/${T}`, `/w/${T}/onboarding`, `/w/${T}/projects`, `/w/${T}/projects/${P}`,
-  `/w/${T}/projects/${P}?tab=brief`, `/w/${T}/projects/${P}?tab=tasks`, `/w/${T}/projects/${P}?tab=ads`, `/w/${T}/projects/${P}?tab=comments`, `/w/${T}/projects/${P}?tab=create`, `/w/${T}/projects/${P}?tab=scripts`, `/w/${T}/projects/${P}?tab=storyboard`, `/w/${T}/projects/${P}?tab=shorts`, `/w/${T}/projects/${P}?tab=audio`, `/w/${T}/characters`, `/w/${T}/influencers`, `/w/${T}/products`,
+  `/w/${T}/projects/${P}?tab=brief`, `/w/${T}/projects/${P}?tab=tasks`, `/w/${T}/projects/${P}?tab=ads`, `/w/${T}/projects/${P}?tab=comments`, `/w/${T}/projects/${P}?tab=create`, `/w/${T}/projects/${P}?tab=scripts`, `/w/${T}/projects/${P}?tab=storyboard`, `/w/${T}/projects/${P}?tab=shorts`, `/w/${T}/projects/${P}?tab=audio`, `/w/${T}/projects/${P}?tab=music`, `/w/${T}/characters`, `/w/${T}/influencers`, `/w/${T}/products`,
   `/w/${T}/assets`, `/w/${T}/brands`, `/w/${T}/rights`, `/w/${T}/rights?tab=licences`, `/w/${T}/team`, `/w/${T}/credits`,
   `/w/${T}/budgets`, `/w/${T}/plan`, `/w/${T}/activity`, `/w/${T}/work`, `/w/${T}/inbox`, `/w/${T}/notifications`,
   `/w/${T}/settings`, `/w/${T}/email-templates`, `/w/${T}/escalations`, `/w/${T}/escalation-history`, `/w/${T}/escalation-analytics`,
-  "/admin/plans", "/admin/credit-packs", "/admin/pricing", "/admin/profit", "/admin/competitors", "/admin/safety", "/admin/setup", "/admin/legal", "/admin/legal?doc=terms", "/admin/refunds", "/admin/refunds?id=rr_demo_01", "/admin/tax", "/admin/ad-presets", "/admin/loudness",
+  "/admin/plans", "/admin/credit-packs", "/admin/pricing", "/admin/profit", "/admin/competitors", "/admin/safety", "/admin/setup", "/admin/legal", "/admin/legal?doc=terms", "/admin/refunds", "/admin/refunds?id=rr_demo_01", "/admin/tax", "/admin/ad-presets", "/admin/loudness", "/admin/music-terms",
 ];
 export const AUTH_SCREENS = ["/login", "/register", "/forgot-password", "/reset-password", "/"];
 
