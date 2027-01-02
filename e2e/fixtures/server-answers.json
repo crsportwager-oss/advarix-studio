@@ -7562,5 +7562,423 @@
       ],
       "error_message": null
     }
+  },
+  "getAudioMixes": {
+    "mixes": [
+      {
+        "id": "mx1",
+        "title": "Winter shea spot",
+        "use": "advertising",
+        "target_id": "social_video",
+        "reference_asset_id": null,
+        "length_seconds": null,
+        "export_count": 1,
+        "last_exported_at": "2026-12-20T10:00:00.000Z",
+        "updated_date": "2026-12-20T10:00:00.000Z",
+        "tracks": [
+          {
+            "trim_in": 0,
+            "trim_out": null,
+            "gain_db": 0,
+            "pan": 0,
+            "fade_in": 0,
+            "fade_out": 0,
+            "mute": false,
+            "solo": false,
+            "cleanup": false,
+            "consent_id": null,
+            "rights": {
+              "asset_id": "au_narr",
+              "source": "generated",
+              "provider": "ElevenLabs API",
+              "model": "elevenlabs.voice",
+              "voice": "Rachel",
+              "licence": null,
+              "consent": null,
+              "ok": true,
+              "reason": null,
+              "attribution": null
+            },
+            "id": "nar",
+            "asset_id": "au_narr",
+            "name": "Narration",
+            "kind": "narration",
+            "start": 0.5
+          },
+          {
+            "trim_in": 0,
+            "trim_out": null,
+            "gain_db": -8,
+            "pan": 0,
+            "fade_in": 0,
+            "fade_out": 0.5,
+            "mute": false,
+            "solo": false,
+            "cleanup": false,
+            "consent_id": null,
+            "rights": {
+              "asset_id": "au_bed",
+              "source": "upload",
+              "provider": null,
+              "licence": {
+                "id": "lic_bed",
+                "type": "royalty_free",
+                "commercial_use": true,
+                "attribution": "Music by Kofi Beats"
+              },
+              "consent": null,
+              "ok": true,
+              "reason": null,
+              "attribution": "Music by Kofi Beats"
+            },
+            "id": "bed",
+            "asset_id": "au_bed",
+            "name": "Music bed",
+            "kind": "music",
+            "start": 0
+          }
+        ]
+      },
+      {
+        "id": "mx2",
+        "title": "Market interview cut",
+        "use": "advertising",
+        "target_id": "podcast",
+        "reference_asset_id": null,
+        "length_seconds": null,
+        "export_count": 0,
+        "last_exported_at": null,
+        "updated_date": "2026-12-21T10:00:00.000Z",
+        "tracks": [
+          {
+            "trim_in": 0,
+            "trim_out": null,
+            "gain_db": 0,
+            "pan": 0,
+            "fade_in": 0,
+            "fade_out": 0,
+            "mute": false,
+            "solo": false,
+            "cleanup": false,
+            "consent_id": null,
+            "rights": {
+              "asset_id": "au_int",
+              "source": "upload",
+              "ok": false,
+              "reason": "This is a recording of someone's voice. Link their voice consent (in Rights) before it's used."
+            },
+            "id": "int",
+            "asset_id": "au_int",
+            "name": "Ada at the stall",
+            "kind": "dialogue",
+            "start": 0
+          }
+        ]
+      }
+    ],
+    "audio": [
+      {
+        "id": "au_narr",
+        "name": "Narration.mp3",
+        "type": "audio",
+        "duration_seconds": 2,
+        "licence_id": null,
+        "checksum": "c1",
+        "provenance": {
+          "job_id": "job_v1",
+          "provider": "ElevenLabs API",
+          "model": "elevenlabs.voice",
+          "voice": "Rachel",
+          "consent_ids": []
+        },
+        "tags": [
+          "generated",
+          "voice"
+        ],
+        "created_date": "2026-12-19T10:00:00.000Z"
+      },
+      {
+        "id": "au_bed",
+        "name": "Bed.wav",
+        "type": "audio",
+        "duration_seconds": 3,
+        "licence_id": "lic_bed",
+        "checksum": "c2",
+        "provenance": {
+          "job_id": null
+        },
+        "tags": [],
+        "created_date": "2026-12-19T10:00:00.000Z"
+      },
+      {
+        "id": "au_int",
+        "name": "Interview.wav",
+        "type": "audio",
+        "duration_seconds": 2,
+        "licence_id": "lic_int",
+        "checksum": "c3",
+        "provenance": {
+          "job_id": null
+        },
+        "tags": [],
+        "created_date": "2026-12-19T10:00:00.000Z"
+      }
+    ],
+    "videos": [
+      {
+        "id": "vid_1",
+        "name": "Stall.mp4",
+        "duration_seconds": 15
+      }
+    ],
+    "licences": [
+      {
+        "id": "lic_bed",
+        "type": "royalty_free",
+        "commercial_use": true,
+        "attribution_required": true,
+        "attribution_text": "Music by Kofi Beats",
+        "expires_at": null
+      },
+      {
+        "id": "lic_int",
+        "type": "owned",
+        "commercial_use": true,
+        "attribution_required": false,
+        "attribution_text": null,
+        "expires_at": null
+      }
+    ],
+    "consents": [
+      {
+        "id": "con_ada",
+        "subject_name": "Ada Obi",
+        "scope": "voice",
+        "permitted_uses": [
+          "advertising",
+          "social_media"
+        ],
+        "granted_at": "2026-06-01T00:00:00.000Z",
+        "expires_at": null,
+        "withdrawn_at": null,
+        "evidence_asset_id": "yes"
+      }
+    ],
+    "targets": {
+      "social_video": {
+        "label": "Social video (TikTok, Reels, Shorts)",
+        "lufs": -14,
+        "truePeak": -1
+      },
+      "streaming": {
+        "label": "Music streaming (Spotify, YouTube)",
+        "lufs": -14,
+        "truePeak": -1
+      },
+      "podcast": {
+        "label": "Podcasts (Apple Podcasts)",
+        "lufs": -16,
+        "truePeak": -1
+      },
+      "broadcast_ebu": {
+        "label": "Broadcast, Europe (EBU R 128)",
+        "lufs": -23,
+        "truePeak": -1
+      },
+      "none": {
+        "label": "Don't normalize",
+        "lufs": null,
+        "truePeak": null
+      }
+    },
+    "sound": {
+      "available": false,
+      "configured": false,
+      "creditsPerSecond": null
+    },
+    "canEdit": true
+  },
+  "saveAudioMix": {
+    "mix": {
+      "id": "mx1",
+      "title": "Winter shea spot",
+      "use": "advertising",
+      "target_id": "social_video",
+      "reference_asset_id": null,
+      "length_seconds": null,
+      "export_count": 1,
+      "last_exported_at": "2026-12-20T10:00:00.000Z",
+      "updated_date": "2026-12-20T10:00:00.000Z",
+      "tracks": [
+        {
+          "trim_in": 0,
+          "trim_out": null,
+          "gain_db": 0,
+          "pan": 0,
+          "fade_in": 0,
+          "fade_out": 0,
+          "mute": false,
+          "solo": false,
+          "cleanup": false,
+          "consent_id": null,
+          "rights": {
+            "asset_id": "au_narr",
+            "source": "generated",
+            "provider": "ElevenLabs API",
+            "model": "elevenlabs.voice",
+            "voice": "Rachel",
+            "licence": null,
+            "consent": null,
+            "ok": true,
+            "reason": null,
+            "attribution": null
+          },
+          "id": "nar",
+          "asset_id": "au_narr",
+          "name": "Narration",
+          "kind": "narration",
+          "start": 0.5
+        },
+        {
+          "trim_in": 0,
+          "trim_out": null,
+          "gain_db": -8,
+          "pan": 0,
+          "fade_in": 0,
+          "fade_out": 0.5,
+          "mute": false,
+          "solo": false,
+          "cleanup": false,
+          "consent_id": null,
+          "rights": {
+            "asset_id": "au_bed",
+            "source": "upload",
+            "provider": null,
+            "licence": {
+              "id": "lic_bed",
+              "type": "royalty_free",
+              "commercial_use": true,
+              "attribution": "Music by Kofi Beats"
+            },
+            "consent": null,
+            "ok": true,
+            "reason": null,
+            "attribution": "Music by Kofi Beats"
+          },
+          "id": "bed",
+          "asset_id": "au_bed",
+          "name": "Music bed",
+          "kind": "music",
+          "start": 0
+        }
+      ]
+    }
+  },
+  "deleteAudioMix": {
+    "ok": true
+  },
+  "getAudioSources": {
+    "urls": {
+      "au_narr": "/e2e-audio/narr.wav",
+      "au_bed": "/e2e-audio/bed.wav"
+    },
+    "referenceUrl": null
+  },
+  "prepareAudioExport": {
+    "rights": {
+      "nar": {
+        "asset_id": "au_narr",
+        "source": "generated",
+        "provider": "ElevenLabs API",
+        "model": "elevenlabs.voice",
+        "voice": "Rachel",
+        "licence": null,
+        "consent": null,
+        "ok": true,
+        "reason": null,
+        "attribution": null
+      },
+      "bed": {
+        "asset_id": "au_bed",
+        "source": "upload",
+        "provider": null,
+        "licence": {
+          "id": "lic_bed",
+          "type": "royalty_free",
+          "commercial_use": true,
+          "attribution": "Music by Kofi Beats"
+        },
+        "consent": null,
+        "ok": true,
+        "reason": null,
+        "attribution": "Music by Kofi Beats"
+      }
+    },
+    "target": {
+      "id": "social_video",
+      "label": "Social video (TikTok, Reels, Shorts)",
+      "lufs": -14,
+      "truePeak": -1
+    },
+    "seconds": 3,
+    "urls": {
+      "au_narr": "/e2e-audio/narr.wav",
+      "au_bed": "/e2e-audio/bed.wav"
+    },
+    "workspaceName": "Demo",
+    "exportedBy": "owner@example.com",
+    "at": "2027-01-02T12:00:00.000Z"
+  },
+  "getLoudnessTargets": {
+    "targets": [
+      {
+        "id": "social_video",
+        "label": "Social video (TikTok, Reels, Shorts)",
+        "lufs": -14,
+        "truePeak": -1,
+        "source": null,
+        "changed": false,
+        "default_lufs": -14,
+        "default_true_peak": -1
+      },
+      {
+        "id": "streaming",
+        "label": "Music streaming (Spotify, YouTube)",
+        "lufs": -14,
+        "truePeak": -1,
+        "source": null,
+        "changed": false,
+        "default_lufs": -14,
+        "default_true_peak": -1
+      },
+      {
+        "id": "podcast",
+        "label": "Podcasts (Apple Podcasts)",
+        "lufs": -16,
+        "truePeak": -1,
+        "source": null,
+        "changed": true,
+        "default_lufs": -16,
+        "default_true_peak": -1
+      },
+      {
+        "id": "broadcast_ebu",
+        "label": "Broadcast, Europe (EBU R 128)",
+        "lufs": -23,
+        "truePeak": -1,
+        "source": null,
+        "changed": false,
+        "default_lufs": -23,
+        "default_true_peak": -1
+      }
+    ]
+  },
+  "saveLoudnessTarget": {
+    "target": {
+      "id": "podcast",
+      "label": "Podcasts (Apple Podcasts)",
+      "lufs": -16,
+      "truePeak": -1
+    }
   }
 }

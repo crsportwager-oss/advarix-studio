@@ -30,6 +30,17 @@ export class VoiceError extends Error {
 
 const REFUSED = /policy|moderation|violat|not allowed|prohibited|safety/i;
 
+/** The audio in a response, checked: not too large, not empty, and really audio. */
+async function readAudio(res) {
+  if (Number(res.headers.get("content-length") ?? 0) > ELEVEN.maxAudioBytes) throw tagFailure(new VoiceError("technical", "The audio is too large to save."), "other", true);
+  const bytes = await res.arrayBuffer();
+  if (bytes.byteLength > ELEVEN.maxAudioBytes) throw tagFailure(new VoiceError("technical", "The audio is too large to save."), "other", true);
+  const kind = detectFileType(new Uint8Array(bytes, 0, Math.min(64, bytes.byteLength)));
+  if (!bytes.byteLength) throw tagFailure(new VoiceError("technical", "The voice service returned an empty file."), "empty_output", true);
+  if (!kind || kind.type !== "audio") throw tagFailure(new VoiceError("technical", "The voice service returned a file that isn't audio."), "corrupt_output", true);
+  return { bytes, mime: kind.mime, ext: kind.ext };
+}
+
 export function elevenLabsClient({ apiKey, fetchFn = fetch, sleep, now } = {}) {
   if (!apiKey) throw new VoiceError("technical", "Voice isn't set up yet.");
   const retryOpts = (retryable) => ({ retryable, ...(sleep ? { sleep } : {}), ...(now ? { now } : {}) });
@@ -54,6 +65,26 @@ export function elevenLabsClient({ apiKey, fetchFn = fetch, sleep, now } = {}) {
         .sort((a, b) => a.name.localeCompare(b.name));
     },
 
+    /**
+     * A sound effect or ambience from a description (Section 27); returns MP3 bytes. From ElevenLabs' docs
+     * (January 2027): POST /v1/sound-generation with { text, duration_seconds, prompt_influence }.
+     * VERIFY WITH A REAL KEY: the duration range (0.5 to 22 seconds assumed here).
+     */
+    async soundEffect({ text, seconds }) {
+      const url = `${ELEVEN.base}/v1/sound-generation?output_format=${ELEVEN.outputFormat}`;
+      const res = await withRetry(async () => {
+        const r = await fetchFn(url, {
+          method: "POST",
+          headers: { "xi-api-key": apiKey, "Content-Type": "application/json", Accept: "audio/mpeg" },
+          body: JSON.stringify({ text, duration_seconds: seconds, prompt_influence: 0.3 }),
+          signal: AbortSignal.timeout(120_000),
+        });
+        if (!r.ok) throw await fail(r);
+        return r;
+      }, retryOpts((e) => e?.kind !== "policy" && isSafeToRepeat(e)));
+      return readAudio(res);
+    },
+
     /** Reads the text aloud; returns MP3 bytes. Repeated only when the request clearly wasn't carried out. */
     async speak({ voiceId, text }) {
       const url = `${ELEVEN.base}/v1/text-to-speech/${encodeURIComponent(voiceId)}?output_format=${ELEVEN.outputFormat}`;
@@ -67,13 +98,7 @@ export function elevenLabsClient({ apiKey, fetchFn = fetch, sleep, now } = {}) {
         if (!r.ok) throw await fail(r);
         return r;
       }, retryOpts((e) => e?.kind !== "policy" && isSafeToRepeat(e)));
-      if (Number(res.headers.get("content-length") ?? 0) > ELEVEN.maxAudioBytes) throw tagFailure(new VoiceError("technical", "The audio is too large to save."), "other", true);
-      const bytes = await res.arrayBuffer();
-      if (bytes.byteLength > ELEVEN.maxAudioBytes) throw tagFailure(new VoiceError("technical", "The audio is too large to save."), "other", true);
-      const kind = detectFileType(new Uint8Array(bytes, 0, Math.min(64, bytes.byteLength)));
-      if (!bytes.byteLength) throw tagFailure(new VoiceError("technical", "The voice service returned an empty file."), "empty_output", true);
-      if (!kind || kind.type !== "audio") throw tagFailure(new VoiceError("technical", "The voice service returned a file that isn't audio."), "corrupt_output", true);
-      return { bytes, mime: kind.mime, ext: kind.ext };
+      return readAudio(res);
     },
   };
 }

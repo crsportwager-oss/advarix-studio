@@ -58,6 +58,22 @@ export const MODELS = [
     launched: true,
   },
   {
+    id: "elevenlabs.sfx",
+    kind: "sfx",
+    label: "Sound effect",
+    description: "Makes a sound effect or ambience from a description, as an MP3 for the Audio tab.",
+    // Priced per started second of sound.
+    unit: "second",
+    unitLabel: "second of sound",
+    maxCount: 22,
+    maxReferences: 0,
+    capabilities: { presets: false, ratios: false, resolution: false, seed: false, exportFormats: [] },
+    provider: "ElevenLabs API",
+    termsVerified: false,
+    // Uses ELEVENLABS_API_KEY, like voice. Needs a price; set launched after the owner's first real sound job.
+    launched: false,
+  },
+  {
     id: "base44.script",
     kind: "script",
     label: "Script",
