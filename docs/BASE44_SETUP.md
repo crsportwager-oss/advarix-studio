@@ -39,7 +39,7 @@ Allow an afternoon. Every part ends with something to check. The Base44 commands
    Webhook addresses (Stripe, Meta, Google, TikTok, legal pages) stay reachable while the app is private.
 5. Build and deploy. This sends the 47 data tables (`base44/entities/`) and the site:
    ```bash
-   npx base44 deploy --build --git-hash "$(git rev-parse HEAD)"
+   npx base44 deploy --yes --build --git-hash "$(git rev-parse HEAD)"
    ```
    If Base44 refuses a table, copy the error message (it contains no secrets) and send it to me.
 6. Open the app:
@@ -176,10 +176,10 @@ Once **Deploy from GitHub** (below) is set up, every change merged to `main` dep
 git pull
 ```
 ```bash
-npm install && npx base44 deploy --build --git-hash "$(git rev-parse HEAD)"
+npm install && npx base44 deploy --yes --build --git-hash "$(git rev-parse HEAD)"
 ```
 
-Base44 deploys full-stack apps by the commit they were built from, so the `--git-hash` part is required.
+Base44 deploys full-stack apps by the commit they were built from, so the `--git-hash` part is required. `--yes` skips the "Deploy?" question: without it, pressing Enter at the question stops the deploy without sending anything.
 
 Redeploy the ledger on its host too: most hosts do this automatically when `main` changes. The ledger applies new database changes itself, and they only ever add, so the old version keeps working while the new one starts.
 
